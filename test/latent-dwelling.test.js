@@ -17,6 +17,8 @@ import { fileURLToPath } from 'node:url'
 import {
   LATENT_DIM,
   LATENT_SCHEMA_VERSION,
+  SEED_MANIFOLD_VERSION,
+  SEED_CATEGORIES,
   POSTURE_LIMIT,
   SIGMA_MIN,
   SIGMA_MAX,
@@ -25,9 +27,14 @@ import {
   vectorNorm,
   isZeroVector,
   normalizeVector,
+  foldFieldSpectrum,
   hashTextToUnitVector,
   cosineSimilarity,
   blendUnitVectors,
+  classifyVaultPath,
+  parseWikiSeedDocument,
+  compileSeedManifold,
+  projectTurnOntoSeeds,
   toIsoTimestamp,
   sanitizeLatentState,
   createInitialLatentState,
@@ -51,9 +58,11 @@ function cleanup(dir) {
 }
 
 test('vector: 单位球面归一化、确定性、中英文语义邻近度、大数溢出/极小值/TypedArray 安全', () => {
+  assert.equal(LATENT_DIM, 1024, 'M2 潜态默认维度应升级至 1024')
   const empty = hashTextToUnitVector('   ')
   assert.equal(empty.length, LATENT_DIM)
   assert.equal(vectorNorm(empty), 0)
+  assert.deepEqual(foldFieldSpectrum(empty, 24), new Array(24).fill(0))
 
   const v1 = hashTextToUnitVector('周末去拍胶片摄影和冲洗照片')
   const v2 = hashTextToUnitVector('这周末继续玩胶片摄影拍照')
@@ -265,9 +274,9 @@ test('actuators & lens: 控制面参数有界、共振区分与中性回落、�
   assert.ok(surface.sampler.topP >= 0.82 && surface.sampler.topP <= 0.98)
   assert.ok(surface.sampler.presencePenalty >= 0 && surface.sampler.presencePenalty <= 0.35)
 
-  // 序列化体积预算 (< 8 KB JSON)
+  // 序列化体积预算（D=1024 原始态 JSON < 24 KB；UI 投影 < 4 KB）
   const serializedBytes = Buffer.byteLength(JSON.stringify(st), 'utf8')
-  assert.ok(serializedBytes < 8192, `单人格潜态 JSON 应 < 8KB，实际 ${serializedBytes}B`)
+  assert.ok(serializedBytes < 24576, `单人格潜态 JSON 应 < 24KB，实际 ${serializedBytes}B`)
 
   // 种子共振区分
   const rMatch = seedResonance(st, '去西湖边带胶片机拍日落的约定')
@@ -282,6 +291,10 @@ test('actuators & lens: 控制面参数有界、共振区分与中性回落、�
   const snap = projectLatentSnapshot(st, { assistantName: '望舒', now: 'not-a-date' })
   assert.equal(snap.axes.length, 6)
   assert.ok(snap.dwellingText.length > 10)
+  assert.equal(snap.visual.posture.length, 6)
+  assert.equal(snap.visual.dispersion.length, 6)
+  assert.equal(snap.visual.spectrum.length, 24)
+  assert.ok(Buffer.byteLength(JSON.stringify(snap), 'utf8') < 4096)
   const md = renderLatentSnapshotMarkdown(snap)
   assert.ok(md.includes('望舒 · 潜态住相显影（只读透镜）'))
   assert.ok(!/"score"|"rating"|"affinity"|%|打分|得分|好感度|评分/i.test(JSON.stringify(snap) + md), '相层显影绝不允许出现任何评分语义')
@@ -294,6 +307,105 @@ test('actuators & lens: 控制面参数有界、共振区分与中性回落、�
 
   const emptySig = extractTurnSignals(null, null)
   assert.equal(emptySig.hasText, false)
+  assert.equal(emptySig.signalSource, 'cold-start-structural')
+})
+
+test('wiki seed manifold: 白盒 Wiki 种子编译为 D=1024 基底并几何驱动潜态偏移，零硬编码词表', () => {
+  assert.equal(classifyVaultPath('03-RELATIONSHIP/模式发现.md'), 'relationship')
+  assert.equal(classifyVaultPath('05-PROJECTS\\编译器重构.md'), 'projects')
+  assert.equal(classifyVaultPath('02-USER/梗.md'), 'user')
+
+  const docs = [
+    { path: '07-INDEX.md', content: '---\n断言:\n  - 索引文件不得进入种子流形\n---\n- 忽略条目\n' },
+    {
+      path: '03-RELATIONSHIP/模式发现.md',
+      content: [
+        '---',
+        '断言:',
+        '  - 周五傍晚常在青芝坞老茶馆散步喝桂花乌龙',
+        '  - 面对面坐着发呆也很自在',
+        '---',
+        '## 互动节拍',
+        '- 不需要提前寒暄，直接从上次聊一半的茶馆小猫继续',
+      ].join('\n'),
+    },
+    {
+      path: '02-USER/梗.md',
+      content: '## 当前已知的梗\n- 青铜望舒剑鞘挂件常带在双肩包侧袋\n',
+    },
+    {
+      path: '05-PROJECTS/工程蓝图.md',
+      content: [
+        '---',
+        '断言:',
+        '  - 正在重构词法分析器有限状态机与 AST 访问器',
+        '  - 关注编译吞吐率与单测覆盖',
+        '---',
+      ].join('\n'),
+    },
+  ]
+
+  const parsedIndex = parseWikiSeedDocument(docs[0])
+  assert.equal(parsedIndex.length, 0, '07-INDEX.md 必须跳过')
+
+  const manifold = compileSeedManifold(docs)
+  assert.equal(manifold.version, SEED_MANIFOLD_VERSION)
+  assert.equal(manifold.dim, LATENT_DIM)
+  assert.equal(manifold.counts.relationship, 3)
+  assert.equal(manifold.counts.user, 1)
+  assert.equal(manifold.counts.projects, 2)
+  assert.equal(manifold.seedCount, 6)
+  assert.ok(Math.abs(vectorNorm(manifold.priorField) - 1) < 1e-9)
+  for (const cat of SEED_CATEGORIES) {
+    assert.equal(manifold.categoryCentroids[cat].length, LATENT_DIM)
+  }
+
+  // 两条输入完全避开冷启动硬编码词表，纯靠 Wiki 种子流形几何投影产生分化
+  const t0 = Date.parse('2026-12-19T10:00:00Z')
+  const relText = '青芝坞老茶馆傍晚散步，桂花乌龙茶香气真好，还看到那只茶馆小猫。'
+  const projText = '重名词法分析器有限状态机与 AST 访问器以提升编译吞吐率。'
+
+  const base0 = createInitialLatentState({ updatedAt: t0 })
+  const relSig = extractTurnSignals({ text: relText, now: t0 + 10_000 }, base0, { seedManifold: manifold })
+  const projSig = extractTurnSignals({ text: projText, now: t0 + 10_000 }, base0, { seedManifold: manifold })
+  assert.equal(relSig.signalSource, 'wiki-seed-manifold')
+  assert.equal(projSig.signalSource, 'wiki-seed-manifold')
+  assert.ok(relSig.relationalCue > projSig.relationalCue, '关系种子对话应通过几何投影给出更高的 relationalCue')
+  assert.equal(relSig.illuminatedSeeds[0]?.category, 'relationship', '应点亮 03-RELATIONSHIP 白盒种子')
+
+  const relStep = stepLatentState(base0, { text: relText, now: t0 + 10_000 }, { seedManifold: manifold })
+  const projStep = stepLatentState(base0, { text: projText, now: t0 + 10_000 }, { seedManifold: manifold })
+  assert.ok(relStep.state.posture[2] > projStep.state.posture[2], '关系种子向输入应让 q3_共在 比工程项目向输入更靠温度共鸣一侧')
+
+  const projSnap = projectLatentSnapshot(relStep.state, {
+    assistantName: '望舒',
+    seedManifold: manifold,
+    prevState: projStep.state,
+    now: t0 + 20_000,
+  })
+  assert.ok(projSnap.illuminatedSeeds.length >= 1)
+  for (const s of projSnap.illuminatedSeeds) {
+    assert.deepEqual(Object.keys(s).sort(), ['category', 'id', 'label'], '对外种子不得包含任何打分字段')
+  }
+  assert.equal(projSnap.visual.prevPosture.length, 6)
+  assert.equal(projSnap.visual.spectrum.length, 24)
+  assert.ok(projSnap.visual.spectrum.some((x) => x > 0), '非零引力场应折叠出非零频谱包络')
+  assert.ok(renderLatentSnapshotMarkdown(projSnap).includes('本刻点亮的 Wiki 种子'))
+
+  // P2 边界回归：空 `断言:` + 带连字符 YAML 键不串读、空心/非法流形与频谱越界容错
+  assert.deepEqual(parseWikiSeedDocument(null), [])
+  const hyphenFm = parseWikiSeedDocument({
+    path: '02-USER/空断言.md',
+    content: '---\n断言:\nlast-updated: 2026-12-19\ntags:\n  - yamlTagNotAssertion\n---\n',
+  })
+  assert.equal(hyphenFm.length, 0, '空 断言 后接带连字符键及后续 YAML 列表不得误收为种子')
+  assert.equal(foldFieldSpectrum(new Float64Array(5000).fill(1), 24).every((x) => x === 0), true)
+  const safeSpec = foldFieldSpectrum([NaN, Infinity, 1e200, -1], 24)
+  assert.equal(safeSpec.every((x) => Number.isFinite(x) && x >= 0 && x <= 1), true)
+  assert.equal(projectTurnOntoSeeds(relStep.state.field, { seedCount: -3, dim: LATENT_DIM, seeds: [] }).hasManifold, false)
+  assert.equal(projectTurnOntoSeeds(relStep.state.field, manifold, { minCos: null }).hasManifold, true)
+  const noPull = stepLatentState(base0, { text: '', now: t0 + 10_000 }, { seedManifold: manifold, manasPull: 0 })
+  assert.equal(isZeroVector(noPull.state.field), true, 'manasPull=0 且本轮空文本时不应拉入 seedPriorField')
 })
 
 test('hardware budget: lib/latent 零外部与 node:* 依赖，100 轮演进+检索纯 CPU 快速完成', () => {

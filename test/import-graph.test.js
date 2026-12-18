@@ -187,6 +187,7 @@ test('各域 facade 公开入口齐全（wiring 与跨域调用只经 facade）'
     'ingest/index.js': ['runIngestPipeline', 'mountIngestInHost', 'collectDayConversations', 'buildIngestPrompt', 'parseIngestJson', 'renderRawReport'],
     'reflect/index.js': ['runReflectPipeline', 'mountReflectInHost', 'readReflectMaterials', 'buildReflectPrompt', 'parseReflectJson', 'renderSnapshotLatest'],
     'persona/index.js': ['generatePersonaFiles', 'hasPersonaContent', 'mountPersonaPrompt', 'classifyPersonaDir', 'listPersonas', 'resolveActivePersona', 'writeOrigin'],
+    'latent/index.js': ['LATENT_DIM', 'foldFieldSpectrum', 'compileSeedManifold', 'projectTurnOntoSeeds', 'createInitialLatentState', 'stepLatentState', 'projectLatentSnapshot', 'LatentMemoryRetriever'],
   }
   for (const [rel, names] of Object.entries(expect)) {
     const mod = await import(pathToFileURL(join(LIB, rel)).href)

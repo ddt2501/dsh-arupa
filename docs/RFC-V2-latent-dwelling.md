@@ -33,9 +33,18 @@ v1.x 的末那识与每轮住相以一段第一人称中文（50–150 token）�
 |---|---|---|
 | GPU / VRAM 占用 | **0 MB** | 零 ONNX / llama.cpp / 本地 embedding 模型；不申请任何显存 |
 | 外部 npm / 原生依赖 | **0 新增** | `lib/latent/` 纯 ESM Node.js（`Float64Array` + FNV-1a 有符号随机投影，无 `node:*` 依赖）；外围存储仍沿用内置 `node:sqlite` |
-| 单轮状态演进耗时 | **< 1 ms**（CPU） | 确定性字符 2/3-gram + 词 token 哈希，时间复杂度 $\mathcal{O}(\|text\| + D)$ |
-| 单人格态内存占用 | **< 10 KB**（JSON 持久化 `< 8 KB`） | `256` 维双精度单位向量 + `6` 维姿态 + `6` 维离散度 |
+| 单轮状态演进耗时 | **< 2 ms**（CPU） | 确定性字符 2/3-gram + 词 token 哈希，时间复杂度 $\mathcal{O}(\|text\| + D)$ |
+| 单人格态内存/序列化占用 | **< 24 KB**（原始态 JSON） / **< 3 KB**（UI 显影） | `1024` 维双精度单位向量 + `6` 维姿态 + `6` 维离散度；UI 视图只传 24 分箱频谱与 6 维几何形态 |
 | 每日/per-turn 额外 LLM 开销 | **0 次** | 仅在用户主动点开「显影快照」或需高润色手记时按需触发（离线透镜亦为 0 调用） |
+
+### 2.1 严格的计算机科学依据（CS Foundations）
+
+| 机制组件 | 严格理论依据 | 在本系统中的职责 |
+|---|---|---|
+| 确定性高维表征 $\mathbf{u}_t \in \mathbb{S}^{1023}$ | **Feature Hashing**（Weinberger et al.）与 **Johnson-Lindenstrauss 引理**、**HDC / VSA**（超维计算） | 从 $D=256$ 升维至 $D=1024$，将有符号哈希随机投影的碰撞标准差从 $\sim 6.25\%$ 降至 $\sim 3.1\%$，免参数保持余弦邻近结构 |
+| 双空间状态演化 $(\mathbf{u}_t, \mathbf{p}_t, \boldsymbol{\sigma}_t)$ | **指数族隐马尔可夫状态空间模型（Exponential-Family SSM）**（经 $\operatorname{atanh}/\tanh$ 同胚边界映射） | 用连续先验分布代替自然语言自我催眠，平滑追踪在场倾向与不确定性张开 |
+| 无奖励分布漂移 $\mathcal{N}(\mathbf{p}_t, \operatorname{diag}(\boldsymbol{\sigma}_t^2))$ | **Non-Reward Bayesian Drift**（纯观测自适应滤波） | 严守 `PHILOSOPHY.md`「相层不打分」红线，避免奖励黑客造成的性格坍缩 |
+| 记忆场变形召回 | **Rocchio 空间偏移与伪相关反馈（PRF）** | 由潜态 $\mathbf{u}_t$ 与时间性轴 $p_3$ 因果地重排 SQLite 召回结果 |
 
 ---
 
@@ -43,12 +52,18 @@ v1.x 的末那识与每轮住相以一段第一人称中文（50–150 token）�
 
 每条会话或人格在时刻 $t$ 维护一个不可变状态快照 $\mathcal{Z}_t$：
 
-### 3.1 语义引力场 $\mathbf{u}_t \in \mathbb{S}^{255} \cup \{\mathbf{0}\}$
+### 3.1 语义引力场 $\mathbf{u}_t \in \mathbb{S}^{1023} \cup \{\mathbf{0}\}$
 - **作用**：表征"我执 / 注意力此刻黏着在哪片意义区域"（类似阿赖耶识种子的实时激活场）。
 - **构造**（`lib/latent/vector.js`）：
   - 提取文本的归一化字符 2-gram（`1.0`）、3-gram（`1.2`）以及 ASCII 词元（`1.8`）；
-  - 通过确定性双 FNV-1a 哈希映射到 $D = 256$ 维空间（特征索引 `h1 % D`，正负号 `sign ∈ {-1, +1}`）；
+  - 通过确定性双 FNV-1a 哈希映射到 $D = 1024$ 维空间（特征索引 `h1 % D`，正负号 `sign ∈ {-1, +1}`）；
   - **L2 归一化**到单位超球面 $\mathbb{S}^{D-1}$，保证正交干扰近似零均值，语义邻近度由余弦相似度 $\cos(\mathbf{a}, \mathbf{b}) \in [-1, 1]$ 直接度量。
+
+### 3.4 上游真源退化路径：`SQLite → LLM Wiki 白盒种子库 → 潜态流形基底`
+在 v2.0 架构中，**LLM Wiki 降格为供人类审阅与编辑的"白盒认知种子库（White-Box Seed Vault）"**：
+1. **SQLite（事实真相源）** 精准保存带时间锚点的客观事实、偏好与事件；
+2. **LLM Wiki Vault（`01-IDENTITY` / `02-USER` / `03-RELATIONSHIP` / `04-INSIGHTS` / `05-PROJECTS`）** 从事实库中提炼出人类可读可改的 Markdown 种子（`frontmatter 断言:` 与列表条目，含 `02-USER/梗.md`）；
+3. **Wiki 种子流形编译器（`lib/latent/seeds.js`）** 零显存、零依赖地将所有白盒种子编译为 1024 维正交/质心基底（`categoryCentroids` + `priorField` + 单颗种子方向）；每轮先将输入投影到这套私有白盒种子几何基上驱动姿态与先验对齐（无需硬编码情感词表），仅在首个对话日空库冷启动时回退结构节律特征。
 
 ### 3.2 六维现象学姿态流形 $\mathbf{p}_t \in [-0.98, +0.98]^6$
 与 `RUNTIME/manas-system/PROTOCOL.md` 的末那识六问严格同构，每维都是**完全对称的双极（无高分/低分优劣之分）**：
@@ -123,16 +138,25 @@ v1.x 的末那识与每轮住相以一段第一人称中文（50–150 token）�
   $$\mathcal{Z}_{t-1} \xrightarrow{\text{turn 信号}} \mathcal{Z}_t \xrightarrow{\text{仅在观测时单向投影}} \text{Human Snapshot}$$
   人类可读快照**永不回流**进 `stepLatentState` 或任何下游决策。
 
+### 6.1 超现实动态可视化：「无所住 · 相态干涉星云环」
+在设置页「共在显影」面板（`lib/client.js`）中，潜态透镜采取**左右并排对比视图**（左：**非语言相态干涉星云环动态 SVG** ↔ 右：**严格单向文字快照**）：
+1. **6 阶极坐标傅里叶谐波轮廓**：以 6 维姿态 $\mathbf{p}_t$ 与离散度 $\boldsymbol{\sigma}_t$ 直接调制的闭合有机边界 $r(\theta) = R_0 + \sum_{k=1}^{6}(a_k p_k + d_k(\sigma_k - 0.35))\cos(k\theta + \phi_k)$。
+2. **三层同心干涉环与动态呼吸**：外层极光晕带（随离散度弥散/收敛）、中层干涉波、内层定相月环；以纯声明式 SVG `<animateTransform>` / `<animate>` 实现低功耗微呼吸（**0 WebGL / 0 GPU Shader**），呼吸频率由定相状态决定（`澄明定相` 缓长、`开放流变` 舒展流动）。
+3. **24 路径向语义频谱微尘**：`foldFieldSpectrum(u_t, 24)` 将 1024 维引力场能量分布折叠为围绕星环的 24 道微光细丝与尘点。
+4. **五日演化幽灵影迹**：若存在上一周期末那识质心 `prevPosture`，叠绘虚线幽灵轮廓直观对照连续演化偏移。
+5. **绝对无刻度/无评分铁律**：整张星云环 SVG 不出现任何数字坐标、百分比或评分字样，仅在其下以标签呈现定相描述与此刻被点亮的白盒 Wiki 种子名称（`illuminatedSeeds`）。
+
 ---
 
 ## 7. 目录规划与分阶段演进路线
 
 ```
 lib/latent/
-  vector.js      # 256 维确定性有符号哈希投影、单位球面归一化、余弦相似度
-  manifold.js    # 双空间状态结构、无模型 turn 信号提取、有界动力学演化、5 天沉淀
+  vector.js      # 1024 维确定性有符号哈希投影、单位球面归一化、余弦相似度与频谱折叠
+  seeds.js       # LLM Wiki 白盒种子文档解析、1024 维流形基底编译与当轮几何投影
+  manifold.js    # 双空间状态结构、基于白盒种子的 turn 信号提取、有界动力学演化、5 天沉淀
   actuators.js   # LatentMemoryRetriever（兼容 Retriever 接口）、控制面计算、种子共振
-  lens.js        # 严格单向只读显影透镜与 Markdown 渲染
+  lens.js        # 严格单向只读显影透镜、视觉谐波签名提取与 Markdown 渲染
   index.js       # 域 facade 唯一公开出口（严守 import-graph.test.js 规则）
 ```
 
