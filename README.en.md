@@ -116,6 +116,22 @@ daily conversation ──event-driven extract (agent idle)──▶ SQLite fact 
 
 ---
 
+## How a Person and an AI Grow Together: Making Manifestation Visible
+
+Most agent memory plugins only show "100 stored JSON rows". `dsh-doubao-memory` makes **shared time and mutual adaptation** legible without reducing a relationship to a score:
+
+1. **Encounter (Days 1–5)**: SOUL establishes a priori boundaries while daily conversations sediment your preferences, names, and commitments into SQLite and daily `RAW`.
+2. **Perfuming (Every 5 days via `reflect` & `wiki`)**: Manas revisits the six existential questions (*Essence, Being-there, Being-with, Temporality, Finitude, Meaning*) and records an evolution anchor, while spaced repetition separates pinned anchors from gently fading memories.
+3. **Manifestation Timeline & Co-Presence Journal (Zero Scoring)**:
+   - The plugin writes a sanitized read-only view to `<stateDir>/views/presence.json` (zero workspace writes) and renders the **Co-Presence Manifestation** panel in Settings (current dwelling, 5-day Manas timeline, and memory temperature bands: *pinned / active / fading*) — strictly adhering to **never scoring the form layer**.
+   - Copy or export a clean Markdown **Co-Presence Journal** (free of host paths and raw provenance quotes) anytime:
+
+```powershell
+node RUNTIME/scripts/export-presence-journal.mjs --data-root <YOUR_DATA_ROOT> --out co-presence-journal.md
+```
+
+---
+
 ## Dev coordination mode (v1.2.2)
 
 Makes "**main agent coordinates, clean subagents do the work**" a **tool-level-enforced** reliable workflow — not dependent on the model's self-discipline.
