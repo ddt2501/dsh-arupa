@@ -23,7 +23,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { openMemoryStore } from '../lib/memory/store.js'
+import { openMemoryStore, SCHEMA_VERSION } from '../lib/memory/store.js'
 
 function tempDir() {
   return mkdtempSync(join(tmpdir(), 'memory-store-fail-'))
@@ -57,7 +57,7 @@ test('open 后首批 prepare 失败 ⇒ 句柄已关闭（文件可删）', () =
   const dbPath = join(dir, 'bad-table-shape.db')
   const raw = new DatabaseSync(dbPath)
   // user_version >= SCHEMA_VERSION ⇒ migrate() 直接返回；但表缺列 ⇒ prepare 必抛
-  raw.exec('PRAGMA user_version = 2')
+  raw.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
   raw.exec('CREATE TABLE memory_gist (id INTEGER PRIMARY KEY)')
   raw.close()
 
