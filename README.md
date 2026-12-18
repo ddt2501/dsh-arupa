@@ -21,6 +21,7 @@
 | **每轮住相** | 每轮注入一段第一人称「此刻的视角」到 system prompt | 开 |
 | **JitRL** | 用「回没回」「记忆是否被证实」学习选择偏好（不训练、零额外调用） | 开 |
 | **dev 协调模式** | 主 agent 只协调，按风险分级派发独立干净子代理（工具层强制） | 关 |
+| **V2.0 潜态住相（`v2/latent-dwelling`）** | `SQLite → Wiki 白盒种子 → 1024 维无模型潜态` + 动态星云环对比与按需因果控制面（0 显存 / 0 额外模型调用） | `shadow` 伴跑 |
 
 四个 phase 由插件自带调度器跑在 headless 子进程：不开会话、不弹审批、失败可审计。
 
@@ -203,6 +204,10 @@ dsh plugin --profile desktop add https://gitee.com/hamapiface/dsh-doubao-memory
 | `phases.*` | 见 [`docs/plugin-phases.md`](docs/plugin-phases.md) | headless 调度：dshBin / node / 权限 / phase 列表 |
 | `personaEntry.enabled` | `false` | 是否把精简路由 AGENTS.md 写进工作区根。默认关——人格走 system section，插件不再写 DSH 自动加载的根文件 |
 | `devMode.enabled` | `false` | dev 协调模式：主 agent 只协调，按风险分级派发干净子代理（常规开发自测+主 agent 复跑，高危增派独立 Diff 审计）。设置页或 `/dev` `/chat` 切换 |
+| `factMemory.retriever` | `'lexical'` | 事实记忆召回策略（`lexical` 字面 / `latent` V2 潜态引力场 / `semantic` 预留，缺注入优雅降级 `lexical`） |
+| `latent.mode` | `'shadow'` | V2.0 无模型潜态运行模式（`off` 关 / `shadow` 静默伴跑遥测 / `active` 因果控制面生效） |
+| `latent.suppressProseSnapshot` | `false` | `latent.mode='active'` 时开启可关闭 v1 每轮文字住相注入与后台 LLM 生成（零散文执行） |
+| `latent.sedimentEnabled` | `true` | 每 5 天自动执行无 LLM 末那识几何沉淀（写入 `manas-latent/YYYY-MM-DD.json`） |
 
 ### 占位符
 
@@ -223,6 +228,9 @@ dsh-doubao-memory/
 ├── lib/
 │   ├── index.js            根入口
 │   ├── devmode.js          dev 协调模式（guard 决策 + 协调者 SOP）
+│   ├── presence.js         共在显影只读视图与 Wiki 白盒种子安全采集
+│   ├── latent-runtime.js   V2.0 宿主实时潜态演进、Shadow 遥测与 5 天沉淀
+│   ├── latent/             V2.0 纯 JS 无模型潜态内核（vector/seeds/manifold/actuators/lens）
 │   ├── core/               最底层共享（llm/text/time…；time.js = 统一时间基 item7）
 │   ├── memory/             SQLite 事实记忆（schema/dynamics/store/retrieval/recall/tools/export/upsert/extract/llm-call/safety-net）
 │   ├── phases/             四相 headless 调度
@@ -248,6 +256,8 @@ dsh-doubao-memory/
 | [`docs/plugin-phases.md`](docs/plugin-phases.md) | 四相静默调度与可审计 |
 | [`docs/plugin-proactive.md`](docs/plugin-proactive.md) | 主动搭讪的判定与配置 |
 | [`docs/PRD-JITRL.md`](docs/PRD-JITRL.md) | JitRL 决策点与实验结论 |
+| [`docs/RFC-V2-latent-dwelling.md`](docs/RFC-V2-latent-dwelling.md) | V2.0 无模型潜态住相（Route B）架构规范与可视化契约 |
+| [`docs/V2-IMPLEMENTATION.md`](docs/V2-IMPLEMENTATION.md) | V2.0 潜态住相实现方法与技术架构文档（`v2/latent-dwelling`） |
 | [`CHANGELOG.md`](CHANGELOG.md) | 版本变更 |
 
 ## 兼容性

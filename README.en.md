@@ -21,6 +21,7 @@ Repos: [Gitee](https://gitee.com/hamapiface/dsh-doubao-memory) (China) · [GitHu
 | **Per-turn snapshot** | Injects a first-person "view of this moment" into the system prompt each turn | on |
 | **JitRL** | Learns selection preferences from replies / verified memory (no training, zero extra calls) | on |
 | **Dev coordination mode** | Main agent only coordinates; dispatches independent clean subagents by change risk (tool-level enforcement) | off |
+| **V2.0 Latent Dwelling (`v2/latent-dwelling`)** | Model-free `SQLite → Wiki White-Box Seeds → D=1024 Latent State` + animated Nebula Ring visual lens & opt-in causal actuators (0 VRAM / 0 extra LLM calls) | `shadow` |
 
 The four phases run in headless subprocesses via the plugin's own scheduler: no session, no approval prompt, auditable failures.
 
@@ -201,6 +202,10 @@ The row installs `disabled`. Enable `doubao-memory` in **Plugins**, then configu
 | `phases.*` | see [`docs/plugin-phases.md`](docs/plugin-phases.md) | Headless scheduling: dshBin / node / permissions / phase list |
 | `personaEntry.enabled` | `false` | Whether to write a lean-router AGENTS.md to the workspace root. Off by default — persona goes through the system section; the plugin no longer writes a root file DSH auto-loads |
 | `devMode.enabled` | `false` | Dev coordination mode: main agent only coordinates; dispatches clean subagents by risk (routine dev + self-test verified by main agent `pwsh` re-run; high-risk adds independent diff audit). Toggle in Settings or via `/dev` `/chat` |
+| `factMemory.retriever` | `'lexical'` | Fact retrieval strategy (`lexical` / `latent` V2 semantic gravity field / `semantic` reserved; degrades cleanly to `lexical` when uninjected) |
+| `latent.mode` | `'shadow'` | V2.0 model-free latent dwelling runtime mode (`off` / `shadow` silent companion telemetry / `active` opt-in causal actuators) |
+| `latent.suppressProseSnapshot` | `false` | When `latent.mode='active'`, disables per-turn prose `manas-snapshot` injection and background small-model calls (zero-prose execution) |
+| `latent.sedimentEnabled` | `true` | Automatic 5-day geometric Manas sedimentation to `manas-latent/YYYY-MM-DD.json` (0 LLM calls) |
 
 ### Placeholders
 
@@ -221,6 +226,9 @@ dsh-doubao-memory/
 ├── lib/
 │   ├── index.js            root entry
 │   ├── devmode.js          dev coordination mode (guard decision + coordinator SOP)
+│   ├── presence.js         read-only co-presence view & safe Wiki seed vault scanner
+│   ├── latent-runtime.js   V2.0 host live latent runtime, shadow telemetry & 5-day sedimentation
+│   ├── latent/             V2.0 pure JS model-free latent kernel (vector/seeds/manifold/actuators/lens)
 │   ├── memory/             SQLite fact memory (schema/dynamics/store/retrieval/recall/tools/export/upsert/extract/llm-call/safety-net)
 │   ├── phases/             four-phase headless scheduler
 │   ├── proactive/          proactive outreach
@@ -245,6 +253,8 @@ dsh-doubao-memory/
 | [`docs/plugin-phases.md`](docs/plugin-phases.md) | Silent, auditable phase scheduling |
 | [`docs/plugin-proactive.md`](docs/plugin-proactive.md) | Outreach decision & configuration |
 | [`docs/PRD-JITRL.md`](docs/PRD-JITRL.md) | JitRL decision points & experimental conclusions |
+| [`docs/RFC-V2-latent-dwelling.md`](docs/RFC-V2-latent-dwelling.md) | V2.0 model-free Latent Dwelling (Route B) RFC & visual spec |
+| [`docs/V2-IMPLEMENTATION.md`](docs/V2-IMPLEMENTATION.md) | V2.0 implementation guide & technical architecture (`v2/latent-dwelling`, zh-CN) |
 | [`CHANGELOG.md`](CHANGELOG.md) | Version changes |
 
 ## Compatibility

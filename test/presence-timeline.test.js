@@ -10,7 +10,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import {
-  existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync,
+  existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -22,6 +22,7 @@ import { openMemoryStore, summarizeMemoryTemperature } from '../lib/memory/index
 import {
   PRESENCE_VIEW_VERSION,
   readManasCycles,
+  readVaultSeedDocs,
   buildPresenceView,
   renderPresenceJournalMarkdown,
 } from '../lib/presence.js'
@@ -201,6 +202,49 @@ test('presence: summarizeMemoryTemperature 温度带分桶、零原话泄露、�
   }
 })
 
+test('presence: readVaultSeedDocs 只读采集白盒种子、跳过 07-INDEX 与符号链接、零路径泄露', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'presence-vault-'))
+  try {
+    const vaultDir = join(tmp, 'VAULT')
+    mkdirSync(join(vaultDir, '03-RELATIONSHIP'), { recursive: true })
+    mkdirSync(join(vaultDir, '02-USER'), { recursive: true })
+    writeFileSync(join(vaultDir, '07-INDEX.md'), '# Index\n- ignored\n', 'utf8')
+    writeFileSync(join(vaultDir, '03-RELATIONSHIP', '模式发现.md'), '---\n断言:\n  - 散步聊桂花乌龙\n---\n', 'utf8')
+    writeFileSync(join(vaultDir, '02-USER', '梗.md'), '## 当前已知的梗\n- 望舒长剑挂件\n', 'utf8')
+
+    // 尝试构造符号链接（若 Windows 无权限则跳过 symlink 创建分支）
+    const outside = join(tmp, 'secret.md')
+    writeFileSync(outside, '---\n断言:\n  - 不得读到仓外隐私\n---\n', 'utf8')
+    try {
+      symlinkSync(outside, join(vaultDir, '02-USER', 'escape.md'))
+    } catch { /* ignore when unprivileged on Windows */ }
+
+    const docs = readVaultSeedDocs(vaultDir)
+    const relPaths = docs.map((d) => d.path)
+    assert.ok(relPaths.includes('03-RELATIONSHIP/模式发现.md'))
+    assert.ok(relPaths.includes('02-USER/梗.md'))
+    assert.ok(!relPaths.includes('07-INDEX.md'), '不得采集 07-INDEX.md')
+    assert.ok(!docs.some((d) => d.content.includes('不得读到仓外隐私')), '不得跟随符号链接越界读取')
+    assert.ok(!JSON.stringify(docs).includes(tmp), 'vault docs 仅保留相对路径，严禁泄露宿主路径')
+    assert.deepEqual(readVaultSeedDocs(join(tmp, 'missing-vault')), [])
+    assert.deepEqual(readVaultSeedDocs(outside), [], '普通文件作 vaultDir 应返回空数组')
+
+    // P1 边界回归：超大文件拒绝 + UTF-8 字节截断不撕裂中文 + maxFiles 上限
+    const cappedDir = join(tmp, 'VAULT_CAP')
+    mkdirSync(join(cappedDir, '02-USER'), { recursive: true })
+    writeFileSync(join(cappedDir, '02-USER', 'huge.md'), 'x'.repeat(5000), 'utf8')
+    writeFileSync(join(cappedDir, '02-USER', 'cjk.md'), 'a' + '桂花乌龙茶'.repeat(10), 'utf8')
+    writeFileSync(join(cappedDir, '02-USER', 'extra.md'), '---\n断言:\n  - 超出 maxFiles 上限跳过\n---\n', 'utf8')
+    const capped = readVaultSeedDocs(cappedDir, { maxBytesPerFile: 64, maxFiles: 1 })
+    assert.equal(capped.length, 1)
+    assert.equal(capped[0].path, '02-USER/cjk.md')
+    assert.ok(Buffer.byteLength(capped[0].content, 'utf8') <= 64, 'UTF-8 字节上限不得突破 maxBytesPerFile')
+    assert.ok(!capped[0].content.includes('\uFFFD'), '截断中文尾部不得产出 UTF-8 替换符')
+  } finally {
+    cleanup(tmp)
+  }
+})
+
 test('presence: buildPresenceView、Markdown「共在手记」与 export-presence-journal CLI 全通路', () => {
   const tmp = mkdtempSync(join(tmpdir(), 'presence-cli-'))
   try {
@@ -281,6 +325,18 @@ test('presence 集成：12 周期+行截断模拟下 Client 仍完整读出，fa
   mkdirSync(dshHome, { recursive: true })
   mkdirSync(workspace, { recursive: true })
   mkdirSync(join(dataRoot, 'RUNTIME', 'manas-system', 'data', 'manas'), { recursive: true })
+  mkdirSync(join(dataRoot, 'VAULT', '03-RELATIONSHIP'), { recursive: true })
+  mkdirSync(join(dataRoot, 'VAULT', '02-USER'), { recursive: true })
+  writeFileSync(
+    join(dataRoot, 'VAULT', '03-RELATIONSHIP', '模式发现.md'),
+    '---\n断言:\n  - 习惯不用寒暄直接聊核心\n  - 在西湖边散步聊摄影与日常节拍\n---\n',
+    'utf8',
+  )
+  writeFileSync(
+    join(dataRoot, 'VAULT', '02-USER', '梗.md'),
+    '## 当前已知的梗\n- 青铜望舒剑鞘挂件常带在身侧\n',
+    'utf8',
+  )
   writeSampleSnapshot(join(dataRoot, 'SNAPSHOT_LATEST.md'))
   // 写入 12 个周期以验证不会因 workspaceFiles.read 行上限被截断
   writeSampleCycles(join(dataRoot, 'RUNTIME', 'manas-system', 'data', 'manas'), 12)
@@ -317,6 +373,23 @@ test('presence 集成：12 周期+行截断模拟下 Client 仍完整读出，fa
     const pv = JSON.parse(rawPresence)
     assert.equal(pv.cycles.length, 12)
     assert.equal(pv.assistantName, '望舒')
+    assert.ok(pv.latent && pv.latent.visual, 'presence.json 应挂载只读潜态显影与 visual 几何签名')
+    assert.equal(pv.latent.visual.posture.length, 6)
+    assert.equal(pv.latent.visual.spectrum.length, 24)
+    assert.ok(pv.latent.visual.seedCount >= 3, `应至少编译写入的 3 颗白盒种子，实际 ${pv.latent.visual.seedCount}`)
+    assert.ok(!rawPresence.includes(tmp), 'presence.json 不得泄露任何宿主磁盘路径')
+    assert.ok(!/"score"|"rating"|"affinity"|%|打分|得分|好感度|评分/i.test(JSON.stringify(pv.latent)), 'latent 显影严禁任何评分语义')
+    assert.ok(pv.latent.visual.prevPosture && pv.latent.visual.prevPosture.length === 6, '有 dwelling 时应捕获上一步 prevPosture')
+
+    const latentOnlyMd = renderPresenceJournalMarkdown({
+      assistantName: '望舒',
+      userName: '旅人',
+      generatedAt: pv.generatedAt,
+      current: null,
+      cycles: [],
+      latent: pv.latent,
+    })
+    assert.ok(latentOnlyMd.includes(pv.latent.dwellingText))
 
     const idx = JSON.parse(readFileSync(join(osHome, DISCOVERY_REL), 'utf8'))
     assert.equal(idx.entries[dataRoot].views.presence, presenceFile)
@@ -382,19 +455,53 @@ test('presence 集成：12 周期+行截断模拟下 Client 仍完整读出，fa
     hookIdx = 0
     const rendered = el.type(el.props)
     const buttons = []
-    const collectButtons = (node) => {
+    const svgNodes = []
+    const textSnippets = []
+    const walkTree = (node) => {
+      if (typeof node === 'string') { textSnippets.push(node); return }
       if (!node || typeof node !== 'object') return
+      if (Array.isArray(node)) { node.forEach(walkTree); return }
+      if (typeof node.type === 'function') {
+        walkTree(node.type({ ...(node.props ?? {}), children: node.children }))
+        return
+      }
       if (node.type === 'button') buttons.push(node)
-      if (Array.isArray(node.children)) node.children.forEach(collectButtons)
+      if (['svg', 'path', 'animate', 'animateTransform', 'line', 'circle'].includes(node.type)) {
+        svgNodes.push(node)
+      }
+      if (Array.isArray(node.children)) node.children.forEach(walkTree)
     }
-    collectButtons(rendered)
+    walkTree(rendered)
     const cycleBtn = buttons.find((b) => b.children?.[0] === '2026-12-10')
     const copyBtn = buttons.find((b) => b.children?.[0] === '复制共在手记 (Markdown)')
     assert.ok(cycleBtn && copyBtn, '设置页应渲染周期切换与复制共在手记按钮')
+    assert.ok(svgNodes.some((n) => n.type === 'svg'), '设置页应渲染相态干涉星云环 SVG')
+    assert.ok(svgNodes.some((n) => n.type === 'path' && !String(n.props?.d ?? '').includes('NaN')), '星云环谐波轮廓 path 不得含 NaN')
+    assert.ok(!svgNodes.some((n) => n.type === 'text'), '相层 SVG 不得渲染文字刻度')
+    assert.ok(svgNodes.some((n) => n.type === 'animateTransform'), '星云环应包含纯 SVG 声明式呼吸/旋转动效')
+    assert.ok(textSnippets.some((t) => t.includes('相态干涉星云环')), '应渲染左栏星云环标题')
+    assert.ok(textSnippets.some((t) => t.includes('文字显影对照')), '应渲染右栏文字对照标题')
     cycleBtn.props.onClick()
     assert.equal(states[13], '2026-12-10')
     await copyBtn.props.onClick()
     assert.ok(typeof states[14] === 'string' && states[14].length > 0)
+
+    // 畸形 presenceView.latent 弹性校验（toString/极值/null 条目不崩溃）
+    states[12] = {
+      ...states[12],
+      latent: {
+        settledness: 'toString',
+        dwellingText: '畸形降级文本',
+        illuminatedSeeds: [null, { label: '有效种子' }],
+        axes: [null, { id: 'x', label: '维度', qualitative: '平衡' }],
+        visual: { posture: [NaN, 0, 0, 0, 0, 0], dispersion: [null, 1e308], spectrum: [0.5] },
+      },
+    }
+    hookIdx = 0
+    assert.doesNotThrow(() => walkTree(el.type(el.props)), '畸形 latent 不得使设置页渲染崩溃')
+    states[12] = { ...states[12], latent: { visual: true } }
+    hookIdx = 0
+    assert.doesNotThrow(() => walkTree(el.type(el.props)), '非对象 visual 应安全回退而不崩溃')
 
     dispose()
 

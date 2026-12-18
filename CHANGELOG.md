@@ -2,6 +2,15 @@
 
 本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [2.0.0-alpha] - 2026-12-19 (`v2/latent-dwelling`)
+
+### 新增与升级（V2.0 无模型潜态住相 · Milestone 1–3）
+- **纯 JS 零显存潜态内核**（`lib/latent/`）：**0 GPU / 0 VRAM / 0 本地 weights / 0 `node:*` / 0 外部依赖**，含 `D=1024` 确定性双 FNV-1a 有符号特征哈希单位球面向量（`vector.js`）、双空间流形 $(\mathbf{u}_t, \mathbf{p}_t, \boldsymbol{\sigma}_t)$ 与 5 天几何沉淀（`manifold.js`）、非语言因果控制面与 `LatentMemoryRetriever`（`actuators.js`）、严格单向零打分显影透镜（`lens.js`）。
+- **SQLite → LLM Wiki 白盒种子流形上游接通**（`lib/latent/seeds.js` + `lib/presence.js`）：`readVaultSeedDocs`（`O_RDONLY | O_NOFOLLOW` + UTF-8 字节安全截断）采集 `VAULT` 白盒断言与生活梗，编译为 `D=1024` 域质心与先验场，通过几何投影替代硬编码词表驱动姿态偏移与定性 `illuminatedSeeds`。
+- **超现实动态可视化「相态干涉星云环」**（`lib/client.js`）：在设置页「共在显影」面板实现左栏动态星云环 SVG（6 阶极坐标傅里叶谐波三层干涉环 + 24 道频谱微尘 + 5 日虚线残影 + 声明式 `<animateTransform>`/`<animate>` 呼吸动效，0 Hook、0 数字刻度/评分）↔ 右栏单向文字快照并排对照。
+- **宿主实时演进环与按需因果控制面**（`lib/latent-runtime.js` + `lib/config.js` + `lib/index.js`）：挂载 `agent/pre-step`（严格过滤 `source.kind=user` 真人发言，排除系统合成注入）与 `agent/status(idle)`，原子写 `<stateDir>/latent-state.json`（保锚支持重启与高频对话）与脱敏遥测 `<stateDir>/views/latent-shadow.json`，自动触发 5 天 0-LLM 沉淀至 `<manasData>/manas-latent/YYYY-MM-DD.json`；默认 `latent.mode='shadow'` 零干预伴跑，支持在设置页即时切换为 `active` 接管通道 ①（记忆重排）、通道 ②（搭讪几何共振）与通道 ④（`suppressProseSnapshot` 零散文执行）。
+- **V2 文档与核验体系**：新增 [`docs/RFC-V2-latent-dwelling.md`](docs/RFC-V2-latent-dwelling.md) 与实现技术文档 [`docs/V2-IMPLEMENTATION.md`](docs/V2-IMPLEMENTATION.md)，配套 `test/latent-dwelling.test.js`、`test/latent-runtime.test.js` 及全套护栏单测。
+
 ## [1.2.9] - 2026-12-09
 
 ### 变更（dev 协调模式：三角色硬派发 → 按风险分级）

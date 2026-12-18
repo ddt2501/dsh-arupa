@@ -11,6 +11,7 @@
 import { resolvePaths } from '../../lib/paths.js'
 import { summarizeMemoryTemperature } from '../../lib/memory/index.js'
 import { buildPresenceView, renderPresenceJournalMarkdown } from '../../lib/presence.js'
+import { createLatentRuntime } from '../../lib/latent-runtime.js'
 import { writeFileAtomicSync } from '../../lib/statefile.js'
 
 const USAGE = [
@@ -76,11 +77,25 @@ function main() {
       dataRoot: args.dataRoot || undefined,
       assistantName: args.assistantName,
     })
+    let latent = null
+    try {
+      const rt = createLatentRuntime({
+        paths,
+        stateDir: paths.state,
+        vaultDir: paths.vault,
+        manasDataDir: paths.manasData,
+        canWrite: () => false,
+      })
+      if (rt.getState().turnCount > 0 || rt.getSeedManifold().seedCount > 0) {
+        latent = rt.getSnapshot({ assistantName: args.assistantName })
+      }
+    } catch { /* keep optional */ }
     const view = buildPresenceView(paths, {
       assistantName: args.assistantName,
       userName: args.userName,
       maxCycles: args.maxCycles,
       memoryTemperature: summarizeMemoryTemperature(paths.memoryDb),
+      latent,
     })
     const md = renderPresenceJournalMarkdown(view)
     if (args.out) {
