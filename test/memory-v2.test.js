@@ -24,12 +24,12 @@ const mem = (over = {}) => ({
   confidence: 0.9, ...over,
 })
 
-test('v2: 全新库直接建 v2（gist/detail/视图/fts），user_version=2', () => {
+test('v2: 全新库直接建最新 schema（gist/detail/视图/fts），user_version=SCHEMA_VERSION', () => {
   const { dir, dbPath } = tmpDb()
   try {
     const s = openMemoryStore(dbPath)
-    assert.equal(SCHEMA_VERSION, 2)
-    assert.equal(s.db.prepare('PRAGMA user_version').get().user_version, 2)
+    assert.equal(SCHEMA_VERSION, 3)
+    assert.equal(s.db.prepare('PRAGMA user_version').get().user_version, SCHEMA_VERSION)
     const tables = s.db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((r) => r.name)
     assert.ok(tables.includes('memory_gist'))
     assert.ok(tables.includes('memory_detail'))
@@ -53,13 +53,14 @@ test('v2: v1 单表迁移到 v2，数据无损 + 分层正确', () => {
     v1.prepare(`INSERT INTO memory VALUES (1,'用户','open_id','ou_old','fact','r','q',0.9,'2026-11-01',NULL,NULL,0.7,365,0,NULL,1,0,NULL,'active','2026-11-01')`).run()
     v1.exec('PRAGMA user_version = 1')
     v1.close()
-    // 打开 ⇒ 自动迁移
+    // 打开 ⇒ 自动迁移（v1 → v2 → v3）
     const s = openMemoryStore(dbPath)
-    assert.equal(s.db.prepare('PRAGMA user_version').get().user_version, 2)
+    assert.equal(s.db.prepare('PRAGMA user_version').get().user_version, SCHEMA_VERSION)
     assert.equal(s.count(), 1)
     const full = s.get(1)
     assert.equal(full.object, 'ou_old')
     assert.equal(full.quote, 'q')          // 视图 join 出 detail
+    assert.equal(full.due_at, null)        // v3 新增列向后兼容为 null
     assert.equal(s.getGist(1).quote, undefined)   // gist 无 quote
     assert.equal(s.getDetail(1).quote, 'q')       // detail 有 quote
     assert.equal(s.getGist(1).created_at, '2026-11-01')  // created_at 在 gist（衰减用）
