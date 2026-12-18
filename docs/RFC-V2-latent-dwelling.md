@@ -1,8 +1,9 @@
 # RFC-V2: 无模型潜态住相架构（Latent Dwelling, Route B）
 
-- **状态**：Draft · 架构设计与可执行原型（分支 `v2/latent-dwelling`）
+- **状态**：Implemented on branch · Milestone 1–3 已完成并过审（分支 `v2/latent-dwelling`）
+- **实现技术文档**：[`docs/V2-IMPLEMENTATION.md`](V2-IMPLEMENTATION.md)
 - **目标版本**：`dsh-doubao-memory` v2.0
-- **硬件前提**：**0 GPU / 0 VRAM / 0 本地神经网络权重 / 0 外部依赖 / 0 额外 LLM 调用**（显存 100% 留给 ComfyUI 等本地工作负载；Node.js 主线程单轮 CPU `< 1ms`、常驻内存 `< 2MB`）
+- **硬件前提**：**0 GPU / 0 VRAM / 0 本地神经网络权重 / 0 外部依赖 / 0 额外 LLM 调用**（显存 100% 留给 ComfyUI 等本地工作负载；Node.js 主线程 100 轮步进+控制面+检索实测 ~`250-310 ms`，即单轮 `< 3 ms`、常驻内存 `< 2 MB`）
 - **哲学红线**：严守 `PHILOSOPHY.md` —— **相层不打分**、对称双极现象学轴（无好坏高低）、严格单向人机显影透镜
 
 ---
@@ -118,10 +119,10 @@ v1.x 的末那识与每轮住相以一段第一人称中文（50–150 token）�
 
 | 通道 | 模块/接口 | 潜态如何施加因果影响 | DSH 现网状态 |
 |---|---|---|---|
-| **① 注意力记忆场变形** | `LatentMemoryRetriever`（兼容 `lib/memory/retrieval.js` `Retriever` 契约） | 将查询向量与当前引力场 $\mathbf{u}_t$ 按 `fieldWeight` 融合，结合 `p[3]`（时间性）调权新近度 vs 长期稳定记忆；**改变此刻眼里能浮现哪些事实** | **现网立即可经依赖注入使用**（通过 `recallMemories(..., { retriever })` 传入；后续 `resolveRetriever` 增设 `'latent'` 配置名即可配置化启用） |
-| **② 主动搭讪几何共振** | `seedResonance(Z, seed)` + `computeControlSurface(Z).proactive` | 优先拾取与当前语义场 $\mathbf{u}_t$ 产生余弦共振的种子，由 `p[1]`/`p[2]` 调节静默容忍因子与选轴偏向 | **现网立即可用**（接 `lib/proactive/`） |
-| **③ 采样与认知动力学包络** | `computeControlSurface(Z).sampler` | 将姿态映射到极小有界采样参数：`temperatureOffset ∈ [-0.15, +0.15]`、`topP ∈ [0.82, 0.98]`、`presencePenalty ∈ [0, 0.35]`、`pacing`（`concise`/`balanced`/`expansive`） | **需极薄 DSH 宿主钩子**（`pre-step` 或 `agent.model` 允许按 turn 覆盖采样参数；宿主未暴露时优雅退化为仅记录可观测包络） |
-| **④ 零散文执行模式** | `v2` 模式启用时 | 执行层关闭文学性 `manas-snapshot` 文本 section 注入，避免模型把自我状态当文案复读 | **现网立即可用**（配置开关隔离） |
+| **① 注意力记忆场变形** | `LatentMemoryRetriever`（`lib/memory/retrieval.js` `resolveRetriever('latent')` + `createRetrieverSelector`） | 将查询向量与当前引力场 $\mathbf{u}_t$ 按 `fieldWeight` 融合，结合 `p[3]`（时间性）调权新近度 vs 长期稳定记忆；**改变此刻眼里能浮现哪些事实** | **Milestone 3 已接入**（`shadow` 下保持 `lexical` 原序并写 `recentRecalls` ID 差异；`latent.mode='active'` 或 `factMemory.retriever='latent'` 时实时切换接管，缺注入优雅降级） |
+| **② 主动搭讪几何共振** | `seedResonance(Z, seed)` + `computeControlSurface(Z).proactive` → `lib/proactive/themes.js` `scoreThemes` | 优先拾取与当前语义场 $\mathbf{u}_t$ 产生余弦共振的种子（$[-10, +10]$ 对称偏置），由 `p[1]`/`p[2]` 调节静默容忍因子与选轴偏向 | **Milestone 3 已接入**（经依赖注入接入 `mountProactive`，仅 `latent.mode='active'` 生效；冷启动/中性态自动让位 `guidance?.preferAxis`） |
+| **③ 采样与认知动力学包络** | `computeControlSurface(Z).sampler` | 将姿态映射到极小有界采样参数：`temperatureOffset ∈ [-0.15, +0.15]`、`topP ∈ [0.82, 0.98]`、`presencePenalty ∈ [0, 0.35]`、`pacing`（`concise`/`balanced`/`expansive`） | **需极薄 DSH 宿主钩子**（`pre-step` 或 `agent.model` 允许按 turn 覆盖采样参数；宿主未暴露时持续算出并在 `views/latent-shadow.json` 记录可观测包络） |
+| **④ 零散文执行模式** | `lib/snapshot/index.js` `isSuppressed`（`latent.suppressProseSnapshot`） | 在 `active` 模式且显式开启开关时关闭 `manas-snapshot` 文本 section 注入、跳过后台 LLM 生成并清空旧缓存 | **Milestone 3 已接入**（默认值 `false`，开启即切零散文执行；详细接线见 [`docs/V2-IMPLEMENTATION.md`](V2-IMPLEMENTATION.md)） |
 
 > **诚实工程边界**：我们明确区分了 **"今天插件侧直接生效"（通道 ①②④）** 与 **"需等待/配合 DSH 宿主放开 per-turn sampling params 覆盖"（通道 ③）** —— 在实现中不假装存在未注入的宿主 API，未接通通道 ③ 前仍完整算出 `sampler` 控制包络供 Shadow A/B 观测。
 
@@ -157,7 +158,12 @@ lib/latent/
   manifold.js    # 双空间状态结构、基于白盒种子的 turn 信号提取、有界动力学演化、5 天沉淀
   actuators.js   # LatentMemoryRetriever（兼容 Retriever 接口）、控制面计算、种子共振
   lens.js        # 严格单向只读显影透镜、视觉谐波签名提取与 Markdown 渲染
-  index.js       # 域 facade 唯一公开出口（严守 import-graph.test.js 规则）
+  index.js       # 域 facade 唯一公开出口（严守 import-graph.test.js 规则，0 node:* / 0 外部依赖）
+
+lib/latent-runtime.js   # 宿主实时演进环、单写者持久化、Shadow 脱敏遥测与 5 天自动沉淀
+test/latent-dwelling.test.js  # V2.0 纯 JS 内核与白盒种子流形核验
+test/latent-runtime.test.js   # V2.0 宿主生命周期、控制面 DI 接线与设置页端到端核验
+docs/V2-IMPLEMENTATION.md     # V2.0 实现方法与技术架构文档
 ```
 
 ### 三阶段灰度路线（不破坏现有 v1 线上稳定性）
