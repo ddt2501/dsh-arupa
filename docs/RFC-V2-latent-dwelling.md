@@ -161,6 +161,8 @@ lib/latent/
 ```
 
 ### 三阶段灰度路线（不破坏现有 v1 线上稳定性）
-1. **Phase 0（本分支已完成）**：`docs/RFC-V2-latent-dwelling.md` 规范落盘 + `lib/latent/` 纯 JS 零模型内核原型 + 全量单测/几何因果测试/CPU 延迟验证。
-2. **Phase 1（Shadow 伴跑）**：在 `main` 挂载轻量只写 `<stateDir>/views/latent-shadow.json`，并行记录每轮 $\mathcal{Z}_t$、`LatentMemoryRetriever` 召回差异与 `sampler` 包络，与 v1 文本住相零冲突对比。
-3. **Phase 2（闭环切换）**：通过配置开关启用 `LatentMemoryRetriever` 接管注意力重排、`proactive` 几何共振以及「共在显影」面板的潜态可视化，并逐步将 `snapshot` 文本注入设为可选关闭。
+1. **Phase 0（Milestone 1 已完成）**：`docs/RFC-V2-latent-dwelling.md` 规范落盘 + `lib/latent/` 纯 JS 零模型内核原型 + 全量单测/几何因果测试/CPU 延迟验证。
+2. **Phase 1（Milestone 2 & 3 已在本分支实现）**：
+   - 接入 `SQLite → LLM Wiki（白盒种子库）→ D=1024 种子流形基底`（`lib/latent/seeds.js`）与设置页动态「相态干涉星云环」左右对照 UI（`lib/client.js`）；
+   - 通过 `lib/latent-runtime.js` 挂载宿主 `agent/pre-step` / `agent/status(idle)` 实时演进与 `<stateDir>/latent-state.json` 持久化，并在 `latent.mode = 'shadow'`（默认）下写 `<stateDir>/views/latent-shadow.json` 记录每轮 $\mathcal{Z}_t$ 演进、控制面趋势与记忆召回 top-ID 差异（0 原话、0 路径、0 干预 v1）。
+3. **Phase 2（Milestone 3 已实现，配置按需切换）**：在设置页或 volatile `config.latent.mode = 'active'` 下启用 **通道 ① `LatentMemoryRetriever` 注意力重排**、**通道 ② `scoreThemes` 潜态几何共振**、**5 天自动几何沉淀**（`<manasData>/manas-latent/YYYY-MM-DD.json`，0 LLM），并可选开启 `suppressProseSnapshot` 启用 **通道 ④ 零散文执行模式**；通道 ③ per-turn sampler 参数待宿主暴露覆盖钩子后即可直连 `controlSurface.sampler`。
