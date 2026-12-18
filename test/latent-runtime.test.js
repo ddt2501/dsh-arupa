@@ -8,11 +8,13 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { apply as plugin, Config } from '../lib/index.js'
+import { PACKAGE_ROOT } from '../lib/paths.js'
 import { createLatentRuntime, mountLatentRuntime, LATENT_SHADOW_VIEW, LATENT_STATE_FILE } from '../lib/latent-runtime.js'
 import { createRetrieverSelector } from '../lib/memory/retrieval.js'
 import { scoreThemes } from '../lib/proactive/themes.js'
@@ -428,6 +430,87 @@ test('plugin + client 端到端：apply 实时刷新 presence/shadow，设置页
   } finally {
     dispose()
     restoreHome()
+    cleanup(tmp)
+  }
+})
+
+test('CLI inspect-latent.mjs：严格只读、参数校验、零磁盘写入、零路径与评分泄露', () => {
+  const script = join(PACKAGE_ROOT, 'RUNTIME', 'scripts', 'inspect-latent.mjs')
+  const helpRes = spawnSync(process.execPath, [script, '--help'], { encoding: 'utf8' })
+  assert.equal(helpRes.status, 0)
+  assert.ok(helpRes.stdout.includes('--json'))
+
+  for (const bad of [['--unknown'], ['--data-root'], ['--json', '--markdown']]) {
+    const r = spawnSync(process.execPath, [script, ...bad], { encoding: 'utf8' })
+    assert.equal(r.status, 2, `参数 ${bad.join(' ')} 应返回 exit 2`)
+  }
+
+  const tmp = mkdtempSync(join(tmpdir(), 'inspect-latent-'))
+  try {
+    const dataRoot = join(tmp, 'persona')
+    const stateDir = join(dataRoot, 'RUNTIME', 'state')
+    const vaultDir = join(dataRoot, 'VAULT')
+    const manasDataDir = join(dataRoot, 'RUNTIME', 'manas-system', 'data')
+    mkdirSync(join(vaultDir, '03-RELATIONSHIP'), { recursive: true })
+    writeFileSync(join(vaultDir, '03-RELATIONSHIP', '模式发现.md'), '---\n断言:\n  - 晚间散步聊摄影与热茶\n---\n', 'utf8')
+
+    // 1) 未初始化过的 stateDir 巡检不得新建任何文件或目录
+    const missingState = join(tmp, 'never-created-state')
+    const dryRes = spawnSync(process.execPath, [
+      script, '--data-root', dataRoot, '--state-dir', missingState, '--json',
+    ], { encoding: 'utf8' })
+    assert.equal(dryRes.status, 0)
+    assert.equal(existsSync(missingState), false, '只读诊断绝不得创建缺失的 stateDir')
+    const dryReport = JSON.parse(dryRes.stdout)
+    assert.equal(dryReport.readOnly, true)
+    assert.equal(dryReport.runtime.persistedStateFound, false)
+
+    // 2) 造出完整运行时与沉淀产物后核验报告、Markdown 输出与隐私红线
+    const rt = createLatentRuntime({ stateDir, vaultDir, manasDataDir })
+    rt.stepTurn('秘密私密对话：晚上在西湖边散步聊摄影和红茶', { now: Date.parse('2026-12-01T10:00:00Z') })
+    rt.stepTurn('第六天再来回看热茶与相机胶卷', { now: Date.parse('2026-12-06T12:00:00Z') })
+
+    const escapedTmp = JSON.stringify(tmp).slice(1, -1)
+    const jsonRes = spawnSync(process.execPath, [
+      script, '--data-root', dataRoot, '--assistant-name', '望舒', '--json',
+    ], { encoding: 'utf8' })
+    assert.equal(jsonRes.status, 0)
+    assert.ok(!jsonRes.stdout.includes(tmp) && !jsonRes.stdout.includes(escapedTmp), 'CLI JSON 不得泄露宿主机路径（含转义）')
+    assert.ok(!jsonRes.stdout.includes('秘密私密对话'), 'CLI JSON 不得泄露对话原话')
+    assert.ok(!/"score"|"rating"|"affinity"|打分|得分|评分|好感度/i.test(jsonRes.stdout), 'CLI 输出严禁出现评分语义')
+
+    const parsed = JSON.parse(jsonRes.stdout)
+    assert.equal(parsed.vault.seedCount, 1)
+    assert.equal(parsed.runtime.persistedStateFound, true)
+    assert.equal(parsed.runtime.turnCount, 2)
+    assert.equal(parsed.runtime.hasPrevPosture, true)
+    assert.equal(parsed.sediments.count, 1)
+    assert.equal(parsed.sediments.latestDate, '2026-12-06')
+    assert.equal(parsed.shadow.mode, 'shadow')
+
+    const mdRes = spawnSync(process.execPath, [
+      script, '--data-root', dataRoot, '--assistant-name', '望舒', '--markdown',
+    ], { encoding: 'utf8' })
+    assert.equal(mdRes.status, 0)
+    assert.ok(mdRes.stdout.includes('望舒 · 潜态住相显影（只读透镜）'))
+    assert.ok(!mdRes.stdout.includes(tmp) && !mdRes.stdout.includes(escapedTmp))
+    assert.ok(!mdRes.stdout.includes('秘密私密对话'))
+    assert.ok(!/"score"|"rating"|"affinity"|打分|得分|评分|好感度/i.test(mdRes.stdout))
+
+    // 3) 恶意/损坏 shadow JSON 与错维度 state 不得透传 score 或虚假已落盘
+    writeFileSync(join(stateDir, LATENT_STATE_FILE), JSON.stringify({ state: { dim: 64, field: [] } }), 'utf8')
+    writeFileSync(join(stateDir, 'views', LATENT_SHADOW_VIEW), JSON.stringify({
+      mode: 'evil\nmode',
+      controlSurface: { settledness: 0.5, score: 99, leak: 'secret-text' },
+    }), 'utf8')
+    const badRes = spawnSync(process.execPath, [script, '--data-root', dataRoot, '--json'], { encoding: 'utf8' })
+    assert.equal(badRes.status, 0)
+    const badParsed = JSON.parse(badRes.stdout)
+    assert.equal(badParsed.runtime.persistedStateFound, false)
+    assert.equal(badParsed.shadow.mode, 'unknown')
+    assert.equal(badParsed.shadow.controlSurface.score, undefined)
+    assert.equal(badParsed.shadow.controlSurface.leak, undefined)
+  } finally {
     cleanup(tmp)
   }
 })

@@ -204,3 +204,20 @@ node --test `
 | **显影 UI 与 Hook 护栏** | `test/presence-timeline.test.js`, `test/views-home-alignment.test.js`, `test/views-state-isolation.test.js` | 全通过（`<svg>` 含呼吸动效且 0 `<text>`；`states[0..14]` 零偏移；工作区 0 写入） |
 | **架构与纯度护栏** | `test/import-graph.test.js`, `test/snapshot-purity.test.js`, `test/test-isolation-policy.test.js` | 全通过（域图无环；`lib/snapshot/**` 0 接触 `recall-credit`；隐私扫描 0 命中） |
 | **独立只读审计** | 每阶段独立 L3 零人设只读审计（修复后 R2 复审） | Milestone 1 / 2 / 3 均达 **`VERDICT: PASS`（0 P0 / 0 P1 / 0 P2）** |
+
+### 6.3 上线后一键只读巡检与三步验收清单（Shadow → Active → 一键回退）
+
+上线测试前/中/后可随时执行只读诊断 CLI（**0 写入、0 路径/原话泄露**）：
+
+```powershell
+node RUNTIME/scripts/inspect-latent.mjs --data-root <DATA_ROOT> --assistant-name <NAME>
+node RUNTIME/scripts/inspect-latent.mjs --data-root <DATA_ROOT> --json
+```
+
+1. **阶段 A · Shadow 伴跑验收（默认）**：设置保持 `latent.mode = 'shadow'`，正常聊天 2–3 轮后执行 `inspect-latent.mjs`：
+   - 预期 `runtime.turnCount` 递增、`shadow.mode === 'shadow'`、`views/latent-shadow.json` 与 `views/presence.json`（含 `hasLatentVisual: true`）实时生成；
+   - 设置页「共在显影」左栏显示动态呼吸星云环、右栏显示单向文字快照；v1 检索/搭讪/住相行为保持 100% 不变。
+2. **阶段 B · Active 因果控制面验收**：在设置页将「潜态运行模式」切至 `active` 并保存（免重启生效）：
+   - 触发一次 `recall_memory` 查询（观察 `LatentMemoryRetriever` 按当前话题场重排）；
+   - 按需勾选 `suppressProseSnapshot` 并保存，确认日志出现 `skip reason='latent-zero-prose'` 且每轮小模型住相调用降为 `0`。
+3. **阶段 C · 一键回退**：任意时刻在设置页将模式切回 `shadow` 或 `off` 并取消 `suppressProseSnapshot` 保存，即刻恢复 v1 行为。
