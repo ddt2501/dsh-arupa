@@ -10,7 +10,7 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -281,13 +281,33 @@ test('Step 2.4: IDENTITY/CORE.md 兼容回退 + persona-genesis 一句话起念 
     assert.ok(forceRes.backups.some((b) => b.startsWith('IDENTITY/CORE.md.bak-')))
     assert.ok(readFileSync(join(idDir, 'CORE.md'), 'utf8').includes(GENERATED_MARK))
 
-    // 6) persistedCooldown 拒绝非数字 JSON 类型，且 seedFromVaultIfInitial 编译并点亮 1024D 先验
-    writeFileSync(join(stateDir, LATENT_STATE_FILE), JSON.stringify({
+    // 6) persistedCooldown 拒绝非数字 JSON 类型与全部原型键（含 __proto__/constructor/prototype），且 seedFromVaultIfInitial 编译点亮 1024D 先验
+    const rawStateJson = JSON.stringify({
       version: 2,
       updatedAt: '2026-12-19T14:00:00.000Z',
       state: { ...createInitialLatentState(), turnCount: 0 },
-      primingCooldown: { badNull: null, badBool: false, badStr: '5', __proto__: 0 },
-    }))
+      primingCooldown: { badNull: null, badBool: false, badStr: '5' },
+    }).replace('"badStr":"5"', '"badStr":"5","__proto__":0,"constructor":1,"prototype":2')
+    writeFileSync(join(stateDir, LATENT_STATE_FILE), rawStateJson)
+
+    // 7) 悬空符号链接拒绝穿透写入（P1-1 回归；Windows 非提权若报 EPERM 则跳过）
+    const linkDir = join(dataRoot, 'IDENTITY-LINK-TEST')
+    mkdirSync(linkDir, { recursive: true })
+    const outsideTarget = join(tmp, 'outside-nonexistent.md')
+    const linkPath = join(linkDir, 'CORE.md')
+    let linkCreated = false
+    try { symlinkSync(outsideTarget, linkPath, 'file'); linkCreated = true } catch { /* Windows EPERM */ }
+    if (linkCreated) {
+      const linkRes = applyGenesisToWorkspace(
+        { ...paths, identity: linkDir },
+        persona,
+        { core: { assistantName: '阿璃', userName: '老丁', relationAnchor: 'test', hardBoundaries: [] }, wikiSeeds: [] },
+        { kind: 'new', force: true },
+      )
+      assert.equal(linkRes.coreWritten, false, '悬空 CORE.md 软链必须被 safeWriteManaged 拒绝')
+      assert.equal(existsSync(outsideTarget), false, '悬空软链目标绝不得被穿透创建')
+      rmSync(linkPath, { force: true })
+    }
     const rt = createLatentRuntime({ stateDir, vaultDir, getMode: () => 'shadow' })
     const seeded = rt.seedFromVaultIfInitial(Date.parse('2026-12-19T15:00:00Z'))
     assert.equal(seeded.seeded, true)
@@ -367,16 +387,24 @@ test('Step 2.5: client UI 零新增 Hook 且支持保存 promptMode / selfUttera
     const selects = []
     const checkboxes = []
     const buttons = []
+    const svgs = []
+    let heroText = ''
     const walk = (n) => {
-      if (!n || typeof n !== 'object') return
+      if (!n) return
+      if (typeof n === 'string') { heroText += n; return }
+      if (typeof n !== 'object') return
       if (Array.isArray(n)) { n.forEach(walk); return }
       if (typeof n.type === 'function') { walk(n.type({ ...(n.props ?? {}), children: n.children })); return }
+      if (n.type === 'svg') svgs.push(n)
       if (n.type === 'select') selects.push(n)
       if (n.type === 'input' && n.props?.type === 'checkbox') checkboxes.push(n)
       if (n.type === 'button') buttons.push(n)
       if (Array.isArray(n.children)) n.children.forEach(walk)
     }
     walk(tree)
+    assert.ok(heroText.includes('无相 · Arupa 2.0'), '设置页顶部应渲染 Arupa 2.0 星环 Hero 版头')
+    assert.ok(svgs.some((s) => String(s.props?.['aria-label'] ?? '').includes('星环')), 'Hero 版头应包含星环 SVG')
+    assert.ok(states[12] === null || typeof states[12] === 'object', 'states[12] presenceView 槽位不得漂移')
 
     const modeSelect = selects.find((s) => s.props?.value === 'full')
     assert.ok(modeSelect, '首屏运行控制区应渲染 persona.promptMode 下拉')

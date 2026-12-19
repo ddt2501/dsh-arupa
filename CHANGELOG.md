@@ -2,6 +2,20 @@
 
 本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [2.0.0-beta.3] - 2026-12-19 · 星环旗舰视觉版头与 2.0 Beta 文档收口
+
+### 新增与打磨
+- **全新雕塑感「无相 · 星环」视觉版头**：新增 `docs/arupa-banner.svg`（1200×360 深空双倾角星环 + 零外链），并在设置页顶部新增纯声明式 `ArupaHeroBanner` 组件（零新增 React Hook、零 GPU，实时呈现运行模式 / 人格核 / Dev 静音状态）。
+- **2.0 Beta 文档统一收口**：重写 `README.md` / `README.en.md` 旗舰主页，直击「近零上下文人格显影（-95.9% 前缀）」核心范式跃迁；新增统一总手册 [`docs/ARUPA-2.0-GUIDE.md`](docs/ARUPA-2.0-GUIDE.md)，并为 Beta 1 历史文档添加顶部档案跳转提示。
+- **工程微调收口**：`isFocusMuted()` 增加实时 `isDevMode()` 毫秒级同步（`/dev` 斜杠命令即刻静音 `order: 90/92`，`recall_memory` 始终放行）；`safeWriteManaged` 增强至最近已存在祖先目录 `realpathSync` 校验；补齐 `persistedCooldown` 原型键过滤与真实 JSON 回归用例。
+
+## [2.0.0-beta.2] - 2026-12-19 · V2.1 VSA-MAP 内核、宿主契约与一句话起念
+
+### 新增与修复
+- **结构化 VSA-MAP 与三时间尺度流形**：引入 Murmur3 `fmix32` 稠密双极绑定（`lib/latent/vsa.js`）、`slerpClamp` 正交切向量反极点回退、`lyapunovClamp`（`≤ π/3`）、`u_t / m_t / c_t` 三时间尺度与 4D 只读卡尔曼观测遥测（`lib/latent/kalman.js`）。
+- **真实宿主契约修复 & KV Cache 尾部保护**：`order: 90/92` 优先走 `systemPrompt.context()` 尾部 `runtime-context` 槽位；`agent/inbox/claimed` 预写人类 query 根治首步空渲染（兼容逐条 emit）；`agent/status === 'idle'` 仅在 `hadPendingHuman` 时从 `agent.session.deriveMessages()` 采集自言种子并过滤冷启动自述失忆切片；`primingCooldown` 支持跨重启 10 轮持久化；新增双开关 Focus / Dev 模式静音。
+- **`IDENTITY/CORE.md` + 「一句话起念」 + 自适应记忆策展**：新增 `lib/persona-genesis.js`（可选 LLM JSON / 零 LLM 兜底、YAML 首行规范、手写文件保护）；`mountPersonaPrompt()` 在 `core` 模式下真实加载 `CORE.md`；`computeControlSurface()` 新增 `budgetScale / maxPool / windowDays`；设置页补齐 `promptMode / selfUtteranceSeeds / devMode` 控件（零新增 React Hook）；Issue #8 JitRL 拆离 `baseScore` 与 `latentResonanceBias`。
+
 ## [2.0.0-beta.1] - 2026-12-19 · 无相 Arupa 2.0（星环 / Nebula）
 
 ### 变更与止血收口（Beta 1 · 2026-12-19 · 经三方研究与源码审计复核）

@@ -3,7 +3,7 @@
 > 状态：草案（待用户 review）
 > 作者：助手
 > 日期：2026-11-18
-> 关联：[JitRL 论文](https://arxiv.org/abs/2601.18510) · 本地验证 `D:\dsh\_research\jitrl-mini\`
+> 关联：[JitRL 论文](https://arxiv.org/abs/2601.18510) · 本地离线实验 `<LOCAL_RESEARCH>/jitrl-mini/`
 
 ## 1. 背景
 

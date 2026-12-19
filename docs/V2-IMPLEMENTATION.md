@@ -1,5 +1,7 @@
 # 无相 · Arupa 2.0（星环 / Nebula）：实现方法与技术架构文档
 
+> **历史档案提示**：本文件保留为 Beta 1 实现溯源；最新 V2.0 Beta 统一口径请阅读 [`docs/ARUPA-2.0-GUIDE.md`](ARUPA-2.0-GUIDE.md)。
+
 - **适用版本**：`dsh-doubao-memory` `2.0.0-beta.1`（品牌名 **无相 · Arupa 2.0**，代号 **星环 / Nebula**）
 - **设计规范**：[`docs/RFC-V2-latent-dwelling.md`](RFC-V2-latent-dwelling.md) · **上线检测指南**：[`docs/V2-ROLLOUT-TEST-GUIDE.md`](V2-ROLLOUT-TEST-GUIDE.md)
 - **哲学红线**：[`PHILOSOPHY.md`](../PHILOSOPHY.md)（相层不打分 · 对称极性 · 严格单向人机显影透镜）
