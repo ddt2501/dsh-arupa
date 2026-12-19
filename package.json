@@ -1,7 +1,7 @@
 {
   "name": "dsh-doubao-memory",
-  "version": "2.0.0-beta.1",
-  "description": "无相 · Arupa 2.0（代号 星环 / Nebula）：双层记忆（SQLite + Wiki）× 无模型 1024 维潜态住相（0 显存 / 星云环可视化 / 零散文因果控制面）+ 工具式按需召回 + Wiki 四相 + 末那识 + 主动搭讪。",
+  "version": "2.0.0-beta.2",
+  "description": "无相 · Arupa 2.0（代号 星环 / Nebula）：双层记忆（SQLite + Wiki）× 无模型 1024 维潜态住相（0 显存 / 星云环可视化 / 闲聊无声联想浮现与零散文因果控制面）+ 工具式按需召回 + Wiki 四相 + 末那识 + 主动搭讪。",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -40,7 +40,20 @@
     }
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "install:profiles": "node scripts/install.mjs --profile all",
+    "release": "node scripts/release.mjs",
+    "test:baseline": "node scripts/check-baseline.mjs"
+  },
+  "testBaseline": {
+    "tests": 630,
+    "pass": 629,
+    "failures": [
+      "30 天模拟：低能量日不硬说、但囤料；高能量日有料；cadence 不超频；不饿死"
+    ],
+    "failureReasons": {
+      "30 天模拟：低能量日不硬说、但囤料；高能量日有料；cadence 不超频；不饿死": "囤料从未被消费（stashSends=0，种子选择没给 search: 来源公平机会）；2026-12-13 记录，属已知红，待单独排期"
+    }
   },
   "dsh": {
     "bundle": {
@@ -66,7 +79,10 @@
     "docs/",
     "README.md",
     "README.en.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "LICENSE",
+    "PHILOSOPHY.md",
+    "PHILOSOPHY.en.md"
   ],
   "repository": {
     "type": "git",

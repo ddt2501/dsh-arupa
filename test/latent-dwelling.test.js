@@ -277,9 +277,9 @@ test('actuators & lens: 控制面参数有界、共振区分与中性回落、�
   assert.equal('topP' in surface.sampler, false, 'sampler 不再暴露 topP')
   assert.equal('presencePenalty' in surface.sampler, false, 'sampler 不再暴露 presencePenalty')
 
-  // 序列化体积预算（D=1024 原始态 JSON < 24 KB；UI 投影 < 4 KB）
+  // 序列化体积预算（V2.1 含 u_t/m_t/c_t/vsaField 4 个 1024 维球面场 + 4 维只读卡尔曼，JSON < 48 KB；UI 投影 < 4 KB）
   const serializedBytes = Buffer.byteLength(JSON.stringify(st), 'utf8')
-  assert.ok(serializedBytes < 24576, `单人格潜态 JSON 应 < 24KB，实际 ${serializedBytes}B`)
+  assert.ok(serializedBytes < 49152, `单人格 V2.1 潜态 JSON 应 < 48KB，实际 ${serializedBytes}B`)
 
   // 种子共振区分
   const rMatch = seedResonance(st, '去西湖边带胶片机拍日落的约定')
@@ -517,14 +517,14 @@ test('P0-2 & 缓存: LatentMemoryRetriever 消除正交 0.275 虚底分并复用
   assert.equal(retriever._cacheHits, 2, '重复检索同批事实应命中向量缓存')
   assert.equal(retriever._cacheMisses, 2)
 
-  // 有界缓存 LRU 淘汰验证
-  const tiny = new LatentMemoryRetriever(() => zeroState, { maxCacheSize: 1 })
-  tiny.retrieve('aaa', gists)
-  assert.equal(tiny._vecCache.size, 1)
-  assert.equal(tiny._cacheMisses, 2)
-  tiny.retrieve('aaa', [gists[1]]) // 命中仅保留的 gists[1]
-  assert.equal(tiny._cacheHits, 1)
-  tiny.retrieve('aaa', [gists[0]]) // 淘汰 gists[1]，miss +1
-  assert.equal(tiny._cacheMisses, 3)
-  assert.equal(tiny._vecCache.size, 1)
+  // 有界缓存真 LRU 淘汰验证（maxCacheSize: 2 显式区分 LRU 与 FIFO）
+  const g3 = { id: 3, subject: 'mmm', predicate: 'nnn', object: 'ooo' }
+  const lru = new LatentMemoryRetriever(() => zeroState, { maxCacheSize: 2 })
+  lru.retrieve('aaa', [gists[0], gists[1]]) // 缓存顺序: [0, 1], misses=2
+  assert.equal(lru._vecCache.size, 2)
+  lru.retrieve('aaa', [gists[0]]) // 命中 0 → 刷新顺序为 [1, 0], hits=1
+  lru.retrieve('aaa', [g3]) // 淘汰最久未用的 1，保留 [0, 3], misses=3
+  assert.equal(lru._cacheMisses, 3)
+  lru.retrieve('aaa', [gists[0]]) // 若为 LRU 则仍命中 0（hits=2）；若为 FIFO 则 miss
+  assert.equal(lru._cacheHits, 2, 'LRU 必须保留近期命中的 gists[0] 而淘汰 gists[1]')
 })

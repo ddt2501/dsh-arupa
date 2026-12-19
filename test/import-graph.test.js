@@ -31,7 +31,7 @@ const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const LIB = join(PKG_ROOT, 'lib')
 
 /** persona 域的根文件（facade 在 persona/index.js） */
-const PERSONA_ROOT_FILES = new Set(['persona-generate.js', 'persona-prompt.js', 'persona-registry.js'])
+const PERSONA_ROOT_FILES = new Set(['persona-generate.js', 'persona-genesis.js', 'persona-prompt.js', 'persona-registry.js'])
 
 /** lib 相对路径（posix）→ 域 */
 function domainOf(rel) {
