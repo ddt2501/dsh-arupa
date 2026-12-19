@@ -1,7 +1,7 @@
 {
   "name": "dsh-doubao-memory",
-  "version": "1.2.9",
-  "description": "人格记忆系统：双层记忆（SQLite 事实记忆 + wiki 人格抽象）+ 工具式按需召回 + Wiki 四相 + 末那识 + 主动搭讪 + 每轮住相（机制与人格数据分离）。",
+  "version": "2.0.0-beta.1",
+  "description": "无相 · Arupa 2.0（代号 星环 / Nebula）：双层记忆（SQLite + Wiki）× 无模型 1024 维潜态住相（0 显存 / 星云环可视化 / 零散文因果控制面）+ 工具式按需召回 + Wiki 四相 + 末那识 + 主动搭讪。",
   "type": "module",
   "main": "lib/index.js",
   "exports": {

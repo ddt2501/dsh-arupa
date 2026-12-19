@@ -1,8 +1,9 @@
-# RFC-V2: 无模型潜态住相架构（Latent Dwelling, Route B）
+# RFC-V2: 无相 Arupa 2.0 — 无模型潜态住相架构（Latent Dwelling, Route B）
 
-- **状态**：Implemented on branch · Milestone 1–3 已完成并过审（分支 `v2/latent-dwelling`）
-- **实现技术文档**：[`docs/V2-IMPLEMENTATION.md`](V2-IMPLEMENTATION.md)
-- **目标版本**：`dsh-doubao-memory` v2.0
+- **状态**：已合入 `main` · Milestone 1–4 + 实机打磨完成（发布分支 `release-v2.0.0-beta`）
+- **品牌与代号**：**无相 · Arupa 2.0**（代号：**`星环 / Nebula`**）
+- **实现技术文档**：[`docs/V2-IMPLEMENTATION.md`](V2-IMPLEMENTATION.md) · **上线检测指南**：[`docs/V2-ROLLOUT-TEST-GUIDE.md`](V2-ROLLOUT-TEST-GUIDE.md)
+- **目标版本**：`dsh-doubao-memory` `2.0.0-beta.1`
 - **硬件前提**：**0 GPU / 0 VRAM / 0 本地神经网络权重 / 0 外部依赖 / 0 额外 LLM 调用**（显存 100% 留给 ComfyUI 等本地工作负载；Node.js 主线程 100 轮步进+控制面+检索实测 ~`250-310 ms`，即单轮 `< 3 ms`、常驻内存 `< 2 MB`）
 - **哲学红线**：严守 `PHILOSOPHY.md` —— **相层不打分**、对称双极现象学轴（无好坏高低）、严格单向人机显影透镜
 
@@ -121,10 +122,10 @@ v1.x 的末那识与每轮住相以一段第一人称中文（50–150 token）�
 |---|---|---|---|
 | **① 注意力记忆场变形** | `LatentMemoryRetriever`（`lib/memory/retrieval.js` `resolveRetriever('latent')` + `createRetrieverSelector`） | 将查询向量与当前引力场 $\mathbf{u}_t$ 按 `fieldWeight` 融合，结合 `p[3]`（时间性）调权新近度 vs 长期稳定记忆；**改变此刻眼里能浮现哪些事实** | **Milestone 3 已接入**（`shadow` 下保持 `lexical` 原序并写 `recentRecalls` ID 差异；`latent.mode='active'` 或 `factMemory.retriever='latent'` 时实时切换接管，缺注入优雅降级） |
 | **② 主动搭讪几何共振** | `seedResonance(Z, seed)` + `computeControlSurface(Z).proactive` → `lib/proactive/themes.js` `scoreThemes` | 优先拾取与当前语义场 $\mathbf{u}_t$ 产生余弦共振的种子（$[-10, +10]$ 对称偏置），由 `p[1]`/`p[2]` 调节静默容忍因子与选轴偏向 | **Milestone 3 已接入**（经依赖注入接入 `mountProactive`，仅 `latent.mode='active'` 生效；冷启动/中性态自动让位 `guidance?.preferAxis`） |
-| **③ 采样与认知动力学包络** | `computeControlSurface(Z).sampler` | 将姿态映射到极小有界采样参数：`temperatureOffset ∈ [-0.15, +0.15]`、`topP ∈ [0.82, 0.98]`、`presencePenalty ∈ [0, 0.35]`、`pacing`（`concise`/`balanced`/`expansive`） | **需极薄 DSH 宿主钩子**（`pre-step` 或 `agent.model` 允许按 turn 覆盖采样参数；宿主未暴露时持续算出并在 `views/latent-shadow.json` 记录可观测包络） |
+| **③ 节拍元数据（原采样参数已下线）** | `computeControlSurface(Z).sampler` | 仅保留只读 `pacing`（`concise`/`balanced`/`expansive`）；原 `temperatureOffset`/`topP`/`presencePenalty` 经真机实测 0% 生效，已在 Beta 1 止血收口下线 | **已下线温度钩子**（只读遥测元数据） |
 | **④ 零散文执行模式** | `lib/snapshot/index.js` `isSuppressed`（`latent.suppressProseSnapshot`） | 在 `active` 模式且显式开启开关时关闭 `manas-snapshot` 文本 section 注入、跳过后台 LLM 生成并清空旧缓存 | **Milestone 3 已接入**（默认值 `false`，开启即切零散文执行；详细接线见 [`docs/V2-IMPLEMENTATION.md`](V2-IMPLEMENTATION.md)） |
 
-> **诚实工程边界**：我们明确区分了 **"今天插件侧直接生效"（通道 ①②④）** 与 **"需等待/配合 DSH 宿主放开 per-turn sampling params 覆盖"（通道 ③）** —— 在实现中不假装存在未注入的宿主 API，未接通通道 ③ 前仍完整算出 `sampler` 控制包络供 Shadow A/B 观测。
+> **诚实工程边界**：我们明确区分了 **工程层**（高维潜态状态机与外部检索/决策调制器）、**诗学层**（*inspired by* 康德先验形式、唯识八识熏习、Polanyi 缄默知识与利科 *Idem/Ipse*，**不宣称实现先验统觉或证明现象意识**）与 **科学可证伪层**。同时已下线真机 0% 生效的温度调制（方案 A）与破坏 Prefix Cache 的前缀重排（方案 C）；V2.1 路线图将通过「自言种子 + U 型动态后缀位序 + 状态依赖记忆视域」做零状态散文因果盲测。
 
 ---
 

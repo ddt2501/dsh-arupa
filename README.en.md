@@ -1,11 +1,11 @@
-# dsh-doubao-memory
+# Arupa 2.0 · 无相（`dsh-doubao-memory`）
 
 [中文](README.md) · English
 
-> A reusable **persona-memory system** plugin for DSH: the mechanism ships in the package, the memory lives in your own persona directory.
-> Install it and you get a memory engine — two-tier memory + four wiki phases + manas + a per-turn snapshot — then fill in your persona.
+> **Arupa 2.0** (*Codename: Nebula*) — a reusable **Persona Memory 2.0** plugin for DSH: the mechanism ships in the package, while memory lives in your own persona directory.
+> Moving from prose role-play to non-verbal latent geometry — **two-tier memory + model-free D=1024 latent dwelling + Nebula Ring visual lens + passive associative priming + four wiki phases + manas**, with 0 GPU / 0 VRAM overhead.
 
-**v1.2.7** · dev coordination mode · modular layered storage · tool-based on-demand recall · zero native deps · MIT
+**v2.0.0-beta.1 (Arupa · Nebula)** · 0-VRAM latent dwelling · Nebula Ring lens · zero-prose causal actuators · tool-based recall · zero native deps · MIT
 
 Repos: [Gitee](https://gitee.com/hamapiface/dsh-doubao-memory) (China) · [GitHub](https://github.com/ddt2501/dsh-doubao-memory) (international)
 
@@ -21,9 +21,9 @@ Repos: [Gitee](https://gitee.com/hamapiface/dsh-doubao-memory) (China) · [GitHu
 | **Per-turn snapshot** | Injects a first-person "view of this moment" into the system prompt each turn | on |
 | **JitRL** | Learns selection preferences from replies / verified memory (no training, zero extra calls) | on |
 | **Dev coordination mode** | Main agent only coordinates; dispatches independent clean subagents by change risk (tool-level enforcement) | off |
-| **V2.0 Latent Dwelling (`v2/latent-dwelling`)** | Model-free `SQLite → Wiki White-Box Seeds → D=1024 Latent State` + animated Nebula Ring visual lens & opt-in causal actuators (0 VRAM / 0 extra LLM calls) | `shadow` |
+| **Arupa 2.0 Latent Dwelling** | `SQLite → Wiki White-Box Seeds → D=1024 Latent State` + top-screen animated Nebula Ring lens & opt-in zero-prose causal actuators (0 VRAM / 0 extra LLM calls) | `shadow` |
 
-The four phases run in headless subprocesses via the plugin's own scheduler: no session, no approval prompt, auditable failures.
+The four phases run on the plugin's own scheduler, in-host by default (bare LLM calls + code-side persistence — no subprocess, no session records, no approval prompt, auditable failures; configurable headless-subprocess fallback).
 
 ---
 
@@ -195,17 +195,21 @@ The row installs `disabled`. Enable `doubao-memory` in **Plugins**, then configu
 
 | Key | Default | Description |
 |---|---|---|
-| `proactive.*` | see [`docs/plugin-proactive.md`](docs/plugin-proactive.md) | Outreach: energy / time-slot / motive / model |
-| `snapshot.*` | see [`docs/plugin-snapshot.md`](docs/plugin-snapshot.md) | Per-turn snapshot: model / timeout / fallback |
+| `proactive.*` | defaults in `lib/proactive/index.js` | Outreach: energy / time-slot / motive / model |
+| `snapshot.*` | defaults in `lib/snapshot/index.js` | Per-turn snapshot: model / timeout / fallback |
 | `memory.recallCredit` | `true` | Recall credit (weighted by long-term topic importance) |
 | `memory.cleanup` | `true` | Clean up old schedule tasks when phases switch to the headless service |
 | `phases.*` | see [`docs/plugin-phases.md`](docs/plugin-phases.md) | Headless scheduling: dshBin / node / permissions / phase list |
 | `personaEntry.enabled` | `false` | Whether to write a lean-router AGENTS.md to the workspace root. Off by default — persona goes through the system section; the plugin no longer writes a root file DSH auto-loads |
 | `devMode.enabled` | `false` | Dev coordination mode: main agent only coordinates; dispatches clean subagents by risk (routine dev + self-test verified by main agent `pwsh` re-run; high-risk adds independent diff audit). Toggle in Settings or via `/dev` `/chat` |
+| `persona.promptMode` | `'full'` | Persona prompt mode (`full` by default; `core` / `none` are reserved for isolated test-profile experiments) |
 | `factMemory.retriever` | `'lexical'` | Fact retrieval strategy (`lexical` / `latent` V2 semantic gravity field / `semantic` reserved; degrades cleanly to `lexical` when uninjected) |
 | `latent.mode` | `'shadow'` | V2.0 model-free latent dwelling runtime mode (`off` / `shadow` silent companion telemetry / `active` opt-in causal actuators) |
 | `latent.suppressProseSnapshot` | `false` | When `latent.mode='active'`, disables per-turn prose `manas-snapshot` injection and background small-model calls (zero-prose execution) |
+| `latent.associativePriming` | `false` | Experimental · off by default; placed in dynamic suffix (`order: 90`) to preserve Prefix Cache pending V2.1 Gate1 + cooldown rewrite |
 | `latent.sedimentEnabled` | `true` | Automatic 5-day geometric Manas sedimentation to `manas-latent/YYYY-MM-DD.json` (0 LLM calls) |
+
+> **Scope & Terminology Note**: Technically, this plugin is a **local, zero-VRAM, zero-extra-LLM latent state-machine plugin**. Philosophical references are **inspired by** Kant, Yogācāra, Polanyi's tacit knowledge, and Ricœur's *Idem/Ipse* — we **do not** claim to implement or prove phenomenal consciousness or transcendental apperception. Core boundary: **objective facts (including addressing, relationships, hard boundaries, and historical self-utterance seeds) may be text; descriptions or scores of consciousness/persona states must never be written as prose.** Plan A (temperature modulation) and Plan C (SOUL prefix reordering) were retired in Beta 1 hemostasis to preserve Prompt Prefix Cache.
 
 ### Placeholders
 
@@ -237,7 +241,7 @@ dsh-doubao-memory/
 ├── RUNTIME/
 │   ├── prompts/            four-phase protocols
 │   ├── manas-system/       manas protocol + six questions + REGISTRY
-│   └── scripts/            self-tests / memory upsert·decay·export / verification
+│   └── scripts/            inspect-latent (read-only) / presence journal export / memory upsert·decay·export
 ├── templates/              empty persona skeleton
 └── docs/                   design docs
 ```
@@ -249,13 +253,14 @@ dsh-doubao-memory/
 | [`RUNTIME/manas-system/PROTOCOL.md`](RUNTIME/manas-system/PROTOCOL.md) | Manas protocol + acceptance criteria |
 | [`RUNTIME/manas-system/docs/manas-six-questions.md`](RUNTIME/manas-system/docs/manas-six-questions.md) | The metaphysical structure of the six questions |
 | [`RUNTIME/manas-system/docs/glossary.md`](RUNTIME/manas-system/docs/glossary.md) | Glossary + philosophical framework mapping |
-| [`docs/plugin-snapshot.md`](docs/plugin-snapshot.md) | Per-turn snapshot implementation |
 | [`docs/plugin-phases.md`](docs/plugin-phases.md) | Silent, auditable phase scheduling |
-| [`docs/plugin-proactive.md`](docs/plugin-proactive.md) | Outreach decision & configuration |
 | [`docs/PRD-JITRL.md`](docs/PRD-JITRL.md) | JitRL decision points & experimental conclusions |
 | [`docs/RFC-V2-latent-dwelling.md`](docs/RFC-V2-latent-dwelling.md) | V2.0 model-free Latent Dwelling (Route B) RFC & visual spec |
 | [`docs/V2-IMPLEMENTATION.md`](docs/V2-IMPLEMENTATION.md) | V2.0 implementation guide & technical architecture (`v2/latent-dwelling`, zh-CN) |
+| [`docs/V2-ROLLOUT-TEST-GUIDE.md`](docs/V2-ROLLOUT-TEST-GUIDE.md) | V2.0 rollout deployment & DSH live-testing guide (zh-CN) |
 | [`CHANGELOG.md`](CHANGELOG.md) | Version changes |
+
+> Historical design/plan documents (old-architecture implementation notes) are archived under `archive/docs/` — kept in the dev repo only, not distributed with releases.
 
 ## Compatibility
 

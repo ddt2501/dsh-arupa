@@ -1,7 +1,7 @@
-# V2.0 无模型潜态住相：实现方法与技术架构文档
+# 无相 · Arupa 2.0（星环 / Nebula）：实现方法与技术架构文档
 
-- **适用分支**：`v2/latent-dwelling`（`dsh-doubao-memory` v2.0 架构线）
-- **设计规范**：[`docs/RFC-V2-latent-dwelling.md`](RFC-V2-latent-dwelling.md)
+- **适用版本**：`dsh-doubao-memory` `2.0.0-beta.1`（品牌名 **无相 · Arupa 2.0**，代号 **星环 / Nebula**）
+- **设计规范**：[`docs/RFC-V2-latent-dwelling.md`](RFC-V2-latent-dwelling.md) · **上线检测指南**：[`docs/V2-ROLLOUT-TEST-GUIDE.md`](V2-ROLLOUT-TEST-GUIDE.md)
 - **哲学红线**：[`PHILOSOPHY.md`](../PHILOSOPHY.md)（相层不打分 · 对称极性 · 严格单向人机显影透镜）
 - **资源前提**：**0 GPU / 0 VRAM / 0 本地神经网络权重 / 0 新增外部 npm 依赖 / 0 额外每轮 LLM 调用**
 
@@ -101,7 +101,7 @@ flowchart TD
 - **控制面映射** (`computeControlSurface`):
   - `memory`: `fieldWeight ∈ [0.10, 0.48]`（零场为 `0`），`temporalHorizon`（`immediate` / `balanced` / `longitudinal`），`temporalGain ∈ [-0.18, +0.18]`。
   - `proactive`: `silenceFactor ∈ [0.55, 1.50]`，`resonanceWeight ∈ [0.15, 0.55]`，`preferAxis`（`'relation'` / `'current'`）。
-  - `sampler`: `temperatureOffset ∈ [-0.15, +0.15]`，`topP ∈ [0.82, 0.98]`，`presencePenalty ∈ [0, 0.35]`，`pacing`（`'concise'` / `'balanced'` / `'expansive'`）。
+  - `sampler`: 仅保留只读 `pacing`（`'concise'` / `'balanced'` / `'expansive'`）；原 `temperatureOffset`/`topP`/`presencePenalty` 已在 Beta 1 止血收口中下线。
 - **注意力检索器** (`LatentMemoryRetriever`):
   - 对精确字面查询保持 `probeExact` 权重，对低字面重合查询自动提高 $\mathbf{u}_t$ 引力场权重（`probeVague`）；同时依 `temporalGain` 对兼容 ISO / 数字 epoch 毫秒的 `created_at` 施加近期/远期年龄偏置。
 - **严格单向只读透镜** (`projectLatentSnapshot`, `renderLatentSnapshotMarkdown`):

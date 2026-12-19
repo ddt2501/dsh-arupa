@@ -15,10 +15,12 @@ import { join } from 'node:path'
 
 import { apply as plugin, Config } from '../lib/index.js'
 import { PACKAGE_ROOT } from '../lib/paths.js'
-import { createLatentRuntime, mountLatentRuntime, LATENT_SHADOW_VIEW, LATENT_STATE_FILE } from '../lib/latent-runtime.js'
+import { createLatentRuntime, mountLatentRuntime, LATENT_SHADOW_VIEW, LATENT_STATE_FILE, LATENT_CYCLE_SAMPLES_FILE } from '../lib/latent-runtime.js'
 import { createRetrieverSelector } from '../lib/memory/retrieval.js'
 import { scoreThemes } from '../lib/proactive/themes.js'
 import { mount as mountSnapshot } from '../lib/snapshot/index.js'
+import { buildPresenceView, renderPresenceJournalMarkdown } from '../lib/presence.js'
+import { renderPersonaSection, mountPersonaPrompt } from '../lib/persona-prompt.js'
 import { makeHostCtx } from './support/host-doubles.js'
 
 function cleanup(dir) {
@@ -101,6 +103,13 @@ test('runtime lifecycle: pre-step/idle 实时演进、去重、持久恢复与 5
     assert.equal(dup.stepped, false)
     assert.equal(dup.reason, 'duplicate-input')
 
+    // 精确 2999ms / 3000ms 边界与时钟回退（fail-open 不锁死）
+    const shortNow = Date.parse('2026-12-19T12:00:00Z')
+    assert.equal(rt.stepTurn('继续', { agentId: rootAgent.id, now: shortNow }).stepped, true)
+    assert.equal(rt.stepTurn('继续', { agentId: rootAgent.id, now: shortNow + 2999 }).reason, 'duplicate-input')
+    assert.equal(rt.stepTurn('继续', { agentId: rootAgent.id, now: shortNow - 1000 }).stepped, true, '时钟回退不得永久锁死输入')
+    assert.equal(rt.stepTurn('继续', { agentId: rootAgent.id, now: shortNow + 2000 }).stepped, true, '满 3000ms 应放行')
+
     // disposed 后清理 lastHashByAgent，再次发同一文本视为新会话输入
     host.handlers['agent/disposed']({ agent: rootAgent })
     const afterDispose = rt.stepTurn(secretUserText, { agentId: rootAgent.id, now: Date.parse('2026-12-19T13:00:00Z') })
@@ -116,7 +125,7 @@ test('runtime lifecycle: pre-step/idle 实时演进、去重、持久恢复与 5
     assert.ok(!rawShadow.includes('绝密原话') && !rawShadow.includes(tmp) && !/"score"|"rating"|"affinity"|打分|好感度/i.test(rawShadow))
 
     const rtReloaded = createLatentRuntime({ stateDir, vaultDir, manasDataDir, getMode: () => mode })
-    assert.equal(rtReloaded.getState().turnCount, 2)
+    assert.equal(rtReloaded.getState().turnCount, 5)
 
     // 3b) 损坏 JSON / 数组 state / 错维度恢复
     const badDir = join(tmp, 'state-bad')
@@ -311,6 +320,31 @@ test('plugin + client 端到端：apply 实时刷新 presence/shadow，设置页
     factMemory: { retriever: 'latent' },
   }))
 
+  const origSetTimeout = globalThis.setTimeout
+  const scheduledPresenceTimers = []
+  globalThis.setTimeout = (fn, ms, ...args) => {
+    if (ms === 5000) {
+      const handle = { fn, args, ms, cleared: false, unref() {} }
+      scheduledPresenceTimers.push(handle)
+      return handle
+    }
+    return origSetTimeout(fn, ms, ...args)
+  }
+  const flushPresenceDebounce = () => {
+    const pending = scheduledPresenceTimers.splice(0)
+    for (const t of pending) {
+      if (!t.cleared) t.fn(...t.args)
+    }
+  }
+  const origClearTimeout = globalThis.clearTimeout
+  globalThis.clearTimeout = (handle) => {
+    if (handle && typeof handle === 'object' && 'cleared' in handle) {
+      handle.cleared = true
+      return
+    }
+    return origClearTimeout(handle)
+  }
+
   plugin(host.ctx, config)
   const dispose = () => {
     for (const d of host.effects.splice(0).reverse()) { try { d() } catch { /* ignore */ } }
@@ -323,6 +357,12 @@ test('plugin + client 端到端：apply 实时刷新 presence/shadow，设置页
       messages: [{ role: 'user', content: [{ type: 'text', text: '煮好红茶啦，今晚爵士电台播什么好？' }] }],
     }, async () => ({}))
     host.handlers['agent/status']({ agent: rootAgent, status: 'idle' })
+
+    // P0-3 防抖验证：idle 瞬间不阻塞主线程重写 presence.json，而应调度 5s 防抖
+    assert.ok(scheduledPresenceTimers.length >= 1, 'onStateUpdated 应调度 5s 防抖刷新 presence.json')
+    const pvBeforeFlush = JSON.parse(readFileSync(join(stateDir, 'views', 'presence.json'), 'utf8'))
+    assert.ok(!pvBeforeFlush.latent?.trajectoryNote?.includes('已历经 1 轮交互'), 'idle 瞬间不应同步重写 presence.json')
+    flushPresenceDebounce()
 
     const pvRaw = readFileSync(join(stateDir, 'views', 'presence.json'), 'utf8')
     const pv = JSON.parse(pvRaw)
@@ -339,6 +379,7 @@ test('plugin + client 端到端：apply 实时刷新 presence/shadow，设置页
       messages: [{ role: 'user', content: [{ type: 'text', text: '切换 active 后再来一轮对话' }], source: { kind: 'user' } }],
     }, async () => ({}))
     host.handlers['agent/status']({ agent: rootAgent, status: 'idle' })
+    flushPresenceDebounce()
     const pvActive = JSON.parse(readFileSync(join(stateDir, 'views', 'presence.json'), 'utf8'))
     assert.equal(pvActive.latent.mode, 'active', 'volatile latent.mode 切换后应立即在视图生效')
     assert.equal(pvActive.latent.visual.posture.length, 6)
@@ -423,12 +464,41 @@ test('plugin + client 端到端：apply 实时刷新 presence/shadow，设置页
       await buttons.find((b) => b.children?.[0] === '保存潜态设置').props.onClick()
       assert.equal(mutations.length, 1)
       assert.deepEqual(mutations[0][0], { op: 'set', path: ['latent', 'mode'], value: 'active' })
+      assert.equal(mutations[0].some((op) => op.path?.[1] === 'samplerModulation'), false, '方案 A 下线后 saveLatent 不再写 samplerModulation')
+      assert.deepEqual(
+        mutations[0].find((op) => op.path?.[1] === 'associativePriming'),
+        { op: 'set', path: ['latent', 'associativePriming'], value: false },
+        'associativePriming 默认值应为 false',
+      )
+
+      // Tier 3 默认折叠，展开后露出 factMemory.retriever 下拉（Issue #6）
+      assert.ok(!selects.some((s) => s.props?.value === 'lexical'), '默认收起高级运维面板时不渲染 retriever 下拉')
+      const advBtn = buttons.find((b) => JSON.stringify(b.children ?? '').includes('高级配置与运维'))
+      assert.ok(advBtn, '应有高级配置与运维折叠开关')
+      advBtn.props.onClick()
+      hookIdx = 0
+      const renderedAdv = el.type(el.props)
+      selects.length = 0
+      buttons.length = 0
+      walk(renderedAdv)
+      const retrieverSelect = selects.find((s) => s.props?.value === 'lexical')
+      const saveRetrBtn = buttons.find((b) => b.children?.[0] === '保存检索策略')
+      assert.ok(retrieverSelect && saveRetrBtn, '展开高级面板后应展示 factMemory.retriever 下拉与保存按钮')
+      retrieverSelect.props.onChange({ target: { value: 'latent' } })
+      hookIdx = 0
+      const renderedAdv2 = el.type(el.props)
+      buttons.length = 0
+      walk(renderedAdv2)
+      await buttons.find((b) => b.children?.[0] === '保存检索策略').props.onClick()
+      assert.deepEqual(mutations[1][1], { op: 'set', path: ['factMemory', 'retriever'], value: 'latent' })
     } finally {
       if (prevWindow === undefined) delete globalThis.window
       else globalThis.window = prevWindow
     }
   } finally {
     dispose()
+    globalThis.setTimeout = origSetTimeout
+    globalThis.clearTimeout = origClearTimeout
     restoreHome()
     cleanup(tmp)
   }
@@ -510,6 +580,308 @@ test('CLI inspect-latent.mjs：严格只读、参数校验、零磁盘写入、�
     assert.equal(badParsed.shadow.mode, 'unknown')
     assert.equal(badParsed.shadow.controlSurface.score, undefined)
     assert.equal(badParsed.shadow.controlSurface.leak, undefined)
+  } finally {
+    cleanup(tmp)
+  }
+})
+
+test('零散文闲聊激活：active + suppressProseSnapshot 下触发 B(无声联想) 与 C(视野重排)', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'latent-zero-prose-bc-'))
+  const osHome = join(tmp, 'os-home')
+  const dshHome = join(tmp, 'dsh-home')
+  const dataRoot = join(tmp, 'persona')
+  const stateDir = join(tmp, 'state')
+  const workspace = join(tmp, 'ws')
+  mkdirSync(osHome, { recursive: true })
+  mkdirSync(join(dataRoot, 'IDENTITY'), { recursive: true })
+  mkdirSync(join(dataRoot, 'VAULT', '03-RELATIONSHIP'), { recursive: true })
+  mkdirSync(stateDir, { recursive: true })
+  mkdirSync(workspace, { recursive: true })
+
+  writeFileSync(
+    join(dataRoot, 'IDENTITY', 'SOUL.md'),
+    '内核前导。\r\n\r\n## 技术架构\r\n```markdown\r\n## fake heading inside fence\r\n```\r\n偏好确定性哈希与单写者存储锁优化。\r\n\r\n## 日常茶室\r\n傍晚散步喜欢桂花乌龙茶与胶片相机。\r\n',
+    'utf8',
+  )
+  writeFileSync(
+    join(dataRoot, 'VAULT', '03-RELATIONSHIP', '茶室约定.md'),
+    '---\n断言:\n  - 约定周末一起去青芝坞喝桂花乌龙茶和拍胶片照片\n---\n',
+    'utf8',
+  )
+
+  const restoreHome = overrideOsHome(osHome)
+  let primingEnabled = true
+  let mode = 'active'
+  const rootAgent = { id: 'arupa-root-1', parent: null, depth: 0 }
+  const subAgent = { id: 'arupa-sub-1', parent: rootAgent, depth: 1 }
+  const registeredSections = []
+  const host = makeHostCtx({
+    profileContext: { home: dshHome, dir: join(dshHome, 'profiles', 'test'), patchPath: join(dshHome, 'patch.yml'), name: 'test' },
+    tools: { guard: () => () => {}, register: () => () => {} },
+    systemPrompt: { section: (def) => { registeredSections.push(def); return () => {} } },
+    agents: { roots: () => [rootAgent] },
+    llm: { stream: () => (async function* () {})() },
+  })
+  const cfg = {
+    persona: { assistantName: '无相', userName: '用户', includeSnapshot: false },
+    dataRoot,
+    stateDir,
+    factMemory: { enabled: false },
+    proactive: { enabled: false },
+    phases: { enabled: false, cleanup: false },
+    snapshot: { enabled: true },
+    latent: {
+      mode: { get: () => mode },
+      suppressProseSnapshot: true,
+      associativePriming: { get: () => primingEnabled },
+      sedimentEnabled: false,
+    },
+  }
+  plugin(host.ctx, cfg)
+  try {
+    await Promise.all(host.emit('agent/pre-step', {
+      agent: rootAgent,
+      step: 1,
+      messages: [{ role: 'user', content: [{ type: 'text', text: '周末去青芝坞喝桂花乌龙茶顺便拍胶片照片怎么样' }], source: { kind: 'user' } }],
+    }, async () => ({})))
+    host.emit('agent/status', { agent: rootAgent, status: 'idle' })
+
+    const primingSec = registeredSections.find((s) => s.name === 'arupa-latent-priming')
+    const personaSec = registeredSections.find((s) => s.name === 'doubao-persona')
+    const snapSec = registeredSections.find((s) => s.name === 'manas-snapshot')
+    assert.ok(primingSec && personaSec && snapSec)
+    assert.equal(primingSec.order, 90, 'arupa-latent-priming 必须迁至 order: 90 动态后缀区以保护 Prefix Cache')
+    assert.equal(personaSec.order, 5, 'doubao-persona 必须保持在 order: 5 静态前缀区')
+
+    // P1-4: idle 后旧 query 已被清空；非真人合成轮也不得误用上轮 query
+    assert.equal(primingSec.text({ agent: rootAgent }), '', 'idle 结束后不应残留上轮 query 继续注入无声联想')
+    await Promise.all(host.emit('agent/pre-step', {
+      agent: rootAgent,
+      step: 1,
+      messages: [{ role: 'user', content: [{ type: 'text', text: '今天星期几' }], source: { kind: 'user' } }],
+    }, async () => ({})))
+    assert.equal(primingSec.text({ agent: rootAgent }), '', '无关随口闲聊在默认阈值下应静默零注入（P1-3）')
+
+    await Promise.all(host.emit('agent/pre-step', {
+      agent: rootAgent,
+      step: 1,
+      messages: [{ role: 'user', content: [{ type: 'text', text: '今晚去喝茶顺便拍照吧' }], source: { kind: 'user' } }],
+    }, async () => ({})))
+    const primedText = primingSec.text({ agent: rootAgent })
+    assert.ok(primedText.includes('[无相 · 此刻共振的客观记忆碎片'), 'B 通道应在共振闲聊轮注入客观记忆碎片')
+    assert.ok(primedText.includes('桂花乌龙茶'))
+    assert.equal(primingSec.text({ agent: subAgent }), '', '子代理绝不得收到无声联想注入')
+
+    // 紧接着一轮合成消息必须清掉上轮 query，绝不复用旧 query
+    await Promise.all(host.emit('agent/pre-step', {
+      agent: rootAgent,
+      step: 1,
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'synthetic context' }], source: { kind: 'time-context' } }],
+    }, async () => ({})))
+    assert.equal(primingSec.text({ agent: rootAgent }), '', '合成消息轮必须清空并屏蔽无声联想（P1-4）')
+
+    const personaText = personaSec.text({ agent: rootAgent })
+    assert.ok(personaText.includes('内核前导。'), 'personaSec 应包含 SOUL 前言且零 TDZ 报错')
+    assert.ok(personaText.includes('```markdown\n## fake heading inside fence\n```'), 'SOUL 原文（含围栏代码块内 ## 标题）必须原样保留')
+    // 验证 Prefix Cache 稳定性：方案 C 下线后，即便潜态转向，doubao-persona 前缀字节级 100% 恒等
+    await Promise.all(host.emit('agent/pre-step', {
+      agent: rootAgent,
+      step: 1,
+      messages: [{ role: 'user', content: [{ type: 'text', text: '分析单写者数据库锁与异步队列技术架构' }], source: { kind: 'user' } }],
+    }, async () => ({})))
+    host.emit('agent/status', { agent: rootAgent, status: 'idle' })
+    const personaTextAfter = personaSec.text({ agent: rootAgent })
+    assert.equal(personaTextAfter, personaText, 'active 模式下 doubao-persona（order: 5）前缀必须字节级 100% 恒等')
+    const rtLog = join(stateDir, 'snapshot-probe.log')
+    if (existsSync(rtLog)) {
+      assert.ok(!readFileSync(rtLog, 'utf8').includes('Cannot access'), '不得出现 latentRuntime TDZ 初始化报错')
+    }
+
+    // 重新建立一轮活跃 query 后再测开关控制
+    await Promise.all(host.emit('agent/pre-step', {
+      agent: rootAgent,
+      step: 1,
+      messages: [{ role: 'user', content: [{ type: 'text', text: '今晚去喝茶顺便拍照吧' }], source: { kind: 'user' } }],
+    }, async () => ({})))
+    primingEnabled = false
+    assert.equal(primingSec.text({ agent: rootAgent }), '', '关闭 associativePriming 后应停止无声联想浮现')
+    primingEnabled = true
+    mode = 'shadow'
+    assert.equal(primingSec.text({ agent: rootAgent }), '', '切回 shadow 后 B 通道应保持静默')
+
+    // P1-1: buildPresenceView 与 renderPresenceJournalMarkdown 对 current / cycles / memoryTemperature 全字段脱敏
+    const snapFile = join(dataRoot, 'SNAPSHOT_LATEST.md')
+    const manasDir = join(dataRoot, 'RUNTIME', 'manas-system', 'data', 'manas')
+    mkdirSync(manasDir, { recursive: true })
+    writeFileSync(snapFile, '# 此刻\n\n## 住相\n应用 cli_testapp02 在 C:\\Users\\Alice Smith\\run.js 运行\n\n## 演化锚点\n群 oc_testchat02 讨论\n', 'utf8')
+    writeFileSync(join(manasDir, '2026-12-18.json'), JSON.stringify({
+      evolution_anchor: '用户 feishu_ou_testuser02 在 /var/log/a.log',
+      total_observation: '密钥 ghp_1234567890abcdef',
+      questions: { q1_本体: '位置 \\\\filesrv\\team\\doc.md' },
+    }), 'utf8')
+    const pvSafe = buildPresenceView({ snapshotLatest: snapFile }, {
+      manasDir,
+      factMemoryEnabled: true,
+      memoryTemperature: {
+        totalCurrent: 1,
+        counts: { pinned: 1, active: 0, fading: 0, archived: 0 },
+        bands: { pinned: [{ subject: 'feishu_ou_testuser02', predicate: '目录', object: 'C:\\Users\\Alice Smith\\dir\\a.txt', type: 'fact', forgetStage: 0 }], active: [], fading: [] },
+      },
+    })
+    const pvStr = JSON.stringify(pvSafe)
+    const mdSafe = renderPresenceJournalMarkdown(pvSafe)
+    for (const leaked of ['testapp02', 'testchat02', 'testuser02', 'Alice Smith', '1234567890abcdef', 'filesrv', '/var/log']) {
+      assert.ok(!pvStr.includes(leaked) && !mdSafe.includes(leaked), `presence/markdown 不得泄露敏感串 ${leaked}`)
+    }
+  } finally {
+    host.dispose()
+    restoreHome()
+    cleanup(tmp)
+  }
+})
+
+test('Beta 1 止血: .v1.bak 防静默清空、cycleSamples 拆分迁移、refreshVault mtime 缓存与 promptMode 三态', async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'latent-hemostasis-'))
+  try {
+    const stateDir = join(tmp, 'state')
+    const vaultDir = join(tmp, 'VAULT')
+    mkdirSync(join(vaultDir, '03-RELATIONSHIP'), { recursive: true })
+    const seedFile = join(vaultDir, '03-RELATIONSHIP', '模式.md')
+    writeFileSync(seedFile, '---\n断言:\n  - 喜欢安静喝桂花乌龙茶\n---\n', 'utf8')
+    mkdirSync(stateDir, { recursive: true })
+
+    // 1. 损坏的 latent-state.json 必须先备份为 .v1.bak 再重建
+    const statePath = join(stateDir, LATENT_STATE_FILE)
+    writeFileSync(statePath, '{corrupted-json', 'utf8')
+    const rtRecovered = createLatentRuntime({ stateDir, vaultDir, getMode: () => 'shadow' })
+    assert.equal(existsSync(`${statePath}.v1.bak`), true, '损坏重建前必须保留 .v1.bak 备份')
+    assert.equal(readFileSync(`${statePath}.v1.bak`, 'utf8'), '{corrupted-json')
+    assert.equal(rtRecovered.getState().turnCount, 0)
+
+    // 2. dim 不匹配的旧状态文件也必须先备份
+    writeFileSync(statePath, JSON.stringify({ state: { dim: 128, field: [1] } }), 'utf8')
+    createLatentRuntime({ stateDir, vaultDir, getMode: () => 'shadow' })
+    assert.ok(readFileSync(`${statePath}.v1.bak`, 'utf8').includes('"dim":128'))
+
+    // 3. cycleSamples 拆分至独立文件且主状态文件不再内嵌
+    const rtSplit = createLatentRuntime({ stateDir, vaultDir, getMode: () => 'shadow' })
+    rtSplit.stepTurn('今天聊聊新项目计划', { now: Date.parse('2026-12-19T08:00:00Z') })
+    const mainJson = JSON.parse(readFileSync(statePath, 'utf8'))
+    assert.equal('cycleSamples' in mainJson, false, '主 latent-state.json 不得再内嵌 cycleSamples')
+    const samplesPath = join(stateDir, LATENT_CYCLE_SAMPLES_FILE)
+    assert.equal(existsSync(samplesPath), true, '应生成独立的 latent-cycle-samples.json')
+    assert.equal(JSON.parse(readFileSync(samplesPath, 'utf8')).cycleSamples.length, 1)
+
+    // 4. 向后兼容迁移：无独立 samples 文件时，可从旧版内嵌 cycleSamples 迁移读取
+    rmSync(samplesPath)
+    const legacySample = rtSplit.getState()
+    writeFileSync(statePath, JSON.stringify({ ...mainJson, cycleSamples: [legacySample] }), 'utf8')
+    const rtMigrated = createLatentRuntime({ stateDir, vaultDir, getMode: () => 'shadow' })
+    rtMigrated.stepTurn('补充第二条样本', { now: Date.parse('2026-12-19T09:00:00Z') })
+    assert.equal(JSON.parse(readFileSync(samplesPath, 'utf8')).cycleSamples.length, 2, '旧版内嵌 cycleSamples 必须无缝迁移')
+
+    // 5. refreshVault mtime 指纹缓存：未变更返回同一对象引用，变更后自动重编
+    const m1 = rtMigrated.getSeedManifold()
+    assert.equal(rtMigrated.refreshVault(), m1, 'Vault 未变更时 refreshVault 不得重读重编')
+    writeFileSync(seedFile, '---\n断言:\n  - 喜欢安静喝桂花乌龙茶\n  - 晚上喜欢听爵士唱片\n---\n', 'utf8')
+    const m2 = rtMigrated.refreshVault()
+    assert.notEqual(m2, m1, 'Vault 文件变更后 refreshVault 必须重新编译')
+    assert.ok(m2.seedCount >= 2)
+
+    // 6. mountLatentRuntime 不再注册 agent/request 监听（方案 A 已下线）
+    const host = makeHostCtx({ agents: { roots: () => [] } })
+    mountLatentRuntime(host.ctx, rtMigrated)
+    assert.equal(host.handlers['agent/request'], undefined, '方案 A 下线后不得注册 agent/request 监听')
+    host.dispose()
+
+    // 7. P1-1: persistCycleSamples 失败时，persistState 必须返回 false 且在主文件内联保留 cycleSamples
+    const failDir = join(tmp, 'state-samples-fail')
+    mkdirSync(join(failDir, LATENT_CYCLE_SAMPLES_FILE), { recursive: true }) // 用同名目录制造写文件失败
+    const rtFail = createLatentRuntime({ stateDir: failDir, vaultDir, getMode: () => 'shadow' })
+    rtFail.stepTurn('制造 samples 落盘失败测试', { now: Date.parse('2026-12-19T10:00:00Z') })
+    assert.equal(rtFail.persistState(Date.parse('2026-12-19T10:00:01Z')), false, 'samples 落盘失败时 persistState 必须返回 false')
+    const failMainJson = JSON.parse(readFileSync(join(failDir, LATENT_STATE_FILE), 'utf8'))
+    assert.ok(Array.isArray(failMainJson.cycleSamples) && failMainJson.cycleSamples.length >= 1, 'samples 写入失败时必须在主文件内联保留 cycleSamples 防丢数据')
+
+    // 8. P2-2: 损坏的 latent-cycle-samples.json 重建前保留 .bak 备份
+    const corruptDir = join(tmp, 'state-samples-corrupt')
+    mkdirSync(corruptDir, { recursive: true })
+    writeFileSync(join(corruptDir, LATENT_STATE_FILE), readFileSync(statePath))
+    writeFileSync(join(corruptDir, LATENT_CYCLE_SAMPLES_FILE), '{bad-samples', 'utf8')
+    createLatentRuntime({ stateDir: corruptDir, vaultDir, getMode: () => 'shadow' })
+    assert.equal(existsSync(join(corruptDir, `${LATENT_CYCLE_SAMPLES_FILE}.bak`)), true, '损坏的 samples 文件必须保留 .bak 备份')
+    assert.equal(readFileSync(join(corruptDir, `${LATENT_CYCLE_SAMPLES_FILE}.bak`), 'utf8'), '{bad-samples')
+
+    // 9. P2-6: 挂起中的 5s presence 防抖定时器在 dispose 时必须被取消
+    const debTmp = join(tmp, 'deb-dispose')
+    const debData = join(debTmp, 'persona')
+    const debState = join(debData, 'RUNTIME', 'state')
+    mkdirSync(debState, { recursive: true })
+    const debRoot = { id: 'r1', parent: null, depth: 0 }
+    const debHost = makeHostCtx({ agents: { roots: () => [debRoot] } })
+    const origST = globalThis.setTimeout
+    const origCT = globalThis.clearTimeout
+    const debHandles = []
+    globalThis.setTimeout = (fn, ms, ...args) => {
+      if (ms === 5000) { const h = { fn, args, ms, cleared: false, unref() {} }; debHandles.push(h); return h }
+      return origST(fn, ms, ...args)
+    }
+    globalThis.clearTimeout = (h) => { if (h && typeof h === 'object' && 'cleared' in h) { h.cleared = true; return } return origCT(h) }
+    try {
+      const restoreH = overrideOsHome(debTmp)
+      try {
+        plugin(debHost.ctx, { dataRoot: debData, stateDir: debState, factMemory: { enabled: false }, proactive: { enabled: false }, phases: { enabled: false, cleanup: false }, snapshot: { enabled: false }, latent: { mode: 'shadow' } })
+        await Promise.all(debHost.emit('agent/pre-step', { agent: debRoot, step: 1, messages: [{ role: 'user', content: [{ type: 'text', text: '测试 dispose 取消防抖' }] }] }, async () => ({})))
+        debHost.emit('agent/status', { agent: debRoot, status: 'idle' })
+        assert.ok(debHandles.length >= 1 && !debHandles.at(-1).cleared, 'dispose 前防抖定时器应处于挂起状态')
+        debHost.dispose()
+        assert.equal(debHandles.at(-1).cleared, true, 'dispose 必须取消挂起中的 5s 防抖定时器')
+      } finally { restoreH() }
+    } finally {
+      globalThis.setTimeout = origST
+      globalThis.clearTimeout = origCT
+    }
+
+    // 10. persona.promptMode 三态与 mountPersonaPrompt volatile 切换/容错测试
+    const fullText = renderPersonaSection(
+      { loaded: true, assistantName: '望舒', userName: '牢大', soul: '长篇灵魂散文内容……'.repeat(10), identity: '身份档案', snapshot: '周期总结' },
+      '/persona/demo',
+      { promptMode: 'full' },
+    )
+    const coreText = renderPersonaSection(
+      { loaded: true, assistantName: '望舒', userName: '牢大', soul: '长篇灵魂散文内容……'.repeat(10), identity: '身份档案', snapshot: '周期总结' },
+      '/persona/demo',
+      { promptMode: 'core' },
+    )
+    const noneText = renderPersonaSection(
+      { loaded: true, assistantName: '望舒', userName: '牢大', soul: '长篇灵魂散文', identity: '', snapshot: '' },
+      '/persona/demo',
+      { promptMode: 'none' },
+    )
+    assert.ok(fullText.includes('长篇灵魂散文内容'))
+    assert.ok(coreText.includes('望舒') && coreText.includes('牢大') && coreText.includes('硬边界'))
+    assert.ok(!coreText.includes('长篇灵魂散文内容'), 'core 模式不得注入 SOUL 长散文')
+    assert.ok(coreText.length >= 60 && coreText.length <= 160, `core 模式应为极简关系事实核（实际 ${coreText.length} 字）`)
+    assert.equal(noneText, '')
+
+    // mountPersonaPrompt volatile getter / 非法值 / 抛错回退 / null persona 安全
+    const mountedSections = []
+    let pMode = 'core'
+    const fakeScope = { systemPrompt: { section: (s) => { mountedSections.push(s); return () => {} } } }
+    mountPersonaPrompt(fakeScope, { dataRoot: join(tmp, 'nonexistent') }, { assistantName: '望舒', userName: '牢大', selfDescription: '回退定位' }, null, null, {
+      getPromptMode: () => { if (pMode === 'throw') throw new Error('boom'); return pMode },
+    })
+    assert.equal(mountedSections.length, 1)
+    assert.ok(mountedSections[0].text({}).includes('关系事实核 · 望舒'))
+    pMode = 'none'
+    assert.equal(mountedSections[0].text({}), '')
+    pMode = 'invalid-mode'
+    assert.ok(mountedSections[0].text({}).includes('回退定位'), '非法 promptMode 应回退 full')
+    pMode = 'throw'
+    assert.ok(mountedSections[0].text({}).includes('回退定位'), 'getter 抛错应回退 full')
+    const nullPersonaSections = []
+    mountPersonaPrompt({ systemPrompt: { section: (s) => { nullPersonaSections.push(s); return () => {} } } }, { dataRoot: '/demo' }, null, null, null, { getPromptMode: () => 'core' })
+    assert.ok(nullPersonaSections[0].text({}).includes('关系事实核 · 助手'), 'persona 为 null 时 core 模式不得抛错')
   } finally {
     cleanup(tmp)
   }

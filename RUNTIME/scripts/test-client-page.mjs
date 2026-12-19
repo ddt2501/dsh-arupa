@@ -14,8 +14,10 @@
  *   6. 保存时 mutate 的 ops 形状正确（path 是数组、op 是 set）
  */
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
-const CLIENT = 'D:/dsh/packages/dsh-doubao-memory/lib/client.js'
+// 基于本文件定位仓库根（脚本在 RUNTIME/scripts/），不再写死迁移前路径
+const CLIENT = fileURLToPath(new URL('../../lib/client.js', import.meta.url))
 
 let pass = 0, fail = 0
 function check(name, fn) {
@@ -269,8 +271,15 @@ function collectText(node, out = []) {
   check('人格选择有独立保存按钮', () => {
     if (!text.includes('保存人格选择')) throw new Error('缺「保存人格选择」')
   })
-  check('模型有独立保存按钮', () => {
-    if (!text.includes('保存模型设置')) throw new Error('缺「保存模型设置」')
+  check('默认显示「高级配置与运维」折叠标题', () => {
+    if (!text.includes('高级配置与运维')) throw new Error('没有高级配置与运维折叠标题')
+  })
+  check('高级配置折叠时【不】渲染「保存模型设置」', () => {
+    if (text.includes('保存模型设置')) throw new Error('折叠状态下不该渲染「保存模型设置」')
+  })
+  check('源码里模型区有独立保存按钮', () => {
+    const src = readFileSync(CLIENT, 'utf8')
+    if (!src.includes("SaveRow('model', saveModel, '保存模型设置')")) throw new Error('源码缺「保存模型设置」')
   })
   check('折叠时没有「保存人格设定」按钮', () => {
     if (text.includes('保存人格设定')) throw new Error('折叠状态下不该有该按钮')
