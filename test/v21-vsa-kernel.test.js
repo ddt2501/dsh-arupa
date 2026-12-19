@@ -459,6 +459,8 @@ test('V2.1 审计回归 (P1-1..P1-7): 反极点 SLERP、卡尔曼 null、停用�
     )
     const sections = []
     const contexts = []
+    const commands = new Map()
+    const settingsMutates = []
     let devMode = false
     let topDevMode = false
     const sessionHistory = []
@@ -473,6 +475,13 @@ test('V2.1 审计回归 (P1-1..P1-7): 反极点 SLERP、卡尔曼 null、停用�
       systemPrompt: {
         section: (s) => { sections.push(s); return () => {} },
         context: (c) => { contexts.push(c); return () => {} },
+      },
+      commands: {
+        register: (cmd) => { commands.set(cmd.name, cmd); return () => commands.delete(cmd.name) },
+      },
+      settings: {
+        describe: () => [{ ns: 'doubao-memory', revision: 11, value: { devMode: { enabled: topDevMode }, latent: { devMode } } }],
+        mutate: async (ns, ops, rev) => { settingsMutates.push({ ns, ops, rev }) },
       },
     })
     plugin(host.ctx, {
@@ -555,8 +564,20 @@ test('V2.1 审计回归 (P1-1..P1-7): 反极点 SLERP、卡尔曼 null、停用�
     host.emit('agent/inbox/claimed', { agent: rootAgent, message: probeMsg })
     const uttOut = uttCtx.text({ agent: rootAgent })
     assert.ok(uttOut.includes('先看复现路径'), `跨越 excludeRecentTurns 后 order:92 应返回非空切片，实际: ${uttOut}`)
+    // 5) /chat 在旧配置 latent.devMode=true 时必须立即解除静音并同步清零 latent.devMode
+    const prmBeforeMute = prmCtx.text({ agent: rootAgent })
     devMode = true
-    assert.equal(uttCtx.text({ agent: rootAgent }), '', 'devMode=true 必须静音 order:92')
+    assert.equal(prmCtx.text({ agent: rootAgent }), '', 'latent.devMode=true 静音 order:90')
+    assert.equal(uttCtx.text({ agent: rootAgent }), '', 'latent.devMode=true 静音 order:92')
+    const chatCmd = commands.get('chat')
+    assert.ok(chatCmd, '应注册 /chat 命令')
+    await chatCmd.handler()
+    assert.equal(prmCtx.text({ agent: rootAgent }), prmBeforeMute, '/chat 后即使异步回写未完成也应立即解除 order:90 静音')
+    assert.ok(uttCtx.text({ agent: rootAgent }).includes('先看复现路径'), '/chat 后应立即解除 order:92 静音')
+    assert.deepEqual(settingsMutates.at(-1)?.ops, [
+      { op: 'set', path: ['devMode', 'enabled'], value: false },
+      { op: 'set', path: ['latent', 'devMode'], value: false },
+    ], '/chat 应同步清零旧配置中仍为 true 的 latent.devMode')
     devMode = false
     host.dispose()
 

@@ -4,7 +4,7 @@
 
 [中文](README.md) · English
 
-**v2.0.0-beta.3 (Arupa 2.0 · Nebula)** · Near-zero-context persona manifestation · 0-VRAM 1024D VSA-MAP · Nebula Ring UI · Dev-mode cache lock · Zero native deps · MIT
+**v2.0.0-beta.4 (Arupa 2.0 · Nebula)** · Near-zero-context persona manifestation · 0-VRAM 1024D VSA-MAP · Nebula Ring UI · Dev-mode cache lock · Zero native deps · MIT
 
 Repositories: [GitHub](https://github.com/ddt2501/dsh-doubao-memory) · [Gitee](https://gitee.com/hamapiface/dsh-doubao-memory)
 
@@ -39,7 +39,7 @@ Most "persona memory" plugins inject **2,500–4,000 characters of static prose 
 
 ---
 
-## Verified Highlights (`v2.0.0-beta.3`)
+## Verified Highlights (`v2.0.0-beta.4`)
 
 - **New Nebula Ring Hero Banner** in both the plugin settings UI (zero new React hooks) and GitHub README (`docs/arupa-banner.svg`).
 - **One-Sentence Genesis (`lib/persona-genesis.js`)** generating `IDENTITY/CORE.md` and `VAULT/` seeds without overwriting hand-authored files, deterministically initializing the 1024D prior manifold.
@@ -51,7 +51,7 @@ Most "persona memory" plugins inject **2,500–4,000 characters of static prose 
 
 ## Quick Start
 
-1. Install pre-release **`v2.0.0-beta.3`** (Node `>= 22.19.0`; `v1.2.9` stays marked `Latest`).
+1. Install pre-release **`v2.0.0-beta.4`** (Node `>= 22.19.0`; `v1.2.9` stays marked `Latest`).
 2. **New installs**: open plugin settings → expand persona details → fill names + one-line self-description → save. `IDENTITY/CORE.md`, white-box `VAULT/` seeds, and the initial 1024D Nebula state are generated automatically.
 3. **Existing hand-authored personas**: untouched by default. Start in `shadow` mode, then toggle `active`, `core`, associative priming, or self-utterance seeds as desired.
 4. **Long engineering tasks**: run `/dev` (or toggle Focus / Dev mode) to mute automatic tail suffixes immediately while retaining on-demand `recall_memory`.

@@ -2,6 +2,15 @@
 
 本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [2.0.0-beta.4] - 2026-12-20 · Anthropic 视觉重塑、签名星环 Icon、统一 Dev 开关与 v2.2 规划
+
+### 新增与打磨
+- **签名插件图标 (`assets/icon.svg`)**：新增 64×64 纯静态深空双倾角青金星环 SVG 图标（零脚本/零外链），并注册至 `package.json`（`icon`、`exports["./icon"]`、`files`）。
+- **精简插件详情页与简介**：重写 `docs/DETAIL.zh.md` / `docs/DETAIL.md`（撤下旧版 `preview.svg` 与冗长 1.x 文案，替换为 `arupa-banner.svg` 与三层核心表），并同步收紧 `locale/zh.json` / `locale/en.json` 的 `meta.description`。
+- **合并双 Dev 协调模式开关**：`lib/client.js` 将 `latent.devMode` 与 `devMode.enabled` 合并为首屏唯一开关「专注 / Dev 协调模式」（双写同步）并移除高级面板重复区块；`lib/index.js` 增加 `commandUnmutedLatent` 即时内存同步，确保 `/chat` 立即解除旧 `latent.devMode=true` 静音并条件清零。
+- **Anthropic 编辑感 UI 与深空星盘观测舱**：优化设置页排版留白与细线分隔（零新增 Hook），升级 `LatentNebulaRing` 为深空曜石观测舱 SVG（36 方位刻度、倾角透视轨道、32 束反向慢旋青金星冕、6 颗共振星节点与四芒奇点核，`0 <text>` / `0 GPU`）。
+- **v2.2 动力学设计草案与契约测试**：新增 [`docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md`](docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md)（先天性格热力学先验 + 退相干势能点火 + 执念四态机）；扩展 `test/docs-contract.test.js`、`test/v21-step2-genesis.test.js` 与 `test/v21-vsa-kernel.test.js`。
+
 ## [2.0.0-beta.3] - 2026-12-19 · 星环旗舰视觉版头与 2.0 Beta 文档收口
 
 ### 新增与打磨
