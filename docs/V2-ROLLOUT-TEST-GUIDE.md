@@ -1,5 +1,7 @@
 # 无相 · Arupa 2.0（星环 / Nebula）· 上线部署与 DSH 实机检测指南
 
+> **历史档案提示**：本文件保留为 Beta 1 上线记录；最新 V2.0 Beta 统一口径请阅读 [`docs/ARUPA-2.0-GUIDE.md`](ARUPA-2.0-GUIDE.md)。
+
 > **适用版本**：`dsh-doubao-memory` `v2.0.0-beta.1`（**无相 · Arupa 2.0** · 代号 `星环 / Nebula`，纯 JS 潜态内核 `D = 1024`、0 LLM 推理、0 GPU / 0 显存占用）  
 > **目标受众**：负责在 DSH 环境执行灰度同步、真机验证与上线放行的部署/测试负责人  
 > **前置阅读**：[V2-IMPLEMENTATION.md](V2-IMPLEMENTATION.md) · [RFC-V2-latent-dwelling.md](RFC-V2-latent-dwelling.md)

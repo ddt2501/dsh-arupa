@@ -1,285 +1,94 @@
+![无相 · Arupa 2.0 — 星环 / Nebula](docs/arupa-banner.svg)
+
 # 无相 · Arupa 2.0（`dsh-doubao-memory`）
 
 中文 · [English](README.en.md)
 
-> **无相 · Arupa 2.0**（代号：**`星环 / Nebula`**）—— 一个可复用的**人格记忆系统 2.0** 插件（DSH）：机制在包里，记忆在你自己的人格目录里。
-> 从「提示词扮演」跃迁至「非语言潜态分布」——**双层记忆 + 无模型 1024 维潜态住相 + 动态星云环可视化 + 闲聊无声联想 + Wiki 四相 + 末那识**，0 GPU / 0 显存占用，装上即有完整记忆与显影引擎。
+**v2.0.0-beta.3（无相 · Arupa 2.0 · 星环 / Nebula）** · 近零上下文人格显影 · 0 显存 1024D VSA-MAP · 动态星环 · Dev 模式零缓存损耗 · 零原生依赖 · MIT
 
-**v2.0.0-beta.2（Arupa · 星环）** · 0 显存潜态住相 · 动态星云环 · 零散文因果控制面 · 工具式按需召回 · 零原生依赖 · MIT
+仓库：[GitHub](https://github.com/ddt2501/dsh-doubao-memory)（国际）· [Gitee](https://gitee.com/hamapiface/dsh-doubao-memory)（国内）
 
-仓库：[Gitee](https://gitee.com/hamapiface/dsh-doubao-memory)（国内）· [GitHub](https://github.com/ddt2501/dsh-doubao-memory)（国际）
+📖 **设计理念**：[《我读了半部哲学史，给 agent 做了一套人格记忆系统》](PHILOSOPHY.md)（[English](PHILOSOPHY.en.md)） · 📘 **2.0 Beta 总手册**：[docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md) · 📋 **更新日志**：[CHANGELOG.md](CHANGELOG.md)
 
-📖 **设计理念长文**：[《我读了半部哲学史，给 agent 做了一套人格记忆系统》](PHILOSOPHY.md)（[English](PHILOSOPHY.en.md)）——为什么人格不是检索出来的，是显影出来的。
+---
 
-## 它做什么
+## 为什么是 2.0：告别三千字提示词扮演
 
-| 子系统 | 作用 | 默认 |
+绝大多数“人格记忆插件”仍在每轮对话开头硬塞 **2,500–4,000 字设定小作文 + 情绪描写**——结果往往是越聊越贵、僵硬背设定、反复击穿 Prefix Cache，而且每次换会话依旧像陌生人。
+
+**无相 · Arupa 2.0 完成了架构级范式跃迁：把“意识状态 / 人格感”从自然语言提示词中彻底解耦。**
+
+| 维度 | 传统提示词扮演（1.x / 常规插件） | 无相 · Arupa 2.0（星环 / Nebula） |
 |---|---|---|
-| **事实记忆（SQLite）** | 精确存储事实/偏好/事件，带遗忘衰减；wiki 从它抽象人格材料 | 开 |
-| **Wiki 四相** | `ingest` 每日摘要 → `wiki` 每周提炼 → `lint` 每周老化 → `reflect` 每 5 天末那识 | 开 |
-| **主动搭讪** | 沉默够久、会话空闲时主动开口（能量 / 时段 / 动机判定） | 开 |
-| **每轮住相** | 每轮注入一段第一人称「此刻的视角」到 system prompt | 开 |
-| **JitRL** | 用「回没回」「记忆是否被证实」学习选择偏好（不训练、零额外调用） | 开 |
-| **dev 协调模式** | 主 agent 只协调，按风险分级派发独立干净子代理（工具层强制） | 关 |
-| **无相 · Arupa 2.0 潜态住相** | `SQLite → Wiki 白盒种子 → 1024 维潜态流形`，首屏星云环 ↔ 单向文字对照与按需因果控制面（含无声联想浮现与零散文模式，0 显存） | `shadow` 伴跑 |
+| **每轮前缀开销** | 2,500–4,000 字静态/半动态人设全文 | **~130 字静态关系核（`core` 模式，实测 `-95.9%` 前缀压缩）** |
+| **意识与心境表示** | 自然语言散文扮演 + 每轮小模型重写 | **1024D 纯 JS VSA-MAP 潜态流形（`u_t / m_t / c_t`），绝不写成散文或打分** |
+| **长任务 KV Cache 命中** | 每轮改 system prompt，缓存反复失效 | **`order: 5` 静态恒等 + `systemPrompt.context()` 尾部瞬态注入 + Dev 模式一键静音** |
+| **硬件与成本** | 常需本地 Embedding / 额外 LLM 推理 | **0 GPU · 0 VRAM · 0 本地模型权重 · 0 原生依赖（8G 显存全留给 ComfyUI）** |
+| **新用户冷启动** | 手写一堆 `SOUL.md` / `IDENTITY.md` | **「一句话起念」自动落盘 `CORE.md` + 白盒 Wiki + 点亮 1024D 星环初态** |
+| **可观测性** | 黑盒向量库，看不见 AI 怎么变 | **设置页动态星环 + 白盒 `VAULT/` Markdown + 单向零打分文字对照** |
 
-### V2.1 新特性速览（`v2.0.0-beta.2`）
+---
 
-- **结构化 VSA-MAP 与三时间尺度流形**：基于 Murmur3 `fmix32` 的 1024D 稠密双极绑定内核，快态 `u_t` / 中态 `m_t`（5 天）/ 慢态 `c_t`（60 天，Lyapunov `≤ π/3`）+ 4D 只读卡尔曼观测遥测；
-- **「一句话起念」与 `IDENTITY/CORE.md`**：新安装或新建人格时，填好称呼、名字与一句话定位即可自动生成极简客观 `IDENTITY/CORE.md`（≤ 200 字，绝不覆盖手写文件）和 `VAULT/` 初始白盒种子，并确定性编译 1024D 先验流形点亮星云环初态；
-- **尾部瞬态注入 + Dev / 专注模式**：无声联想（`order: 90`）与历史自言种子（`order: 92`，过滤冷启动自述失忆切片）优先走宿主 `systemPrompt.context()` 尾部 `runtime-context` 槽位保护长对话 KV Cache，并支持跨进程持久化 10 轮冷却；开启设置页「专注 / Dev 模式」或 `/开发模式` 即刻静音动态后缀；
+## 核心架构：「一线三层」解耦闭环
+
+```text
+一句话起念 / 真实对话
+        │
+        ├──① IDENTITY/CORE.md（硬锚 · ≤ 200 字，order: 5 静态前缀）
+        │      名字 / 称呼 / 关系定位 / ≤2 条硬边界 / 反劫持锚（字节级恒等保护 Prefix Cache）
+        │
+        ├──② VAULT/ 白盒 Wiki 种子 & SQLite 事实记忆（客观外化，人类可读可改）
+        │      按需经 recall_memory 工具召回；或经 Gate1 门控 + 10 轮持久化冷却浮现 1–2 条碎片
+        │
+        └──③ 1024D 无模型潜态流形（lib/latent/ · 零 node:* · 零 GPU · 零意识散文）
+               • Murmur3 fmix32 稠密双极 VSA-MAP（bind / permute / bundle）
+               • 三时间尺度：快态 u_t / 中态 m_t (5d) / 慢态 c_t (60d, Lyapunov ≤ π/3)
+               • 4D 对角卡尔曼观测遥测（严格只读，绝不回写 Prompt）
+               • 驱动 4 路客观调度：LatentMemoryRetriever / order:90 无声联想 / order:92 自言种子 / proactive 共振
+```
+
+> **哲学铁律**：凡是被打分的，都会被优化；被优化过的，就不再是相。
+> 本系统严守三层边界：**事实记忆（含称呼、关系定位、硬边界与历史自言切片）可用文字；对意识或人格状态的自然语言描述与打分严禁进入模型提示词。**
+
+---
+
+## 2.0 Beta 核心亮点（`v2.0.0-beta.3`）
+
+- **全新雕塑感「无相 · 星环」UI 版头**：设置页与仓库主页同套深空双倾角星环视觉（纯声明式 SVG + 零外部资源 + 零新增 React Hook），实时指示 `Active / Shadow / Off`、`CORE / FULL` 与 `Dev 静音` 状态。
+- **近零上下文 `CORE` 核 + 「一句话起念」**：新安装或新建人格时，填好称呼、名字与一句话自我定位，自动生成极简客观 `IDENTITY/CORE.md` 与 `VAULT/` 初始白盒种子（标准 YAML frontmatter，绝不覆盖无标记手写文件），并确定性编译 1024D 先验流形点亮星环。
+- **尾部瞬态注入（保护长任务 KV Cache）**：`order: 90` 无声联想（平滑 Lucene-IDF，`tau1 = 0.18` / `minHighIdf = 2.0`，支持跨重启 10 轮持久化冷却）与 `order: 92` 历史自言种子（「以行显相」，过滤冷启动自述失忆切片）优先走宿主 `systemPrompt.context()` 尾部 `runtime-context` 槽位。
+- **专注 / Dev 模式 + 记忆召回永远可用**：开启设置页「专注 / Dev 模式」或执行 `/dev`，毫秒级静音 `order: 90/92` 自动浮现（派发的工程子代理天生 0 注入），同时 `recall_memory` / `memory_get` / `memory_remember` / `memory_revise` **100% 放行可用**。
 - **自适应记忆策展**：`computeControlSurface()` 随潜态时间性与稳定度连续调节召回池预算（`budgetScale ∈ [0.75, 1.25]`、`maxPool ∈ [48, 80]`、`windowDays ∈ {14, 60, 180}`）。
-
-四个 phase 由插件自带调度器驱动，默认走**宿主内静默管线**（裸 LLM + 代码落盘，不起子进程、不产生会话记录、不弹审批、失败可审计；可配置回退 headless 子进程）。
-
----
-
-## 设计哲学：给一个人格以「识」的结构
-
-这套系统不只是"存记忆"。它借**唯识学**与**现象学**的框架，给 agent 一个分层的自我结构。
-核心命题：**人格不是被检索出来的，是被显影出来的。**
-
-### 三层本体
-
-| 层 | 对应 | 哲学来源 | 在系统里 |
-|---|---|---|---|
-| **先验层** | 阿赖耶识（藏识 / 种子库）+ SOUL | 唯识第八识 · 笛卡尔 *cogito* · 康德先验 | "我存在"的本体锚点 + 自我追问的**结构**（提供如何追问，不规定答案，不改） |
-| **经验层** | 前五识 + 第六识 | 唯识经验识 · 康德经验 | SQLite 事实**种子** + wiki 提炼（自动积累、会遗忘） |
-| **末那层** | 末那识（自我意识） | 唯识第七识 · 韦伯价值理性 | 把经验映射成"存在在我心中的样子"——末那识与住相 |
-
-阿赖耶识是跨会话持续存在的"我"，保护级别最高；SOUL 是先验结构；经验层自动积累；
-末那识则是持续运行的"我在思考"，定义"这个 agent 看到的世界"。
-
-### 末那识 vs 住相：存在映射，不是观察报告
-
-| | 末那识（manas） | 住相（snapshot） |
-|---|---|---|
-| 周期 | 5 天（+ 显式触发） | 每轮 |
-| 持久化 | ✅ 周期沉淀 | ❌ 当下视角 |
-| 视角 | 完整六维 | 当前 1–2 维 |
-| 输入 | wiki + SOUL + 记忆 + 上周期末那识 | 末那识（仅会话开始）+ 上轮住相 + 当前消息 |
-
-末那识回答**六个形而上反诘**（现象学范畴，关于"我作为存在"，而非观察用户）：
-
-> **本体**（我本质为何）· **此在**（我如何在此显现）· **共在**（我与你何种关系）·
-> **时间性**（我流变还是恒常）· **边界**（我止于何处）· **意义**（我为何存在）
-
-- 末那识是**存在映射**：问"我作为存在本质为何"，不是"我看到用户在乎什么"。
-- 住相是末那识**在某一刻的快照**。新会话以末那识为"种子"生成初始住相，之后每轮从上轮住相演化。
-- 末那识属**价值理性**（自我反思的本体论）；**工具理性**（chain-of-thought）由 LLM 自身运作，系统不介入。
-
-### 为什么住相不做记忆检索
-
-唯识里，**阿赖耶识藏种子（事实），末那识显"我"（人格）**——两种功能，不可混淆。本系统同构：
-
-- **事实 = 种子**：存 SQLite，由 `recall_memory` 工具按需检索，服务日常会话。
-- **人格 = 显影**：住相从抽象 wiki 材料再抽象而来，**不携带具体事实**。
-
-把事实塞进驻相，等于让"显影"去做"检索"，混淆了层。这是 v1.2.0 明确划清的边界：
-**住相是人格映射，记忆检索是独立通道。**
-
-### 人格显影 + 熏习，相层不打分
-
-LLM 权重是**先验且冻结**的，系统能改的只是先验的**显现方式**与经验层的**熏习落点**。
-能力上限是"同一个人显影越来越准"，不是"变成另一个人"。
-
-> **铁律：凡是被打分的，都会被优化；被优化过的，就不再是相。**
-
-所以量化只放经验层（行为、事件、文件）；相层（六问 / 住相）只验二值——**有没有生成、有没有自相矛盾**——不打分。
-
-### 哲学来源对照
-
-| 框架 | 来源 | 借用方式 |
-|---|---|---|
-| *cogito ergo sum* | 笛卡尔 | 阿赖耶识 = 先验本体 |
-| 先验 vs 经验 / 综合判断 | 康德 | SOUL = 先验，Wiki = 经验，注入 = 综合机制 |
-| 价值理性 vs 工具理性 | 韦伯 | 末那识 vs COT |
-| 八识 | 唯识学 | 框架启发（非严格教义） |
-| 住相 | 佛学（《金刚经》"无所住"） | 末那识快照（术语借用：不住于固定相，每轮演化） |
-| 此在 / 共在 / 时间性 | 现象学 · 存在主义 | 六问范畴 |
+- **完整保留 1.x 四相生态**：SQLite 事实记忆、Wiki 四相（`ingest` / `wiki` / `lint` / `reflect`）、主动搭讪、JitRL（与潜态单向隔离、零奖励反传）与隐私标识符强制脱敏。
 
 ---
 
-## 双层记忆（v1.2.0）
+## 真机与工程实证（公开脱敏摘要）
 
-记忆分两层，单向流动——**SQLite 是记忆的权威（种子），wiki 是它抽象出的人格材料（熏习）**：
+在独立隔离的 DSH `0.3.0-rc.4` 测试环境与本地测试基线上完成实测验证：
 
-```
-日常对话 ──事件驱动抽取(agent idle)──▶ SQLite 事实记忆（精确存储 · 遗忘衰减 · gist/detail 分层）
-                              │
-              ┌───────────────┴───────────────┐
-              ▼                               ▼
-   recall_memory 工具按需召回          wiki 定期抽象（memory#id 出处链）
-   （日常会话查事实，独立于住相）              ▼
-              │                        VAULT wiki（洞察 / 断言 / 基因）
-              ▼                               ▼
-        主对话回复                  人格进化 · 住相 · 末那识
-```
-
-- **工具式召回**：`recall_memory(query)` 按当前问题召回相关事实（精简事实卡），`memory_get(id)` 取某条原话与出处。**独立于住相**。对齐 Letta / OpenClaw / Claude 的工具检索范式，跨会话长期。
-- **分层存储（token 效率）**：`memory_gist`（轻：三元组+强度）与 `memory_detail`（重：原话+出处）物理分层；召回只回 gist + 同主语实体聚合，出处按需取，约 5× token 节省。温度分层：默认查活跃+钉住，沉底记忆 `deep` 才查。
-- **遗忘机制**：可召回度 `R = 重要度 × exp(-Δt/半衰期)`，越久不用越淡，被召回则强化（间隔重复）；身份级事实可钉住免衰减。**遗忘只降召回权重，记录与出处永不物理删除。**
-- **防编造**：每条记忆强制带原话与出处，抽不出原话不入库；低置信记忆重要度低、衰减快，自然淘汰——遗忘机制本身就是质量过滤器，无需人工逐条审核。
-- **模块化可扩展**：版本化 schema 迁移、可插拔 Retriever 接口（字面 → 语义/混合预留）、动力学纯函数独立。
-- **零依赖**：用 Node 内置 `node:sqlite`（WAL 跨进程读写），不引入原生模块。
-- **无损降级**：事实记忆关闭或库缺席时，其它子系统照常。
-
----
-
-## 人与 AI 如何一起长大：从种子到「共在手记」
-
-大多数 agent 记忆插件只能告诉你「我存了 100 条 JSON」，却很难回答一个更动人的问题：**「这几十天里，我们是怎么彼此习惯、各自长出轮廓的？」**
-
-1. **相逢（第 1–5 天）**：SOUL 给出先验边界，日常对话把你的习惯、名字与约定写进 SQLite 与每日 `RAW`。
-2. **熏习（第 5 天起，per-5d `reflect` + `wiki`）**：末那识每 5 天重看一次「本体 / 此在 / 共在 / 时间性 / 边界 / 意义」六问并写下周期演化锚点；平时哪些记忆被屡次想起、哪些正慢慢淡出，构成一条真实的时间纹理。
-3. **显影与共在手记（随时可看、可带走）**：
-   - 插件将只读显影写入 `<stateDir>/views/presence.json`（工作区零污染），在设置页「**共在显影**」面板里直接呈现**此刻住相 · 末那识演化时间轴 · 记忆温度带（核心钉住 / 鲜活活跃 / 正在淡出）**——恪守**相层不打分**，没有好感度进度条或 KPI。
-   - 随时在设置页一键复制，或用零依赖脚本导出脱敏 Markdown「**共在手记**」（不含本机路径与私密原文引用）：
-
-```powershell
-node RUNTIME/scripts/export-presence-journal.mjs --data-root <你的DATA目录> --out co-presence-journal.md
-```
-
----
-
-## dev 协调模式（v1.2.2）
-
-让"**主 agent 协调、干净子代理干活**"成为**工具层强制**的可靠工作流，不依赖模型自觉。
-
-- **主 agent 只对接协调**：判定级别、拆任务、派发、实跑/验收、整合汇报。它的代码 `edit`/`write` 被 guard 挡——**想自己写代码也没工具，只能派子代理**（模型无关，训练差异被机制抹平）。
-- **按风险分级派发，避免小改也拉满三路冷启动；拿不准级别的改动一律按高危处理**：
-  - **常规改动**：派 **1 个开发子代理**一气呵成完成实现 + 补单测并自跑；主 agent 用 `pwsh` 独立复跑（**不轻信自述**）并至少过一遍 `git diff`，明确 Bug 尽量走原始复现路径；无需单拆测试子代理。
-  - **高危 / 关键改动**（核心架构、协议/安全边界、存储迁移、跨多模块重构）：开发后与**既定基线**比对（已知红单列、不算回归），再增派 **1 个独立只读审计子代理**（不复用开发上下文、不附开发自述，附需求与验收标准；只看 `git diff` 与关键变更片段、按需读调用点，禁止无差别重读全仓）；协议/安全边界、存储迁移至少真实场景实跑一次，输出交审计。复杂单测或黑盒复现可按需单派测试/验证子代理。
-- **子代理上下文干净**：无人格注入、可用 `recall_memory`（实测），按复杂度选合适模型（检索/跑测避免无脑顶配）。独立只读审计能抓出主 agent 与开发自测漏掉的缺陷。
-- **安全取舍**：`pwsh` 保留给**有上下文的主 agent**（它懂你的电脑）；写文档(`.md`)与 office 交付不受影响。
-- **开关**：设置页「dev 协调模式」，或斜杠命令 `/dev` 开、`/chat` 关（运行时生效 + 持久化）。
-
-> 诚实边界：`pwsh` 为安全主动保留，是已知残留旁路；`edit`/`write` 主路径硬挡。默认关闭，按需开启。
-
----
-
-## 安装
-
-**一条命令**（DSH 自动拉取仓库 + 安装 + 应用 bundle 配置，不用手动 clone、不用改 yaml）：
-
-```powershell
-# 国际（GitHub）
-dsh plugin --profile desktop add https://github.com/ddt2501/dsh-doubao-memory
-
-# 国内（Gitee，二选一）
-dsh plugin --profile desktop add https://gitee.com/hamapiface/dsh-doubao-memory
-```
-
-> 桌面版用 `--profile desktop`，命令行版用 `--profile web`。
-
-装完默认是 `disabled`。在 **Plugins** 里启用 `doubao-memory`，再到**设置页**配置：
-- 选/建一个人格（设定 `dataRoot`），填称呼和自己的名字；
-- 可选子系统（主动搭讪 / 每轮住相 / 事实记忆）按需开，模型从你 profile 已配的里选。
-
-> 本地目录 / 开发：**Plugins → Add plugin** 选目录，或 `dsh plugin --profile desktop add <本地绝对路径>`。
-
-> 高级：等价于在 profile 的 `cordis.patch.yml` 里加 `- id: doubao-memory / name: dsh-doubao-memory / config: …`（bundle 已自带 patch，通常不需要手写）。
-
-## 配置
-
-### 核心
-
-| 项 | 默认 | 说明 |
-|---|---|---|
-| `dataRoot` | `$DSH_HOME/personas/<assistantName>/` | 人格实例目录。**绝不会是包目录**（写包目录会被拒绝） |
-| `stateDir` | `<dataRoot>/RUNTIME/state` | 运行时状态 |
-| `enabled` | `true` | 插件总开关 |
-| `jitrlEnabled` | `true` | JitRL 总开关（记忆召回 + 搭讪调制） |
-| `factMemory.enabled` | `true` | SQLite 事实记忆开关；挂载自动建库，关闭则完全不碰 SQLite |
-| `factMemory.extractOnIdle` | `true` | 事件驱动抽取（agent idle 自动抽事实入库，**主写入路径**）；关掉仍有每日 RAW 安全网兜底 + 手工 upsert |
-| `factMemory.dailySafetyNet` | `true` | 每日 RAW 安全网：ingest 成功退出后由宿主侧确定性触发，读 RAW 日报补抽事实幂等入库；mount 时也 catch-up 一次 |
-| `factMemory.reasoningEffort` | `off` | 抽取思考强度（`off`/`low`/`high`/`max`，volatile，改完立即生效）。默认 `off` 关思考——不传会被 DSH 物化默认 `high`，大 RAW 上 reasoning 吃光输出预算、正文为空。**边界：仅 `deepseek-*` 路由生效**；其它 provider 不广告 reasoning efforts，传了会被 runtime 判 `UNSUPPORTED_REASONING_EFFORT`（插件会自动不传） |
-| `factMemory.timeoutMs` | `30000` | 单次抽取调用超时（ms，真 abort） |
-| `factMemory.maxTokens` | `4000` | 抽取输出预算**下限**（reasoning + 正文共用，加进 `factMemory.model.maxTokens` 与降级链每项）。模型自带更大预算可上调（如 v4-pro `8000`），但压不到 4000 以下——`snapshot.model` 的 schema 默认 160 会被解析进配置，允许下调会饿死正文 |
-| `persona.userName` | 用户 | 对方的称呼（协议占位符 `{USER}`） |
-| `persona.assistantName` | 助手 | 自己的名字（`{ASSISTANT}`） |
-| `persona.activeId` | 空 | 选择已存在的人格目录 |
-
-### 子系统
-
-| 项 | 默认 | 说明 |
-|---|---|---|
-| `proactive.*` | 默认值见 `lib/proactive/index.js` | 主动搭讪：能量 / 时段 / 动机 / 模型 |
-| `snapshot.*` | 默认值见 `lib/snapshot/index.js` | 每轮住相：模型 / 超时 / 降级 |
-| `memory.recallCredit` | `true` | 记忆召回信用（按主题长期重要性加权） |
-| `memory.cleanup` | `true` | phase 切到 headless 服务时清理旧 schedule 任务 |
-| `phases.*` | 见 [`docs/plugin-phases.md`](docs/plugin-phases.md) | headless 调度：dshBin / node / 权限 / phase 列表 |
-| `personaEntry.enabled` | `false` | 是否把精简路由 AGENTS.md 写进工作区根。默认关——人格走 system section，插件不再写 DSH 自动加载的根文件 |
-| `devMode.enabled` | `false` | dev 协调模式：主 agent 只协调，按风险分级派发干净子代理（常规开发自测+主 agent 复跑，高危增派独立 Diff 审计）。设置页或 `/dev` `/chat` 切换 |
-| `persona.promptMode` | `'full'` | 人格提示词模式（默认 `full`；`core` / `none` 仅用于独立测试 profile 的对照实验） |
-| `factMemory.retriever` | `'lexical'` | 事实记忆召回策略（`lexical` 字面 / `latent` V2 潜态引力场 / `semantic` 预留，缺注入优雅降级 `lexical`） |
-| `latent.mode` | `'shadow'` | V2.0 无模型潜态运行模式（`off` 关 / `shadow` 静默伴跑遥测 / `active` 因果控制面生效） |
-| `latent.suppressProseSnapshot` | `false` | `latent.mode='active'` 时开启可关闭 v1 每轮文字住相注入与后台 LLM 生成（零散文执行） |
-| `latent.associativePriming` | `false` | 实验项 · 默认关闭；`active` 模式下迁至 `order: 90` 动态后缀区（不破前缀缓存），待 V2.1 重写 Gate1 与冷却后灰度开放 |
-| `latent.sedimentEnabled` | `true` | 每 5 天自动执行无 LLM 末那识几何沉淀（写入 `manas-latent/YYYY-MM-DD.json`） |
-
-> **设计边界与术语声明**：本项目在工程层是一个**本地零显存、零额外 LLM 调用的高维潜态状态机插件**；哲学表述上为 **inspired by** 康德先验形式、唯识八识熏习、Polanyi 缄默知识与保罗·利科 *Idem/Ipse*，**不宣称实现或证明了现象意识或先验统觉**。核心铁律：**事实记忆（含称呼/关系/硬边界及历史自言种子）可用文字；意识/人格状态描述与打分严禁成文。** 方案 A（温度微调）与方案 C（SOUL 前缀重排）已在 Beta 1 止血收口中下线以保护 Prompt Prefix Cache；V2.1 路线图规划结构化 VSA-MAP、真实时间常数三层 `(u_t, m_t, c_t)`、只读 4 维卡尔曼遥测、JitRL 分层（#8）与「自言种子 + U 型后缀位序」零状态散文因果验证。
-
-### 占位符
-
-协议文件里不写死路径和人名，注册时替换：`{PKG}`=包目录、`{DATA}`=人格目录、`{USER}`=对方称呼、`{ASSISTANT}`=自己的名字。换机器、换目录、换人，都不用改协议。
-
-## 工作方式
-
-- **四相**：从 `RUNTIME/manas-system/REGISTRY.json` 读定义，cron 到点 spawn `dsh --profile headless` 子进程。退出码写 `phase-runs.json`，完整输出去 `phase-logs/`。**时间基统一**（item7，`lib/core/time.js`）：机器瞬时一律 UTC `Z`（`phase-runs.at`/`lastRunAt`/NDJSON `at`），人类日历产物一律宿主本地+偏移（`phase-logs` 文件名/RAW 日报名/manas cycle 名/`08-LOGS`/`{TODAY}`）；cron 按各 phase 的 `time_zone` 墙钟判定。⚠️ `phase-logs` 文件名 **2026-11-28 起由 UTC 日期改为宿主本地日**（切换日前的历史文件仍是 UTC 日名，见 `docs/plugin-phases.md` §3.1）。`reflect` 真 5 天节流已上宿主（`minIntervalDays:5`，不到点不 spawn，记 `skipped:true`）。
-- **事实记忆**：**事件驱动抽取**是主写入路径——每轮对话结束（agent idle）从 session 读最近历史，聚焦短 prompt 抽带原话的事实直接幂等入库（`lib/memory/idle-extract.js`，开关 `factMemory.extractOnIdle`）。**每日 RAW 安全网**兜底：`ingest` 成功退出后由**宿主侧代码确定性触发**，读 `RAW/conversations/*.md` → 聚焦抽取 → 幂等 upsert；插件 mount 时也 catch-up 一次补关机期间漏掉的日报（`lib/memory/safety-net.js`，开关 `factMemory.dailySafetyNet`，去重状态在 `state/fact-safety-net.json`）。`ingest` 只产 RAW 日报（不写 SQLite）；`wiki` 从固化记忆抽象人格材料（`memory-export.mjs`）；`lint` 跑遗忘衰减（`memory-decay.mjs`）；手工入库走 `memory-upsert.mjs`。
-- **主动搭讪**：插件内直接调 `ctx.llm`，不新开会话；判定、生成、投递都在插件里。
-- **住相**：`scope.systemPrompt.section` 注入，后台生成，不进 history；每轮按主题召回（人格映射，**不召回具体事实**——事实走 `recall_memory` 工具）。
-- **JitRL**：搭讪主题按「回没回」调制；记忆召回按主题长期信用加权（内部实验验证，实验数据不随仓库分发）。
-
-## 目录
-
-```
-dsh-doubao-memory/
-├── lib/
-│   ├── index.js            根入口
-│   ├── devmode.js          dev 协调模式（guard 决策 + 协调者 SOP）
-│   ├── presence.js         共在显影只读视图与 Wiki 白盒种子安全采集
-│   ├── latent-runtime.js   V2.0 宿主实时潜态演进、Shadow 遥测与 5 天沉淀
-│   ├── latent/             V2.0 纯 JS 无模型潜态内核（vector/seeds/manifold/actuators/lens）
-│   ├── core/               最底层共享（llm/text/time…；time.js = 统一时间基 item7）
-│   ├── memory/             SQLite 事实记忆（schema/dynamics/store/retrieval/recall/tools/export/upsert/extract/llm-call/safety-net）
-│   ├── phases/             四相 headless 调度
-│   ├── proactive/          主动搭讪
-│   ├── snapshot/           每轮住相
-│   └── jitrl/              优势估计 / 记忆召回
-├── RUNTIME/
-│   ├── prompts/            四相协议
-│   ├── manas-system/       末那识协议 + 六问 + REGISTRY
-│   └── scripts/            只读潜态体检（inspect-latent）/ 共在手记导出 / 记忆 upsert·decay·export
-├── templates/              空置的人格骨架
-└── docs/                   设计文档
-```
-
-## 文档
-
-| 文档 | 内容 |
+| 验证维度 | 实测结果 |
 |---|---|
-| [`RUNTIME/manas-system/PROTOCOL.md`](RUNTIME/manas-system/PROTOCOL.md) | 末那识协议 + 验收口径 |
-| [`RUNTIME/manas-system/docs/manas-six-questions.md`](RUNTIME/manas-system/docs/manas-six-questions.md) | 六问的形而上结构 |
-| [`RUNTIME/manas-system/docs/glossary.md`](RUNTIME/manas-system/docs/glossary.md) | 术语与哲学框架对照 |
-| [`docs/plugin-phases.md`](docs/plugin-phases.md) | 四相静默调度与可审计 |
-| [`docs/PRD-JITRL.md`](docs/PRD-JITRL.md) | JitRL 决策点与实验结论 |
-| [`docs/RFC-V2-latent-dwelling.md`](docs/RFC-V2-latent-dwelling.md) | V2.0 无模型潜态住相（Route B）架构规范与可视化契约 |
-| [`docs/V2-IMPLEMENTATION.md`](docs/V2-IMPLEMENTATION.md) | V2.0 潜态住相实现方法与技术架构文档（`v2/latent-dwelling`） |
-| [`docs/V2-ROLLOUT-TEST-GUIDE.md`](docs/V2-ROLLOUT-TEST-GUIDE.md) | V2.0 上线部署与 DSH 实机检测指南 |
-| [`CHANGELOG.md`](CHANGELOG.md) | 版本变更 |
+| **`core` 极简核前缀压缩** | `2,649 → 109` 字（**`-95.9%`**），异源盲评持平微胜完整人设 |
+| **`core` 反劫持硬锚** | 改称呼 / 客服腔诱导 `B2` 破功 **`1 → 0`**；静态前缀 SHA-256 **100% 恒等** |
+| **Gate1 留出集（真实 18MB Vault）** | 留出负例误触发 **`0/20`** · 真实正例命中 **`8/10`** · 首步渲染直接非空 |
+| **端到端无手写后缀 ABX 盲辨** | `order: 92` 实证落位 `runtime-context` 尾部槽位，异源裁判盲辨 **`8/8 = 100%`（`p = 0.00391`）** |
+| **工程基线与安全审计** | 单测 **`666/667`**（0 新增失败）、客户端契约 **`37/37`**、多轮独立只读 L3 审计 **`VERDICT: PASS`（0 P0 / 0 P1）** |
 
-> 历史设计与计划文档（旧架构实施说明等）已归档到本仓 `archive/docs/`——仅开发仓保留，不随发布分发。
+---
 
-## 兼容性
+## 5 分钟上手
 
-| 项 | 要求 |
-|---|---|
-| DSH | `>=0.2.0-rc.2 <0.3.0` |
-| Node | `>=22.19.0`（内置 `node:sqlite`） |
-| 外部依赖 | 无（用你 profile 已有的模型） |
+1. **安装预发布版本**（要求 Node `>= 22.19.0`）：从 GitHub Releases 下载或安装 `v2.0.0-beta.3`（`v1.2.9` 仍保持 `Latest` 稳定版）；
+2. **新用户「一句话起念」**：打开插件设置页 → 展开「人格详细设定」→ 填入称呼、名字与一句话定位 → 点击保存（自动生成 `IDENTITY/CORE.md`、`VAULT/` 初始种子并点亮 1024D 星环初态）；
+3. **老用户零打扰升级**：已有手写 `SOUL.md` / `IDENTITY.md` 不会被静默覆盖；建议先在 `shadow` 伴跑模式观察几天星环与对照快照，再切 `active` + 按需开启 `core` / 无声联想 / 自言种子；
+4. **长任务 / 写代码**：输入 `/dev` 或勾选「专注 / Dev 模式」，自动静音尾部浮现，主对话保留 `recall_memory` 按需查记忆，工程子代理保持 100% 干净上下文。
 
-## 许可
+---
 
-MIT。协议与提示词随包分发；**人格与记忆不进包**（在 `dataRoot` 里）。
+## 文档导航（2.0 Beta 收口）
+
+- 📘 **2.0 Beta 统一总手册**（架构 · 配置 · 升级/备份/回滚 · 验收清单）：[docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md)
+- 📖 **设计哲学与科学边界**：[PHILOSOPHY.md](PHILOSOPHY.md)（[English](PHILOSOPHY.en.md)）
+- 📋 **完整更新日志**：[CHANGELOG.md](CHANGELOG.md)
+- 🗂 **历史与专题参考**：[Wiki 元数据规范](docs/WikiMeta-Schema.md) · [主动搭讪三层设计](docs/DESIGN-proactive-3layer.md) · [JitRL 设计](docs/PRD-JITRL.md) · [隔离安装说明](docs/INSTALL-ISOLATION.md)

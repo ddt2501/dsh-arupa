@@ -1,5 +1,7 @@
 # RFC-V2: 无相 Arupa 2.0 — 无模型潜态住相架构（Latent Dwelling, Route B）
 
+> **历史档案提示**：本文件保留为 Beta 1 设计溯源；最新 V2.0 Beta 统一口径请阅读 [`docs/ARUPA-2.0-GUIDE.md`](ARUPA-2.0-GUIDE.md)。
+
 - **状态**：已合入 `main` · Milestone 1–4 + 实机打磨完成（发布分支 `release-v2.0.0-beta`）
 - **品牌与代号**：**无相 · Arupa 2.0**（代号：**`星环 / Nebula`**）
 - **实现技术文档**：[`docs/V2-IMPLEMENTATION.md`](V2-IMPLEMENTATION.md) · **上线检测指南**：[`docs/V2-ROLLOUT-TEST-GUIDE.md`](V2-ROLLOUT-TEST-GUIDE.md)
