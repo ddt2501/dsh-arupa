@@ -4,7 +4,7 @@
 
 中文 · [English](README.en.md)
 
-**v2.0.0-beta.4（无相 · Arupa 2.0 · 星环 / Nebula）** · 近零上下文人格显影 · 0 显存 1024D VSA-MAP · 动态星环 · Dev 模式零缓存损耗 · 零原生依赖 · MIT
+**v2.1.0（无相 · Arupa V2.1 · 星环 / Nebula）** · 近零上下文人格显影 · 0 显存 1024D VSA-MAP · 动态星环 · Dev 模式零缓存损耗 · 零原生依赖 · MIT
 
 仓库：[GitHub](https://github.com/ddt2501/dsh-doubao-memory)（国际）· [Gitee](https://gitee.com/hamapiface/dsh-doubao-memory)（国内）
 
@@ -52,7 +52,7 @@
 
 ---
 
-## 2.0 Beta 核心亮点（`v2.0.0-beta.4`）
+## 2.1 核心亮点（`v2.1.0`）
 
 - **全新雕塑感「无相 · 星环」UI 版头**：设置页与仓库主页同套深空双倾角星环视觉（纯声明式 SVG + 零外部资源 + 零新增 React Hook），实时指示 `Active / Shadow / Off`、`CORE / FULL` 与 `Dev 静音` 状态。
 - **近零上下文 `CORE` 核 + 「一句话起念」**：新安装或新建人格时，填好称呼、名字与一句话自我定位，自动生成极简客观 `IDENTITY/CORE.md` 与 `VAULT/` 初始白盒种子（标准 YAML frontmatter，绝不覆盖无标记手写文件），并确定性编译 1024D 先验流形点亮星环。
@@ -79,14 +79,14 @@
 
 ## 5 分钟上手
 
-1. **安装预发布版本**（要求 Node `>= 22.19.0`）：从 GitHub Releases 下载或安装 `v2.0.0-beta.4`（`v1.2.9` 仍保持 `Latest` 稳定版）；
+1. **安装正式版**（要求 Node `>= 22.19.0`）：从 GitHub Releases / Gitee 下载或安装 **`v2.1.0`**；
 2. **新用户「一句话起念」**：打开插件设置页 → 展开「人格详细设定」→ 填入称呼、名字与一句话定位 → 点击保存（自动生成 `IDENTITY/CORE.md`、`VAULT/` 初始种子并点亮 1024D 星环初态）；
 3. **老用户零打扰升级**：已有手写 `SOUL.md` / `IDENTITY.md` 不会被静默覆盖；建议先在 `shadow` 伴跑模式观察几天星环与对照快照，再切 `active` + 按需开启 `core` / 无声联想 / 自言种子；
 4. **长任务 / 写代码**：输入 `/dev` 或勾选「专注 / Dev 模式」，自动静音尾部浮现，主对话保留 `recall_memory` 按需查记忆，工程子代理保持 100% 干净上下文。
 
 ---
 
-## 文档导航（2.0 Beta 收口）
+## 文档导航（V2.1 收口）
 
 - 📘 **2.0 Beta 统一总手册**（架构 · 配置 · 升级/备份/回滚 · 验收清单）：[docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md)
 - 📖 **设计哲学与科学边界**：[PHILOSOPHY.md](PHILOSOPHY.md)（[English](PHILOSOPHY.en.md)）
