@@ -472,15 +472,26 @@ test('presence 集成：12 周期+行截断模拟下 Client 仍完整读出，fa
       if (Array.isArray(node.children)) node.children.forEach(walkTree)
     }
     walkTree(rendered)
-    const cycleBtn = buttons.find((b) => b.children?.[0] === '2026-12-10')
     const copyBtn = buttons.find((b) => b.children?.[0] === '复制共在手记 (Markdown)')
-    assert.ok(cycleBtn && copyBtn, '设置页应渲染周期切换与复制共在手记按钮')
+    const advBtn = buttons.find((b) => JSON.stringify(b.children ?? '').includes('高级配置与运维'))
+    assert.ok(copyBtn && advBtn, '设置页首屏应渲染复制共在手记按钮与高级配置折叠开关')
+    assert.equal(buttons.find((b) => b.children?.[0] === '2026-12-10'), undefined, '高级配置默认折叠时不渲染周期按钮')
     assert.ok(svgNodes.some((n) => n.type === 'svg'), '设置页应渲染相态干涉星云环 SVG')
     assert.ok(svgNodes.some((n) => n.type === 'path' && !String(n.props?.d ?? '').includes('NaN')), '星云环谐波轮廓 path 不得含 NaN')
     assert.ok(!svgNodes.some((n) => n.type === 'text'), '相层 SVG 不得渲染文字刻度')
     assert.ok(svgNodes.some((n) => n.type === 'animateTransform'), '星云环应包含纯 SVG 声明式呼吸/旋转动效')
     assert.ok(textSnippets.some((t) => t.includes('相态干涉星云环')), '应渲染左栏星云环标题')
     assert.ok(textSnippets.some((t) => t.includes('文字显影对照')), '应渲染右栏文字对照标题')
+
+    advBtn.props.onClick()
+    hookIdx = 0
+    const renderedAdv = el.type(el.props)
+    buttons.length = 0
+    svgNodes.length = 0
+    textSnippets.length = 0
+    walkTree(renderedAdv)
+    const cycleBtn = buttons.find((b) => b.children?.[0] === '2026-12-10')
+    assert.ok(cycleBtn, '展开高级配置与运维后应渲染末那识周期切换按钮')
     cycleBtn.props.onClick()
     assert.equal(states[13], '2026-12-10')
     await copyBtn.props.onClick()

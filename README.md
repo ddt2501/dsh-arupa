@@ -1,11 +1,11 @@
-# dsh-doubao-memory
+# 无相 · Arupa 2.0（`dsh-doubao-memory`）
 
 中文 · [English](README.en.md)
 
-> 一个可复用的**人格记忆系统**插件（DSH）：机制在包里，记忆在你自己的人格目录里。
-> 装上就有一套记忆引擎——双层记忆 + Wiki 四相 + 末那识 + 每轮住相，再按你的设定填上人格。
+> **无相 · Arupa 2.0**（代号：**`星环 / Nebula`**）—— 一个可复用的**人格记忆系统 2.0** 插件（DSH）：机制在包里，记忆在你自己的人格目录里。
+> 从「提示词扮演」跃迁至「非语言潜态分布」——**双层记忆 + 无模型 1024 维潜态住相 + 动态星云环可视化 + 闲聊无声联想 + Wiki 四相 + 末那识**，0 GPU / 0 显存占用，装上即有完整记忆与显影引擎。
 
-**v1.2.7** · dev 协调模式 · 模块化分层存储 · 工具式按需召回 · 零原生依赖 · MIT
+**v2.0.0-beta.1（Arupa · 星环）** · 0 显存潜态住相 · 动态星云环 · 零散文因果控制面 · 工具式按需召回 · 零原生依赖 · MIT
 
 仓库：[Gitee](https://gitee.com/hamapiface/dsh-doubao-memory)（国内）· [GitHub](https://github.com/ddt2501/dsh-doubao-memory)（国际）
 
@@ -21,9 +21,9 @@
 | **每轮住相** | 每轮注入一段第一人称「此刻的视角」到 system prompt | 开 |
 | **JitRL** | 用「回没回」「记忆是否被证实」学习选择偏好（不训练、零额外调用） | 开 |
 | **dev 协调模式** | 主 agent 只协调，按风险分级派发独立干净子代理（工具层强制） | 关 |
-| **V2.0 潜态住相（`v2/latent-dwelling`）** | `SQLite → Wiki 白盒种子 → 1024 维无模型潜态` + 动态星云环对比与按需因果控制面（0 显存 / 0 额外模型调用） | `shadow` 伴跑 |
+| **无相 · Arupa 2.0 潜态住相** | `SQLite → Wiki 白盒种子 → 1024 维潜态流形`，首屏星云环 ↔ 单向文字对照与按需因果控制面（含无声联想浮现与零散文模式，0 显存） | `shadow` 伴跑 |
 
-四个 phase 由插件自带调度器跑在 headless 子进程：不开会话、不弹审批、失败可审计。
+四个 phase 由插件自带调度器驱动，默认走**宿主内静默管线**（裸 LLM + 代码落盘，不起子进程、不产生会话记录、不弹审批、失败可审计；可配置回退 headless 子进程）。
 
 ---
 
@@ -197,17 +197,21 @@ dsh plugin --profile desktop add https://gitee.com/hamapiface/dsh-doubao-memory
 
 | 项 | 默认 | 说明 |
 |---|---|---|
-| `proactive.*` | 见 [`docs/plugin-proactive.md`](docs/plugin-proactive.md) | 主动搭讪：能量 / 时段 / 动机 / 模型 |
-| `snapshot.*` | 见 [`docs/plugin-snapshot.md`](docs/plugin-snapshot.md) | 每轮住相：模型 / 超时 / 降级 |
+| `proactive.*` | 默认值见 `lib/proactive/index.js` | 主动搭讪：能量 / 时段 / 动机 / 模型 |
+| `snapshot.*` | 默认值见 `lib/snapshot/index.js` | 每轮住相：模型 / 超时 / 降级 |
 | `memory.recallCredit` | `true` | 记忆召回信用（按主题长期重要性加权） |
 | `memory.cleanup` | `true` | phase 切到 headless 服务时清理旧 schedule 任务 |
 | `phases.*` | 见 [`docs/plugin-phases.md`](docs/plugin-phases.md) | headless 调度：dshBin / node / 权限 / phase 列表 |
 | `personaEntry.enabled` | `false` | 是否把精简路由 AGENTS.md 写进工作区根。默认关——人格走 system section，插件不再写 DSH 自动加载的根文件 |
 | `devMode.enabled` | `false` | dev 协调模式：主 agent 只协调，按风险分级派发干净子代理（常规开发自测+主 agent 复跑，高危增派独立 Diff 审计）。设置页或 `/dev` `/chat` 切换 |
+| `persona.promptMode` | `'full'` | 人格提示词模式（默认 `full`；`core` / `none` 仅用于独立测试 profile 的对照实验） |
 | `factMemory.retriever` | `'lexical'` | 事实记忆召回策略（`lexical` 字面 / `latent` V2 潜态引力场 / `semantic` 预留，缺注入优雅降级 `lexical`） |
 | `latent.mode` | `'shadow'` | V2.0 无模型潜态运行模式（`off` 关 / `shadow` 静默伴跑遥测 / `active` 因果控制面生效） |
 | `latent.suppressProseSnapshot` | `false` | `latent.mode='active'` 时开启可关闭 v1 每轮文字住相注入与后台 LLM 生成（零散文执行） |
+| `latent.associativePriming` | `false` | 实验项 · 默认关闭；`active` 模式下迁至 `order: 90` 动态后缀区（不破前缀缓存），待 V2.1 重写 Gate1 与冷却后灰度开放 |
 | `latent.sedimentEnabled` | `true` | 每 5 天自动执行无 LLM 末那识几何沉淀（写入 `manas-latent/YYYY-MM-DD.json`） |
+
+> **设计边界与术语声明**：本项目在工程层是一个**本地零显存、零额外 LLM 调用的高维潜态状态机插件**；哲学表述上为 **inspired by** 康德先验形式、唯识八识熏习、Polanyi 缄默知识与保罗·利科 *Idem/Ipse*，**不宣称实现或证明了现象意识或先验统觉**。核心铁律：**事实记忆（含称呼/关系/硬边界及历史自言种子）可用文字；意识/人格状态描述与打分严禁成文。** 方案 A（温度微调）与方案 C（SOUL 前缀重排）已在 Beta 1 止血收口中下线以保护 Prompt Prefix Cache；V2.1 路线图规划结构化 VSA-MAP、真实时间常数三层 `(u_t, m_t, c_t)`、只读 4 维卡尔曼遥测、JitRL 分层（#8）与「自言种子 + U 型后缀位序」零状态散文因果验证。
 
 ### 占位符
 
@@ -240,7 +244,7 @@ dsh-doubao-memory/
 ├── RUNTIME/
 │   ├── prompts/            四相协议
 │   ├── manas-system/       末那识协议 + 六问 + REGISTRY
-│   └── scripts/            自测 / 记忆 upsert·decay·export / 验证
+│   └── scripts/            只读潜态体检（inspect-latent）/ 共在手记导出 / 记忆 upsert·decay·export
 ├── templates/              空置的人格骨架
 └── docs/                   设计文档
 ```
@@ -252,13 +256,14 @@ dsh-doubao-memory/
 | [`RUNTIME/manas-system/PROTOCOL.md`](RUNTIME/manas-system/PROTOCOL.md) | 末那识协议 + 验收口径 |
 | [`RUNTIME/manas-system/docs/manas-six-questions.md`](RUNTIME/manas-system/docs/manas-six-questions.md) | 六问的形而上结构 |
 | [`RUNTIME/manas-system/docs/glossary.md`](RUNTIME/manas-system/docs/glossary.md) | 术语与哲学框架对照 |
-| [`docs/plugin-snapshot.md`](docs/plugin-snapshot.md) | 每轮住相的实现 |
 | [`docs/plugin-phases.md`](docs/plugin-phases.md) | 四相静默调度与可审计 |
-| [`docs/plugin-proactive.md`](docs/plugin-proactive.md) | 主动搭讪的判定与配置 |
 | [`docs/PRD-JITRL.md`](docs/PRD-JITRL.md) | JitRL 决策点与实验结论 |
 | [`docs/RFC-V2-latent-dwelling.md`](docs/RFC-V2-latent-dwelling.md) | V2.0 无模型潜态住相（Route B）架构规范与可视化契约 |
 | [`docs/V2-IMPLEMENTATION.md`](docs/V2-IMPLEMENTATION.md) | V2.0 潜态住相实现方法与技术架构文档（`v2/latent-dwelling`） |
+| [`docs/V2-ROLLOUT-TEST-GUIDE.md`](docs/V2-ROLLOUT-TEST-GUIDE.md) | V2.0 上线部署与 DSH 实机检测指南 |
 | [`CHANGELOG.md`](CHANGELOG.md) | 版本变更 |
+
+> 历史设计与计划文档（旧架构实施说明等）已归档到本仓 `archive/docs/`——仅开发仓保留，不随发布分发。
 
 ## 兼容性
 

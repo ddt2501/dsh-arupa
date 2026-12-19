@@ -32,6 +32,7 @@ import {
   cosineSimilarity,
   blendUnitVectors,
   classifyVaultPath,
+  redactSensitiveIdentifiers,
   parseWikiSeedDocument,
   compileSeedManifold,
   projectTurnOntoSeeds,
@@ -44,6 +45,7 @@ import {
   computeControlSurface,
   seedResonance,
   LatentMemoryRetriever,
+  selectAssociativePriming,
   projectLatentSnapshot,
   renderLatentSnapshotMarkdown,
 } from '../lib/latent/index.js'
@@ -270,9 +272,10 @@ test('actuators & lens: 控制面参数有界、共振区分与中性回落、�
   const surface = computeControlSurface(st)
   assert.ok(surface.memory.fieldWeight >= 0 && surface.memory.fieldWeight <= 0.48)
   assert.ok(surface.proactive.silenceFactor >= 0.55 && surface.proactive.silenceFactor <= 1.5)
-  assert.ok(surface.sampler.temperatureOffset >= -0.15 && surface.sampler.temperatureOffset <= 0.15)
-  assert.ok(surface.sampler.topP >= 0.82 && surface.sampler.topP <= 0.98)
-  assert.ok(surface.sampler.presencePenalty >= 0 && surface.sampler.presencePenalty <= 0.35)
+  assert.ok(['concise', 'balanced', 'expansive'].includes(surface.sampler.pacing))
+  assert.equal('temperatureOffset' in surface.sampler, false, '方案 A 已下线，sampler 不再暴露 temperatureOffset')
+  assert.equal('topP' in surface.sampler, false, 'sampler 不再暴露 topP')
+  assert.equal('presencePenalty' in surface.sampler, false, 'sampler 不再暴露 presencePenalty')
 
   // 序列化体积预算（D=1024 原始态 JSON < 24 KB；UI 投影 < 4 KB）
   const serializedBytes = Buffer.byteLength(JSON.stringify(st), 'utf8')
@@ -438,4 +441,90 @@ test('hardware budget: lib/latent 零外部与 node:* 依赖，100 轮演进+检
   }
   const elapsedMs = performance.now() - started
   assert.ok(elapsedMs < 2000, `100 轮纯 CPU 潜态步进+控制面+检索应在宽松预算 < 2000ms 内，实际 ${elapsedMs.toFixed(1)}ms`)
+})
+
+test('Issue #7 & B+C: 标识符强脱敏 + 无声联想阈值筛选 + 零新增视野重排', () => {
+  // 1. Issue #7：截断/前缀粘连平台 ID、令牌、含空格盘符/UNC/POSIX路径与右括号保留；不误伤 on_change/cli_mode
+  const rawWiki = '---\n断言:\n  - 飞书应用 cli_testapp01… 下用户 feishu_ou_testuser01 与群 oc_testchat01（位置（C:\\Users\\Alice Smith\\secret.txt）与 \\\\srv01\\share\\data file.db，/home/bob/app，/var/log/bot.log，ghp_1234567890abcdef）\n---\n'
+  const seeds = parseWikiSeedDocument({ path: '03-RELATIONSHIP/飞书接入.md', content: rawWiki })
+  assert.equal(seeds.length, 1)
+  assert.ok(!/testapp01|testuser01|testchat01|Alice Smith|srv01|\/home\/bob|\/var\/log|ghp_1234/.test(seeds[0].label), `label 不得保留原始 ID 或路径: ${seeds[0].label}`)
+  assert.ok(seeds[0].label.includes('cli_***') && seeds[0].label.includes('ou_***') && seeds[0].label.includes('oc_***'))
+  assert.equal(redactSensitiveIdentifiers('on_change cli_mode app_name ON_ERROR'), 'on_change cli_mode app_name ON_ERROR', '普通代码标识符不得误杀')
+  assert.equal(redactSensitiveIdentifiers('on_99887766 cli_1234_secret56 app_a1b2c3d4'), 'on_*** cli_*** app_***')
+  assert.equal(redactSensitiveIdentifiers('看（file:///Users/testuser/secret.txt）与（C:\\Users\\Alice Smith\\My Secret Dir\\My Notes.txt）结束'), '看（file://[path]）与（[path]）结束', 'file:/// URI、多空格目录、扩展名与右括号必须精确处理')
+  assert.equal(redactSensitiveIdentifiers('http://example.com/Users/public/doc'), 'http://example.com/Users/public/doc', '普通 HTTPS URL 的 /Users 路径不得误伤')
+  assert.equal(redactSensitiveIdentifiers('key=sk-1234567890abcdef tok=ghp_1234567890abcdef'), 'key=*** tok=***')
+
+  // 元文件与模板占位符必须被剔除
+  for (const metaPath of ['00-INDEX.md', '06-SCHEMA.md', '07-INDEX.md', '08-LOGS.md', '03-RELATIONSHIP/_模板.md']) {
+    assert.deepEqual(parseWikiSeedDocument({ path: metaPath, content: '- 有效条目示例\n- [YYYY-MM-DD HH:MM] <phase> · 写入: <文件列表>\n' }), [])
+  }
+  assert.deepEqual(parseWikiSeedDocument({ path: '03-RELATIONSHIP/实记.md', content: '- [YYYY-MM-DD HH:MM] <phase> · 写入: <文件列表>\n- <操作> 记录\n' }), [])
+
+  const snapLeakGuard = projectLatentSnapshot(createInitialLatentState(), {
+    illuminatedSeeds: [{ id: 's1', category: 'other', label: '群聊 om_testmsg999 在 /Users/testuser/secret 出现' }],
+  })
+  assert.ok(!/testmsg999|\/Users\/testuser/.test(snapLeakGuard.illuminatedSeeds[0].label))
+
+  // 2. 方案 B：严格使用生产默认 threshold（0.14）检验——无关闲聊返回空数组，共振时返回纯客观碎片且随潜态转向
+  const t0 = Date.parse('2026-12-19T02:00:00Z')
+  const stPhoto = stepLatentState(createInitialLatentState({ updatedAt: t0 }), {
+    text: '周末一起去西湖边拍胶片照片，喝桂花乌龙茶散步。',
+    now: t0,
+  }).state
+  const stCode = stepLatentState(createInitialLatentState({ updatedAt: t0 }), {
+    text: '优化状态机词法分析器与异步数据库连接池锁竞争。',
+    now: t0,
+  }).state
+
+  const candidates = [
+    { id: 'f1', kind: 'fact', text: '去年秋天在青芝坞茶馆买过桂花乌龙茶饼并拍了胶卷', importance: 0.7 },
+    { id: 'f2', kind: 'fact', text: '异步连接池采用单写者互斥锁避免 WAL 文件竞争', importance: 0.7 },
+    { id: 'f3', kind: 'seed', text: '飞书测试应用 cli_secret123 曾记录旧端口', importance: 0.4 },
+  ]
+  const quietHits = selectAssociativePriming(stPhoto, '今天星期几', candidates)
+  assert.deepEqual(quietHits, [], '生产默认 threshold 下，完全无关闲聊必须静默零注入')
+  assert.deepEqual(selectAssociativePriming(stPhoto, '？', candidates), [], '纯标点 query 不得绕过门禁触发纯场注入')
+
+  const photoHits = selectAssociativePriming(stPhoto, '待会儿去哪喝茶拍照', candidates, { maxItems: 2 })
+  assert.ok(photoHits.length >= 1, '生产默认 threshold 下共振话题应浮现记忆碎片')
+  assert.equal(photoHits[0].id, 'f1', '摄影茶馆潜态应优先共振出 f1 记忆碎片')
+  for (const h of photoHits) {
+    assert.deepEqual(Object.keys(h).sort(), ['id', 'kind', 'text'], '无声联想不得附带任何打分字段')
+    assert.ok(!/cli_secret123/.test(h.text))
+  }
+
+  const codeHits = selectAssociativePriming(stCode, '看看连接池锁问题', candidates, { maxItems: 2 })
+  assert.equal(codeHits[0]?.id, 'f2', '工程潜态应转向共振出 f2 工程碎片')
+})
+
+test('P0-2 & 缓存: LatentMemoryRetriever 消除正交 0.275 虚底分并复用有界向量缓存', () => {
+  const zeroState = createInitialLatentState()
+  const retriever = new LatentMemoryRetriever(() => zeroState, { lexicalWeight: 0.45 })
+  const gists = [
+    { id: 1, subject: 'aaa', predicate: 'bbb', object: 'ccc' },
+    { id: 2, subject: 'xxx', predicate: 'yyy', object: 'zzz' },
+  ]
+  const res1 = retriever.retrieve('qqqwww', gists)
+  assert.equal(res1[0].sim, 0, '零向量场下正交无关事实不得因 (cos+1)/2 产生 0.275 虚底分')
+  assert.equal(res1[1].sim, 0)
+  assert.equal(retriever._cacheMisses, 2)
+  assert.equal(retriever._cacheHits, 0)
+
+  const res2 = retriever.retrieve('qqqwww', gists)
+  assert.equal(res2[0].sim, 0)
+  assert.equal(retriever._cacheHits, 2, '重复检索同批事实应命中向量缓存')
+  assert.equal(retriever._cacheMisses, 2)
+
+  // 有界缓存 LRU 淘汰验证
+  const tiny = new LatentMemoryRetriever(() => zeroState, { maxCacheSize: 1 })
+  tiny.retrieve('aaa', gists)
+  assert.equal(tiny._vecCache.size, 1)
+  assert.equal(tiny._cacheMisses, 2)
+  tiny.retrieve('aaa', [gists[1]]) // 命中仅保留的 gists[1]
+  assert.equal(tiny._cacheHits, 1)
+  tiny.retrieve('aaa', [gists[0]]) // 淘汰 gists[1]，miss +1
+  assert.equal(tiny._cacheMisses, 3)
+  assert.equal(tiny._vecCache.size, 1)
 })

@@ -1,6 +1,6 @@
-# V2.0 无模型潜态住相 · 上线部署与 DSH 实机检测指南
+# 无相 · Arupa 2.0（星环 / Nebula）· 上线部署与 DSH 实机检测指南
 
-> **适用版本**：`dsh-doubao-memory` `v2.0.0-alpha`（Route B 纯 JS 潜态内核：`D = 1024`、0 LLM 推理、0 GPU / 0 显存占用）  
+> **适用版本**：`dsh-doubao-memory` `v2.0.0-beta.1`（**无相 · Arupa 2.0** · 代号 `星环 / Nebula`，纯 JS 潜态内核 `D = 1024`、0 LLM 推理、0 GPU / 0 显存占用）  
 > **目标受众**：负责在 DSH 环境执行灰度同步、真机验证与上线放行的部署/测试负责人  
 > **前置阅读**：[V2-IMPLEMENTATION.md](V2-IMPLEMENTATION.md) · [RFC-V2-latent-dwelling.md](RFC-V2-latent-dwelling.md)
 
@@ -37,13 +37,21 @@ Step 5 阶段 C · 热退回演练 & 放行门槛（Go / No-Go）
 
 ### 0.1 备份实例运行态与 profile 配置
 
-1. 记录并备份目标实例的 `<DATA_ROOT>/RUNTIME/state/` 整目录（重点包含 `memory.db`、`memory.db-wal`、`memory.db-shm`、`views/` 及历史 JSON 状态文件）到 `<BACKUP_DIR>/state-<YYYYMMDD>/`：
+1. 同步并分别冷备份目标实例的两块数据目录至 `<BACKUP_DIR>\<stamp>\`：
+   - **运行态与视图**：`<DATA_ROOT>\RUNTIME\state\`（包含 `views\`、日志、历史 JSON 状态及 `latent-state.json`）
+   - **SQLite 事实记忆库**：`<DATA_ROOT>\RUNTIME\memory\`（包含核心数据库 `memory.db`、`memory.db-wal`、`memory.db-shm` —— **Issue #5 修正**：事实库位于 `RUNTIME\memory\`，不在 `RUNTIME\state\`，两者必须一并冷备）
 
 ```powershell
 # PowerShell 示例（请替换 <DATA_ROOT> 与 <BACKUP_DIR> 占位符）
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
-New-Item -ItemType Directory -Force -Path "<BACKUP_DIR>\$stamp" | Out-Null
-Copy-Item -Recurse -Force "<DATA_ROOT>\RUNTIME\state" "<BACKUP_DIR>\$stamp\state"
+$bakRoot = "<BACKUP_DIR>\$stamp"
+New-Item -ItemType Directory -Force -Path $bakRoot | Out-Null
+Copy-Item -Recurse -Force "<DATA_ROOT>\RUNTIME\state"  "$bakRoot\state"
+if (Test-Path "<DATA_ROOT>\RUNTIME\memory") {
+  Copy-Item -Recurse -Force "<DATA_ROOT>\RUNTIME\memory" "$bakRoot\memory"
+}
+# 校验冷备中已包含事实库文件与大小
+Get-ChildItem "$bakRoot\memory\memory.db*" -ErrorAction SilentlyContinue | Select-Object Name, Length
 ```
 
 2. 若当前 DSH profile 已启用其他插件，一并备份对应 profile 目录下的配置/bundle 清单（例如 `<PROFILES_ROOT>\<profile>\package.json` 及相关配置）。
@@ -135,8 +143,10 @@ node RUNTIME/scripts/inspect-latent.mjs --data-root "<DATA_ROOT>" --assistant-na
 |---|---|---|
 | `latent.mode` | `'shadow'` | 默认静默伴跑、只观测不接管 v1 决策 |
 | `latent.suppressProseSnapshot` | `false` | 保留 v1 每轮文字住相注入 |
+| `latent.associativePriming` | `false` | 实验项 · 默认关闭；迁至 `order: 90` 动态后缀区（待 V2.1 重写 Gate1/冷却后灰度开放） |
 | `latent.sedimentEnabled` | `true` | 允许 5 天末那识几何沉淀（0 LLM 调用） |
-| `factMemory.retriever` | `'lexical'` | 保持原有字面检索，观察 shadow diff |
+| `persona.promptMode` | `'full'` | 默认 `full`；`core` / `none` 仅用于独立测试 profile 对照实验 |
+| `factMemory.retriever` | `'lexical'` | 位于「高级配置与运维」折叠面板；`active` 模式下由 `preferLatent` 自动强制走 `latent` |
 
 ### 3.2 启动后观测与 5 项必测检查
 
@@ -149,17 +159,18 @@ node RUNTIME/scripts/inspect-latent.mjs --data-root "<DATA_ROOT>" --assistant-na
 2. **合成消息过滤验证（防误步进）**  
    当宿主注入非真人消息（例如 `time-context`、`runtime-context`、`manas-proactive` 等 `source.kind !== 'user'` 的系统/主动搭讪消息，或子 agent 调用）时，记录触发前的 `turnCount`，核对触发后 **`turnCount` 不递增**。
 
-3. **脱敏与反评分审计（红线必查）**  
+3. **脱敏与反评分审计（红线必查，含 Issue #7 标识脱敏）**  
    分别打开 `latent-state.json`、`views/latent-shadow.json`、`views/presence.json` 检查：
    - **禁止出现**任何原始用户对话正文或聊天原文；
-   - **禁止出现**宿主机绝对路径；
+   - **禁止出现**宿主机绝对路径（已被 `redactSensitiveIdentifiers` 自动遮蔽为 `[path]`）；
+   - **禁止出现**未脱敏的飞书应用/用户/会话/消息 ID（`cli_*` / `ou_*` / `oc_*` / `om_*` 在 `illuminatedSeeds` 与快照中均应脱敏为 `cli_***` / `ou_***` 等）；
    - **禁止出现**任何百分制/量表打分字段（相层永不打分）。
 
-4. **设置页 UI「共在显影」双栏对照检查**  
-   打开 DSH 设置页 → `dsh-doubao-memory` → **「共在显影（住相与演化）」** 区域：
-   - 左侧正常渲染动态 SVG **「相态干涉星云环 · 非语言形态」**（`Shadow 伴跑` 标签、六阶谐波轮廓、径向微尘及虚线上周期影迹，无 console / React Hook 报错）；
-   - 右侧正常渲染 **「文字显影对照 · 单向快照」**；
-   - 点击 **「复制共在手记 (Markdown)」** 按钮可正常生成无本机路径、无评分的手记文本。
+4. **设置页 UI 首屏「无相 · Arupa 2.0」显影对照与三层瘦身检查**  
+   打开 DSH 设置页 → `dsh-doubao-memory`：
+   - 首屏置顶正常渲染动态 SVG **「相态干涉星云环 · 非语言形态」**（`Shadow 伴跑` 标签、六阶谐波轮廓、径向微尘及虚线上周期影迹）↔ 右侧 **「文字显影对照 · 单向快照」**，0 React Hook 报错；
+   - 点击 **「复制共在手记 (Markdown)」** 按钮生成纯净手记，确认无本机路径、无未脱敏 ID、无评分；
+   - **「高级配置与运维」** 默认折叠收起，展开后可调 `factMemory.retriever`（Issue #6）、5 天演化时间轴、子模型、JitRL 与 Dev 模式。
 
 5. **v1 零退化与资源检查 + 再次离线对照**  
    - 确认 `recall_memory`、每轮文字住相、主动搭讪、事实抽取均正常工作，无报错；
@@ -178,12 +189,12 @@ node RUNTIME/scripts/inspect-latent.mjs --data-root "<DATA_ROOT>" --assistant-na
 
 ### 4.1 开启因果控制面（`latent.mode = 'active'`）
 
-1. 在设置页将 `latent.mode` 改为 **`active`**，保存。
-2. 将 `factMemory.retriever` 改为 **`latent`**（可选同时测试，用于验证通道 ① 引力场重排）。
-3. 核对 UI「相态干涉星云环」右上角标签即时切换为 **`Active 接管`**。
-4. 进行 2 轮触发 `recall_memory` 的自然对话（优先选择与长期主题或 Wiki 种子有关的话题），检查：
+1. 在设置页首屏 Arupa 2.0 控制面板将 `latent.mode` 改为 **`active`**，保存。（说明：**无需手动改 `factMemory.retriever`**，`lib/index.js` 在 `active` 模式下已通过 `preferLatent` 自动强制切换 `LatentMemoryRetriever`；若需在非 `active` 模式下单独测试，可在底部展开「高级配置与运维」调整 `factMemory.retriever`。）
+2. 核对 UI「相态干涉星云环」右上角标签即时切换为 **`Active 接管`**。
+3. 进行 2 轮触发 `recall_memory` 的自然对话（优先选择与长期主题或 Wiki 种子有关的话题），检查：
    - `recall_memory` 工具正常返回记忆片段，无异常超时或报错；
    - `views/latent-shadow.json` 中的 `mode` 更新为 `"active"`。
+4. **无声联想浮现（实验项，`latent.associativePriming` 默认 `false`）**：Beta 1 默认关闭且已从 `order: 8` 迁至 `order: 90` 动态后缀区以保护 Prefix Cache（方案 A 温度微调与方案 C `SOUL.md` 前缀重排均已下线）。待 V2.1 重写 Gate1 与冷却后再开启灰度实测。
 5. 若环境触发了主动搭讪候选评估，检查主题共振（通道 ②）不抛错、不阻断搭讪链。
 
 ### 4.2 验证零散文模式（`latent.suppressProseSnapshot = true`）
@@ -214,7 +225,7 @@ node RUNTIME/scripts/inspect-latent.mjs --data-root "<DATA_ROOT>" --assistant-na
 |---|---|---|---|
 | **一级（停用零散文/控制面）** | 仅想恢复 v1 文字住相或字面检索 | 设置页改 `latent.suppressProseSnapshot = false`、`latent.mode = 'shadow'`、`factMemory.retriever = 'lexical'` 并保存 | **免重启**，下一轮立即生效 |
 | **二级（彻底静默 V2 步进）** | 怀疑潜态步进本身影响体验 | 设置页改 `latent.mode = 'off'` 并保存 | **免重启**，立即返回 `mode-off` |
-| **三级（冷备全量回滚）** | 需回退代码或状态文件 | 1. 在 DSH 关闭 `dsh-doubao-memory`<br>2. 用 `<BACKUP_DIR>\<stamp>\state` 覆盖恢复 `<DATA_ROOT>\RUNTIME\state`<br>3. 切回上一版本 commit 并重跑 `node scripts/install.mjs --profile <p>` | 需重新加载插件 |
+| **三级（冷备全量回滚）** | 需回退代码或状态/记忆库 | 1. 在 DSH 关闭 `dsh-doubao-memory`<br>2. 用冷备同时恢复两目录：`<BACKUP_DIR>\<stamp>\state` → `<DATA_ROOT>\RUNTIME\state`，以及 `<BACKUP_DIR>\<stamp>\memory` → `<DATA_ROOT>\RUNTIME\memory`（含 `memory.db*`）<br>3. 切回上一版本 commit 并重跑 `node scripts/install.mjs --profile <p>` | 需重新加载插件 |
 
 ### 5.2 常见异常排查速查
 
@@ -233,11 +244,11 @@ node RUNTIME/scripts/inspect-latent.mjs --data-root "<DATA_ROOT>" --assistant-na
 
 大肥鱼实机检测完成后，全部勾选以下 8 项即可判定通过、正式放行上线：
 
-- [ ] **Step 0**：已完成 `<DATA_ROOT>/RUNTIME/state` 冷备份，且仓库 `npm run test:baseline` 退出码为 `0`（0 新增失败）。
+- [ ] **Step 0**：已完成 `<DATA_ROOT>/RUNTIME/state` **与** `<DATA_ROOT>/RUNTIME/memory`（含 `memory.db*`）双目录冷备份，且仓库 `npm run test:baseline` 退出码为 `0`（0 新增失败）。
 - [ ] **Step 1**：`scripts/install.mjs --profile <p>` 同步校验全部通过（版本一致 + `files` 与 `DETAIL` 契约全 `✓`）。
 - [ ] **Step 2**：`inspect-latent.mjs --json` 返回 `readOnly: true`、`vault.seedCount > 0`、`state.dim === 1024`，且预检对磁盘严格零写入。
-- [ ] **Step 3**：`shadow` 伴跑 2–3 轮对话后 `turnCount` 正常递增；系统/合成 user 消息不误步进；落盘 JSON 无原文、无本机路径、无评分字段。
-- [ ] **Step 3**：设置页左右对照（SVG 星云环 + 单向文字快照）渲染与「复制共在手记」正常，0 前端报错，0 GPU/VRAM 增量，v1 召回/搭讪/住相零退化。
-- [ ] **Step 4**：热切 `latent.mode = 'active'` 与 `factMemory.retriever = 'latent'` 后 `recall_memory` 工作正常；开启 `suppressProseSnapshot = true` 后日志实证命中 `reason: 'latent-zero-prose'`。
+- [ ] **Step 3**：`shadow` 伴跑 2–3 轮对话后 `turnCount` 正常递增；系统/合成 user 消息不误步进；落盘 JSON 无原文、无本机路径、无未脱敏 ID（`cli_`/`ou_`/`oc_`/`om_`）、无评分字段。
+- [ ] **Step 3**：设置页首屏左右对照（SVG 星云环 + 单向文字快照）渲染与「复制共在手记」正常，「高级配置与运维」默认折叠且展开含 `factMemory.retriever`，0 前端报错，0 GPU/VRAM 增量，v1 零退化。
+- [ ] **Step 4**：热切 `latent.mode = 'active'` 后 `preferLatent` 自动生效且 `recall_memory` 工作正常；开启 `suppressProseSnapshot = true` 后日志实证命中 `reason: 'latent-zero-prose'`，`doubao-persona`（`order: 5`）前缀 100% 静态不变；`associativePriming` 默认关闭（`false`）。
 - [ ] **Step 4**：宿主重启后 `latent-state.json` `turnCount` 延续不归零；`export-presence-journal.mjs` 导出正常。
 - [ ] **Step 5**：已实测一次热切回 `shadow`（及恢复 `suppressProseSnapshot = false`）立即可逆，回退路径畅通。

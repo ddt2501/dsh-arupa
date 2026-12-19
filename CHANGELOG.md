@@ -2,14 +2,26 @@
 
 本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
-## [2.0.0-alpha] - 2026-12-19 (`v2/latent-dwelling`)
+## [2.0.0-beta.1] - 2026-12-19 · 无相 Arupa 2.0（星环 / Nebula）
 
-### 新增与升级（V2.0 无模型潜态住相 · Milestone 1–3）
+### 变更与止血收口（Beta 1 · 2026-12-19 · 经三方研究与源码审计复核）
+- **下线无效与破缓存机制**：移除方案 A（`agent/request` 温度微调钩子，DSH 真机无 `temperature` 且 `reasoningEffort=high` 时 0% 生效）与方案 C（`order: 5` 每轮 `SOUL.md` 重排，100% 破坏 Prompt Prefix Cache）；`computeControlSurface.sampler` 精简为仅保留只读 `pacing` 元数据。
+- **修复 3 项实锤 P0 与关键 P1**：
+  - `LatentMemoryRetriever` 修复 `(cos+1)/2` 制造 `0.275` 虚底分 Bug（改为 `Math.max(0, cos)`），并增加有界内存向量缓存（1024 条）；
+  - `onStateUpdated → writePresenceView` 改为 5 秒防抖调度，`refreshVault` 增加基于 `lstat` 元数据的 Vault 指纹缓存（未变更不重读重编）；
+  - `latent.associativePriming` 默认值改为 `false`，挂载位置从 `order: 8` 迁至 `order: 90` 动态后缀区以保护前缀缓存（待 V2.1 重写 Gate1 与冷却后灰度开放）；
+  - `cycleSamples` 拆出至 `latent-cycle-samples.json`（兼容旧版内嵌迁移），损坏/维度不匹配重建前先保留 `latent-state.json.v1.bak` 备份；
+  - `lastHashByAgent` 改为仅防 3 秒内抖动重复，允许跨轮次合法重复短输入（如连续两轮“继续”/“嗯”）。
+- **新增仅测试用开关 `persona.promptMode`**（`'full' | 'core' | 'none'`，默认 `'full'`，`.volatile()`）：用于独立测试 profile 开展「极简关系事实核 vs 全量人设」对照实验。
+- **术语三层防火墙与 V2.1 路线图**：明确区分工程层、诗学层（*inspired by* 康德、唯识八识、Polanyi 缄默知识与利科 *Idem/Ipse*）与科学可证伪层；确立“事实记忆（含称呼/关系/边界与历史自言种子）可用文字；意识状态描述与打分严禁成文”的硬边界。
+
+### 新增与升级（无相 · Arupa 2.0 无模型潜态住相 · Milestone 1–4 + 实机打磨）
 - **纯 JS 零显存潜态内核**（`lib/latent/`）：**0 GPU / 0 VRAM / 0 本地 weights / 0 `node:*` / 0 外部依赖**，含 `D=1024` 确定性双 FNV-1a 有符号特征哈希单位球面向量（`vector.js`）、双空间流形 $(\mathbf{u}_t, \mathbf{p}_t, \boldsymbol{\sigma}_t)$ 与 5 天几何沉淀（`manifold.js`）、非语言因果控制面与 `LatentMemoryRetriever`（`actuators.js`）、严格单向零打分显影透镜（`lens.js`）。
+- **无声联想实验通道**（`lib/latent/actuators.js` + `lib/latent-runtime.js`）：`selectAssociativePriming` 迁至 `order: 90` 动态后缀区且默认关闭（`latent.associativePriming = false`），待 V2.1 升级 Gate1（BM25/IDF + 实体交集）与跨轮冷却后灰度开启。
+- **显影层隐私标识符与路径强制脱敏**（Issue #7）：新增 `redactSensitiveIdentifiers`（自动遮蔽 `cli_*`/`ou_*`/`oc_*`/`om_*`/`on_*`/`app_*` 与本机盘符/宿主路径），护航 `illuminatedSeeds`、`views/presence.json`、`export-presence-journal.mjs` 与无声联想碎片。
+- **极简三层 UI 与设置闭环**（`lib/client.js`，Issue #6）：重构设置页将「无相 · Arupa 2.0 星云环与核心控制」置顶、中间保留「人格选择与事实记忆温度带」、并将 `factMemory.retriever` 下拉、末那识演化时间轴、子模型路由、JitRL 与 Dev 模式收进默认折叠的「高级配置与运维」，同时严格保持旧 Hook 索引 `0..14` 不漂移。
 - **SQLite → LLM Wiki 白盒种子流形上游接通**（`lib/latent/seeds.js` + `lib/presence.js`）：`readVaultSeedDocs`（`O_RDONLY | O_NOFOLLOW` + UTF-8 字节安全截断）采集 `VAULT` 白盒断言与生活梗，编译为 `D=1024` 域质心与先验场，通过几何投影替代硬编码词表驱动姿态偏移与定性 `illuminatedSeeds`。
-- **超现实动态可视化「相态干涉星云环」**（`lib/client.js`）：在设置页「共在显影」面板实现左栏动态星云环 SVG（6 阶极坐标傅里叶谐波三层干涉环 + 24 道频谱微尘 + 5 日虚线残影 + 声明式 `<animateTransform>`/`<animate>` 呼吸动效，0 Hook、0 数字刻度/评分）↔ 右栏单向文字快照并排对照。
-- **宿主实时演进环与按需因果控制面**（`lib/latent-runtime.js` + `lib/config.js` + `lib/index.js`）：挂载 `agent/pre-step`（严格过滤 `source.kind=user` 真人发言，排除系统合成注入）与 `agent/status(idle)`，原子写 `<stateDir>/latent-state.json`（保锚支持重启与高频对话）与脱敏遥测 `<stateDir>/views/latent-shadow.json`，自动触发 5 天 0-LLM 沉淀至 `<manasData>/manas-latent/YYYY-MM-DD.json`；默认 `latent.mode='shadow'` 零干预伴跑，支持在设置页即时切换为 `active` 接管通道 ①（记忆重排）、通道 ②（搭讪几何共振）与通道 ④（`suppressProseSnapshot` 零散文执行）。
-- **V2 文档与核验体系**：新增 [`docs/RFC-V2-latent-dwelling.md`](docs/RFC-V2-latent-dwelling.md) 与实现技术文档 [`docs/V2-IMPLEMENTATION.md`](docs/V2-IMPLEMENTATION.md)，配套 `test/latent-dwelling.test.js`、`test/latent-runtime.test.js` 及全套护栏单测。
+- **宿主实时演进环与离线诊断工具链**（`lib/latent-runtime.js` + `RUNTIME/scripts/inspect-latent.mjs`）：严格过滤 `source.kind=user` 真人发言，原子写 `latent-state.json` / `views/latent-shadow.json`，自动触发 5 天 0-LLM 沉淀至 `manas-latent/YYYY-MM-DD.json`；同步修正 [`docs/V2-ROLLOUT-TEST-GUIDE.md`](docs/V2-ROLLOUT-TEST-GUIDE.md) Step 0/Step 5.1 双目录冷备（`RUNTIME/state` + `RUNTIME/memory/memory.db*`，Issue #5）。
 
 ## [1.2.9] - 2026-12-09
 

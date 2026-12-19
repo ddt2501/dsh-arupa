@@ -90,9 +90,6 @@ function sanitizeControlSurface(raw) {
       preferAxis: allowEnum(pro.preferAxis, new Set(['relation', 'current']), 'relation'),
     } : null,
     sampler: smp ? {
-      temperatureOffset: finiteOrNull(smp.temperatureOffset),
-      topP: finiteOrNull(smp.topP),
-      presencePenalty: finiteOrNull(smp.presencePenalty),
       pacing: allowEnum(smp.pacing, new Set(['concise', 'balanced', 'expansive']), 'balanced'),
     } : null,
   }
