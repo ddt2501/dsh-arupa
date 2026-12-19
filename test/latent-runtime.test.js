@@ -665,7 +665,7 @@ test('零散文闲聊激活：active + suppressProseSnapshot 下触发 B(无声�
     await Promise.all(host.emit('agent/pre-step', {
       agent: rootAgent,
       step: 1,
-      messages: [{ role: 'user', content: [{ type: 'text', text: '今晚去喝茶顺便拍照吧' }], source: { kind: 'user' } }],
+      messages: [{ role: 'user', content: [{ type: 'text', text: '今晚去喝乌龙茶顺便拍胶片吧' }], source: { kind: 'user' } }],
     }, async () => ({})))
     const primedText = primingSec.text({ agent: rootAgent })
     assert.ok(primedText.includes('[无相 · 此刻共振的客观记忆碎片'), 'B 通道应在共振闲聊轮注入客观记忆碎片')
@@ -701,7 +701,7 @@ test('零散文闲聊激活：active + suppressProseSnapshot 下触发 B(无声�
     await Promise.all(host.emit('agent/pre-step', {
       agent: rootAgent,
       step: 1,
-      messages: [{ role: 'user', content: [{ type: 'text', text: '今晚去喝茶顺便拍照吧' }], source: { kind: 'user' } }],
+      messages: [{ role: 'user', content: [{ type: 'text', text: '今晚去喝乌龙茶顺便拍胶片吧' }], source: { kind: 'user' } }],
     }, async () => ({})))
     primingEnabled = false
     assert.equal(primingSec.text({ agent: rootAgent }), '', '关闭 associativePriming 后应停止无声联想浮现')

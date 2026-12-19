@@ -5,7 +5,7 @@
 > **Arupa 2.0** (*Codename: Nebula*) — a reusable **Persona Memory 2.0** plugin for DSH: the mechanism ships in the package, while memory lives in your own persona directory.
 > Moving from prose role-play to non-verbal latent geometry — **two-tier memory + model-free D=1024 latent dwelling + Nebula Ring visual lens + passive associative priming + four wiki phases + manas**, with 0 GPU / 0 VRAM overhead.
 
-**v2.0.0-beta.1 (Arupa · Nebula)** · 0-VRAM latent dwelling · Nebula Ring lens · zero-prose causal actuators · tool-based recall · zero native deps · MIT
+**v2.0.0-beta.2 (Arupa · Nebula)** · 0-VRAM latent dwelling · Nebula Ring lens · zero-prose causal actuators · tool-based recall · zero native deps · MIT
 
 Repos: [Gitee](https://gitee.com/hamapiface/dsh-doubao-memory) (China) · [GitHub](https://github.com/ddt2501/dsh-doubao-memory) (international)
 
