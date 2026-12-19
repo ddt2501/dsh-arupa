@@ -2,6 +2,15 @@
 
 本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [2.1.0] - 2026-12-20 · 无相 · Arupa V2.1 正式发布（近零上下文人格显影引擎）
+
+### 里程碑汇总（合并 Beta 1–4 全部已验证能力，晋升 Latest 正式版）
+- **近零上下文架构（「一线三层」解耦）**：以极简客观 `IDENTITY/CORE.md`（`order: 5`，静态前缀实测 `2,649 → 109` 字，**`-95.9%`**）+ 「一句话起念」自动初始化（`lib/persona-genesis.js`，绝不覆盖无标记手写文件）替代三千字提示词扮演。
+- **1024D 无模型超维潜态流形（0 GPU / 0 显存）**：Murmur3 `fmix32` 双极 VSA-MAP（`lib/latent/vsa.js`）、`u_t / m_t / c_t` 三时间尺度（`6h / 5d / 60d`）、`slerpClamp` + `lyapunovClamp (≤ π/3)`、4D 只读卡尔曼观测遥测（`lib/latent/kalman.js`）；一切意识描述与打分严禁进入 Prompt。
+- **尾部瞬态注入与 KV Cache 保护**：`order: 90` 无声联想（平滑 Lucene-IDF，`tau1=0.18`、10 轮跨重启持久化冷却）与 `order: 92` 历史自言种子（「以行显相」，过滤冷启动自述失忆切片）走宿主 `systemPrompt.context()` 尾部槽位，隔离测试 blind ABX **`8/8 (100%)`**。
+- **Anthropic 编辑感 UI、签名星环 Icon 与统一 Dev 开关**：新增 64×64 纯静态青金双环插件图标 `assets/icon.svg`、`docs/arupa-banner.svg` 与精简版 `docs/DETAIL*.md`；升级 `LatentNebulaRing` 深空星盘观测舱（零 `<text>` / 零 GPU / 零新增 React Hook）；合并 `latent.devMode` 与 `devMode.enabled` 为首屏唯一开关并支持 `/dev` `/chat` 毫秒级即时同步（`recall_memory` 始终放行）。
+- **下一阶段路线图**：收录 [`docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md`](docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md)（先天性格热力学先验 + 退相干势能点火 + 执念四态机草案，待消融验证）。
+
 ## [2.0.0-beta.4] - 2026-12-20 · Anthropic 视觉重塑、签名星环 Icon、统一 Dev 开关与 v2.2 规划
 
 ### 新增与打磨
