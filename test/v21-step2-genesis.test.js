@@ -424,6 +424,18 @@ test('Step 2.5: client UI 零新增 Hook 且支持保存 promptMode / selfUttera
     assert.deepEqual(mutations[0].find((o) => o.path?.[0] === 'persona' && o.path?.[1] === 'promptMode'), { op: 'set', path: ['persona', 'promptMode'], value: 'core' })
     assert.deepEqual(mutations[0].find((o) => o.path?.[1] === 'selfUtteranceSeeds'), { op: 'set', path: ['latent', 'selfUtteranceSeeds'], value: true })
     assert.deepEqual(mutations[0].find((o) => o.path?.[1] === 'devMode'), { op: 'set', path: ['latent', 'devMode'], value: true })
+    assert.deepEqual(mutations[0].find((o) => o.path?.[0] === 'devMode' && o.path?.[1] === 'enabled'), { op: 'set', path: ['devMode', 'enabled'], value: true })
+
+    // 确认展开「高级配置与运维」后不再出现重复的 dev 协调模式保存按钮
+    const advBtn = buttons.find((b) => JSON.stringify(b.children ?? '').includes('高级配置与运维'))
+    assert.ok(advBtn, '应有高级配置与运维折叠开关')
+    advBtn.props.onClick()
+    hookIdx = 0
+    const treeAdv = el.type(el.props)
+    assert.equal(hookIdx, totalHooks, '展开高级配置后 Hook 数量仍须严格恒等')
+    buttons.length = 0
+    walk(treeAdv)
+    assert.equal(buttons.find((b) => b.children?.[0] === '保存 dev 协调模式'), undefined, '高级配置中不得再存在重复的 dev 协调模式开关')
   } finally {
     if (prevWindow === undefined) delete globalThis.window
     else globalThis.window = prevWindow

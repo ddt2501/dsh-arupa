@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "无相 · Arupa 2.0（人格记忆系统）",
-    "description": "「无相 · Arupa 2.0」（代号 星环 / Nebula）：双层记忆（SQLite 事实记忆 + wiki 人格抽象）× 无模型 1024 维潜态流形（0 GPU / 0 显存，首屏动态星云环 ↔ 单向文字对照，默认 shadow 伴跑，可热切 active 启用因果重排、闲聊无声联想浮现与零散文模式）；事实由 recall_memory 按需召回；Wiki 四相后台沉淀；主动搭讪与 JitRL 协同演化。记忆只写在你指定的人格目录，插件包里不含任何记忆。",
+    "description": "近零上下文人格显影引擎：1024D 无模型潜态星环、白盒 SQLite+Wiki 记忆与尾部瞬态注入，0 显存稳住 KV Cache。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

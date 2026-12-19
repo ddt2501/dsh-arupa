@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Arupa 2.0 · Persona Memory",
-    "description": "Arupa 2.0 (Codename: Nebula) for DSH: two-tier memory (SQLite facts with forgetting decay + wiki abstraction) paired with model-free D=1024 latent dwelling (0 GPU / 0 VRAM, top-screen animated Nebula Ring vs. one-way lens, shadow telemetry by default with hot-swappable active causal actuators, passive associative priming for casual chat, and zero-prose mode). Memory lives only in your persona directory, never in the package.",
+    "description": "Near-zero-context persona emergence with a 1024D model-free Nebula Ring, white-box SQLite + Wiki memory, and 0-VRAM KV Cache safety.",
     "detail": "docs/DETAIL.md"
   }
 }

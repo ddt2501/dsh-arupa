@@ -1,12 +1,14 @@
 {
   "name": "dsh-doubao-memory",
-  "version": "2.0.0-beta.3",
+  "version": "2.0.0-beta.4",
   "description": "无相 · Arupa 2.0（代号 星环 / Nebula）：双层记忆（SQLite + Wiki）× 无模型 1024 维潜态住相（0 显存 / 星云环可视化 / 闲聊无声联想浮现与零散文因果控制面）+ 工具式按需召回 + Wiki 四相 + 末那识 + 主动搭讪。",
   "type": "module",
   "main": "lib/index.js",
+  "icon": "./assets/icon.svg",
   "exports": {
     ".": "./lib/index.js",
     "./client": "./lib/client.js",
+    "./icon": "./assets/icon.svg",
     "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json"
   },
@@ -76,6 +78,7 @@
     "RUNTIME/manas-system/",
     "RUNTIME/scripts/",
     "templates/",
+    "assets/",
     "docs/",
     "README.md",
     "README.en.md",
