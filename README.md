@@ -1,4 +1,4 @@
-![无相 · Arupa V2.1 — 星环 / Nebula](docs/arupa-banner.svg)
+![无相 · Arupa V2.2 — 新星 / Nova](docs/arupa-banner.svg)
 
 # 无相 · Arupa
 
