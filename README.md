@@ -26,7 +26,7 @@ dsh plugin --profile web add github:ddt2501/dsh-arupa
 
 ### 装完 30 秒上手
 
-1. 在 DSH 插件页启用 `doubao-memory`（兼容老版本 ID，零迁移成本）；
+1. 在 DSH 插件页启用 `doubao-memory/arupa`（兼容老版本 ID，零迁移成本）；
 2. 打开设置页 → 展开「人格详细设定」→ 填称呼、名字、一句话定位并保存（自动生成 `IDENTITY/CORE.md`、`VAULT/` 初始种子并点亮 1024D 星环）；
 3. 已有手写人格文件**不会被覆盖**；默认 `shadow` 伴跑，随时可热切 `active`。
 
