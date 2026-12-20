@@ -2,6 +2,12 @@
 
 本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [2.2.0-beta.2] - 2026-12-20 · 无相 · Arupa V2.2 Beta 2（代号 新星 / Nova）
+
+### 品牌与界面对齐
+- **发布代号升级为「新星 / Nova」**（呼应 V2.1「星环 / Nebula」——星云汇聚沉淀，新星因共振与执念点火爆发）。
+- 同步更新设置页 Hero 版头（`lib/client.js` → `无相 · Arupa 2.2` / `新星 / Nova`）、插件列表摘要（`PersonaSummary`）、`locale/zh.json`、`locale/en.json`、`docs/DETAIL.zh.md`、`docs/DETAIL.md`、`package.json`、`README.md` / `README.en.md` 与对应契约断言（零新增 React Hook，功能与默认保守策略同 Beta 1）。
+
 ## [2.2.0-beta.1] - 2026-12-20 · 无相 · Arupa V2.2 Beta 1（潜态引力搭讪 · 执念势阱 · 剧透封印 UI）
 
 ### 新增（默认保守：`impulseEngine: 'legacy'`、`obsession.enabled: false`，老行为零回归）

@@ -1,7 +1,7 @@
 {
   "name": "dsh-doubao-memory",
-  "version": "2.2.0-beta.1",
-  "description": "无相 · Arupa 2.0（代号 星环 / Nebula）：双层记忆（SQLite + Wiki）× 无模型 1024 维潜态住相（0 显存 / 星云环可视化 / 闲聊无声联想浮现与零散文因果控制面）+ 工具式按需召回 + Wiki 四相 + 末那识 + 主动搭讪。",
+  "version": "2.2.0-beta.2",
+  "description": "无相 · Arupa 2.2（代号 新星 / Nova）：双层记忆（SQLite + Wiki）× 无模型 1024 维潜态住相（0 显存 / 星云环可视化 / 尾部瞬态注入）× 潜态引力搭讪与四态执念势阱（剧透封印 UI）+ 工具式按需召回 + Wiki 四相 + 末那识。",
   "type": "module",
   "main": "lib/index.js",
   "icon": "./assets/icon.svg",

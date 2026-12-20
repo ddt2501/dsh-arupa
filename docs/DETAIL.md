@@ -1,6 +1,6 @@
-![Arupa 2.0 — Nebula](arupa-banner.svg)
+![Arupa 2.2 — Nova](arupa-banner.svg)
 
-## Arupa 2.0
+## Arupa 2.2 · Nova
 
 A near-zero-context persona emergence engine. It decouples presence and state from multi-thousand-word prompts, evolving a 1024D model-free latent manifold alongside white-box memory on pure CPU (0 VRAM).
 
@@ -8,6 +8,7 @@ A near-zero-context persona emergence engine. It decouples presence and state fr
 |---|---|---|
 | **`IDENTITY/CORE.md`** | ~130-char static identity anchor & hard boundaries | `-95.9%` prefix compression; byte-stable for KV Cache |
 | **1024D latent manifold** | `u_t / m_t / c_t` three-timescale dynamics | Animated Nebula Ring · transient tail injection · 0 GPU / 0 VRAM |
+| **Impulse outreach & obsession well** | Temperament prior + decoherence potential + 4-state loop | Spoiler-sealed peek button · zero-extra-LLM echo · opt-in by default |
 | **SQLite + Wiki memory** | Decaying fact store & four-phase abstraction | On-demand `recall_memory` · transparent & editable |
 
 ## Quick start
