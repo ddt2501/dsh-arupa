@@ -28,9 +28,10 @@
   ],
   "engines": {
     "node": ">=22.19.0",
-    "dsh": ">=0.2.0-rc.2 <0.3.0"
+    "dsh": ">=0.2.0-rc.2 <0.4.0-0"
   },
   "dependencies": {
+    "@deepseek-ai/schemastery": "^3.18.2",
     "zod": "4.4.3"
   },
   "peerDependencies": {
@@ -89,10 +90,10 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ddt2501/dsh-doubao-memory.git"
+    "url": "git+https://github.com/ddt2501/dsh-arupa.git"
   },
-  "homepage": "https://github.com/ddt2501/dsh-doubao-memory#readme",
+  "homepage": "https://github.com/ddt2501/dsh-arupa#readme",
   "bugs": {
-    "url": "https://github.com/ddt2501/dsh-doubao-memory/issues"
+    "url": "https://github.com/ddt2501/dsh-arupa/issues"
   }
 }
