@@ -2,7 +2,7 @@
 
 # Arupa · 无相
 
-[中文](README.md) · English · `v2.1.0` · MIT · [GitHub](https://github.com/ddt2501/dsh-arupa) · [Gitee](https://gitee.com/hamapiface/dsh-doubao-memory)
+[中文](README.md) · English · `v2.1.0` · MIT · [GitHub](https://github.com/ddt2501/dsh-arupa) · [Gitee](https://gitee.com/hamapiface/dsh-arupa)
 
 > "All phenomena are beyond verbalized nature." (*Yogācārabhūmi-śāstra*)  
 > Replaces 3,000-word roleplay prompts with a **1024D model-free latent manifold (0 VRAM)** so persona emerges from lived memory, not scripted adjectives.

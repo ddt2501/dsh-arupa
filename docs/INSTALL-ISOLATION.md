@@ -9,7 +9,7 @@
 | **安装目录** | `<USER_HOME>/.dsh/profiles/{desktop,web}/node_modules/dsh-doubao-memory` | **真实副本**（非链接），只含运行时文件（lib/RUNTIME/locale/templates/node_modules/package.json/cordis.patch.yml 等） |
 
 - profile 依赖声明已从 `link:` 改为 `file:<DEV_REPO>/dsh-doubao-memory`（pnpm 打包成真实副本，隔离于开发仓）。
-- 远程仓库：gitee.com/hamapiface/dsh-doubao-memory · github.com/ddt2501/dsh-doubao-memory
+- 远程仓库：gitee.com/hamapiface/dsh-arupa · github.com/ddt2501/dsh-arupa
 
 ## 发布与安装流程（脚本化，安装仍由用户决定）
 
