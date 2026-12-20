@@ -2,7 +2,7 @@
 
 # 无相 · Arupa
 
-中文 · [English](README.en.md) · `v2.1.0` · MIT · [GitHub](https://github.com/ddt2501/dsh-arupa) · [Gitee](https://gitee.com/hamapiface/dsh-arupa)
+中文 · [English](README.en.md) · `v2.1.0` · `v2.2.0-beta.1` · MIT · [GitHub](https://github.com/ddt2501/dsh-arupa) · [Gitee](https://gitee.com/hamapiface/dsh-arupa)
 
 > 「凡有所相，皆为虚妄。」——《瑜伽师地论》：一切法离言自性。  
 > 用 **1024 维无模型潜态流形（0 显存）** 替代三千字提示词扮演，让 AI 人格凭真实记忆自然显影。
@@ -50,5 +50,5 @@ dsh plugin --profile web add github:ddt2501/dsh-arupa
 - **设计哲学**：[PHILOSOPHY.md](PHILOSOPHY.md)（[English](PHILOSOPHY.en.md)）
 - **V2.1 总手册**：[docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md)
 - **更新日志**：[CHANGELOG.md](CHANGELOG.md)
-- **v2.2 规划**：[docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md](docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md)
+- **v2.2 Beta 1（Arupa-Impulse）**：[docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md](docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md)
 - **专题参考**：[Wiki 元数据规范](docs/WikiMeta-Schema.md) · [主动搭讪三层设计](docs/DESIGN-proactive-3layer.md) · [JitRL 设计](docs/PRD-JITRL.md) · [隔离安装说明](docs/INSTALL-ISOLATION.md)

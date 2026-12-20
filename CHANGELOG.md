@@ -2,6 +2,20 @@
 
 本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [2.2.0-beta.1] - 2026-12-20 · 无相 · Arupa V2.2 Beta 1（潜态引力搭讪 · 执念势阱 · 剧透封印 UI）
+
+### 新增（默认保守：`impulseEngine: 'legacy'`、`obsession.enabled: false`，老行为零回归）
+- **M1 · 先天性格热力学先验 (`lib/latent/temperament.js`)**：从初始人设确定性编译热涨落温度 $T_0 \in [0.10, 0.35]$ 与静默期退相干阻尼 $\gamma_0 \in [0.05, 0.35]$（支持 `auto` 与 `calm / balanced / lively / vivid` 四档预设，遮蔽否定前缀防禁忌词反转）；`lib/persona-genesis.js` 同步导出 `deriveGenesisTemperament`。
+- **M2 · 退相干引力势能 × 随机共振 (`lib/latent/impulse.js`)**：以连续时间球面指数退相干 `decohereField` 破解静止死锁，融合记忆峰值共振、余温未尽张力、临在/共在姿态偏置与 $T_0$ 有界高斯热涨落，在 `impulseEngine: 'active'` 下替代孤立随机能量骰子并停掉日常例行囤料（无共振线索安全降级 `quiet-presence`）。
+- **M3 · 「执念 / 嗔欲」四态自演化子函数 (`lib/latent/obsession.js`)**：`dormant → incubating → preparing → burst / dissolved` 全局单槽生命周期，具备硬 TTL（默认 10 天 + `sanitize` 夹紧）、7 天不应期、超期爆发直接消亡、`unansweredCount >= 2` 强制衰减且阻断筹备、派发前落盘 `lastPrepAttemptAt` 冷却及 `turnVector` 1h 节流；独立原子文件 `latent-obsession.json` 持久化（爆发写盘失败自动回滚）。
+- **零额外 LLM 回响感知 (`lib/memory/extract.js` / `idle-extract.js`)**：休眠态 Prompt 逐字节不变；活跃态搭车中性字段 `cueEcho`（`fulfilled | ignored | deflected`，带 `expectedCue` 防异步错位），严禁任何 `psi`、打分或内部术语进入 Prompt。
+- **UI「窥视当前执念（可能剧透）」封印按钮 (`lib/client.js` / `lib/latent-runtime.js`)**：新增无分数脱敏只读 `getObsessionView()` 并写入 `views/presence.json`；默认封印态 DOM 不渲染任何线索且不混入「共在手记」导出，揭封仅展示定性阶段、脱敏客观线索与消散窗口（零新增 React Hook）。
+- **配置与门禁**：`lib/config.js` 新增 volatile `proactive.impulseEngine`、`proactive.temperamentMode`、`proactive.obsession`（双开关联合门控）；`lib/proactive/index.js` 保护到点 `pending` 不被劫持并支持热切换 `active` 惰性补挂 `proactive_stash`。
+
+### 验证与审计
+- **M0 本地数学消融门禁（5/5 PASS）**：高余温/高共振 vs 平淡窗口 Contextual Lift **`78.67x`**（`z = 19.43`, `p < 1e-80`；Legacy `0.97x`, `p = 0.676`）；四档性格 30 天节律严格单调（`calm 30 < balanced 30 < lively 47 < vivid 62`，零违规）；执念三轨迹全部收敛。
+- **测试与 L3 审计**：新增 `test/v22-impulse-obsession.test.js`，全量基线 `675/676`（0 新增失败，仅保留已知旧红），经多轮独立只读 L3 审计确认 **`0 P0 / 0 P1 · VERDICT: PASS`**。
+
 ## [2.1.0] - 2026-12-20 · 无相 · Arupa V2.1 正式发布（近零上下文人格显影引擎）
 
 ### 里程碑汇总（合并 Beta 1–4 全部已验证能力，晋升 Latest 正式版）
