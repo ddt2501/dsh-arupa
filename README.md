@@ -2,7 +2,7 @@
 
 # 无相 · Arupa
 
-中文 · [English](README.en.md) · `v2.1.0` · MIT · [GitHub](https://github.com/ddt2501/dsh-arupa) · [Gitee](https://gitee.com/hamapiface/dsh-doubao-memory)
+中文 · [English](README.en.md) · `v2.1.0` · MIT · [GitHub](https://github.com/ddt2501/dsh-arupa) · [Gitee](https://gitee.com/hamapiface/dsh-arupa)
 
 > 「凡有所相，皆为虚妄。」——《瑜伽师地论》：一切法离言自性。  
 > 用 **1024 维无模型潜态流形（0 显存）** 替代三千字提示词扮演，让 AI 人格凭真实记忆自然显影。
