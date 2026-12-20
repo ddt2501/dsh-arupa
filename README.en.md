@@ -34,11 +34,14 @@ dsh plugin --profile web add github:ddt2501/dsh-arupa
 
 ## Core Idea
 
-| Dimension | Traditional Roleplay Prompts | Arupa V2.1 · Nebula |
+![Arupa V2.2 Architecture Overview](docs/arupa-architecture.png)
+
+| Dimension | Traditional Roleplay Prompts | Arupa V2.2 · Nova |
 |---|---|---|
 | **Static Prefix** | 2,500–4,000 chars per turn | **~130-char `CORE.md` anchor (`-95.9%`)** |
 | **State Representation** | Prose mood instructions | **1024D model-free manifold (`6h / 5d / 60d` · 0 VRAM)** |
 | **Sampling Influence** | Rewrites system prompt | **4 objective channels** (retrieval gravity / tail priming / self-utterance slices / outreach resonance) |
+| **Proactive Outreach** | Random dice rolls / blind background stashing | **Dual-track latent gravity (decoherence impulse + 4-state obsession well, spoiler-sealed)** |
 | **Boundaries & Privacy** | Opaque scoring | **Local SQLite + readable Markdown, zero scoring on presence, instant `/dev` mute** |
 
 Full architecture, verified metrics & rollback guide → [`docs/ARUPA-2.0-GUIDE.md`](docs/ARUPA-2.0-GUIDE.md) (ZH)
@@ -48,7 +51,7 @@ Full architecture, verified metrics & rollback guide → [`docs/ARUPA-2.0-GUIDE.
 ## Documentation
 
 - **Philosophy**: [PHILOSOPHY.en.md](PHILOSOPHY.en.md) ([中文](PHILOSOPHY.md))
-- **V2.1 Guide (ZH)**: [docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md)
+- **V2.2 Guide (Nebula + Nova, ZH)**: [docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md)
+- **V2.2 Dynamics & Beta 3 Roadmap (ZH)**: [docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md](docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md)
 - **Changelog**: [CHANGELOG.md](CHANGELOG.md)
-- **v2.2 Beta 2 (Nova, ZH)**: [docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md](docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md)
-- **Deep Dives**: [Wiki Metadata Schema](docs/WikiMeta-Schema.md) · [3-Layer Proactive Design](docs/DESIGN-proactive-3layer.md) · [JitRL PRD](docs/PRD-JITRL.md) · [Install Isolation](docs/INSTALL-ISOLATION.md)
+- **Deep Dives**: [Wiki Metadata Schema](docs/WikiMeta-Schema.md) · [JitRL PRD](docs/PRD-JITRL.md) · [Install Isolation](docs/INSTALL-ISOLATION.md)

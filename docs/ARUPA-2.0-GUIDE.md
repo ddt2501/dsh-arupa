@@ -1,14 +1,16 @@
-# 无相 · Arupa V2.1 总手册（星环 / Nebula）
+# 无相 · Arupa V2.2 总手册（新星 / Nova）
 
-> **适用版本**：`dsh-doubao-memory` `v2.1.0`
-> **核心定位**：近零上下文人格显影引擎 · 0 GPU / 0 VRAM / 0 本地模型权重 / 0 原生依赖
-> **合并说明**：本文统一收口原分散的 V2 设计规范、实现文档与上线检测指南（历史版本仍保留供溯源）。
+> **适用版本**：`v2.1.0`（稳定 · 星环 / Nebula） / `v2.2.0-beta.2`（预发行 · 新星 / Nova）  
+> **核心定位**：近零上下文人格显影引擎 · 0 GPU / 0 VRAM / 0 本地模型权重 / 0 原生依赖  
+> **说明**：本文为当前架构的统一总手册（为兼容已有链接与书签，保留 `ARUPA-2.0-GUIDE.md` 文件名）；历史 1.x 与 Beta 1 时期文档已归档移出公共主页。
 
 ---
 
 ## 1. 核心跃迁：近零上下文的人格显影
 
-传统方案把人格写成数千字提示词塞进每轮上下文；Arupa 2.0 改为**「一线三层」解耦架构**：
+![无相 · Arupa V2.2 架构全景图](arupa-architecture.png)
+
+传统方案把人格写成数千字提示词塞进每轮上下文；无相 · Arupa 改为**「一线三层」解耦架构**：
 
 1. **硬锚层 · `IDENTITY/CORE.md`（`order: 5`，静态前缀，≤ 200 字）**
    - 只放客观锚点：名字、称呼、关系定位、最多 2 条可验证硬边界、固定反劫持锚与按需查阅路径。
@@ -41,7 +43,30 @@
 
 ---
 
-## 3. 关键配置速查
+## 3. V2.2（新星 / Nova）：双轨主动开口动力学与执念势阱
+
+在 V2.1「潜态显影」之上，V2.2 引入 **Arupa-Impulse** 主动开口动力学引擎（默认保持 `legacy` 关闭，按需热切换启用），由「一主一副」两条独立轨道协同驱动，彻底告别孤立的随机能量骰子与盲目后台囤料：
+
+1. **性格热力学先验（`lib/latent/temperament.js`）**
+   - 从初始人设锚点确定性编译热涨落温度 `T_0 ∈ [0.10, 0.35]` 与相干阻尼 `γ_0 ∈ [0.05, 0.35]`；
+   - 支持 `auto`（从人设推导）以及 `calm` / `balanced` / `lively` / `vivid` 四档预设，遮蔽否定前缀防止禁忌词反转。
+2. **主轨 · 退相干引力 × 随机共振（`lib/latent/impulse.js`）**
+   - 静默期连续时间指数退相干：`u_t(Δt) = slerp(u_t, m_t, 1 - exp(-γ_0 · Δt / fastTauHours))`，破解无对话时的向量静止死锁；
+   - 将「记忆峰值共振 + 余温未尽张力 + 临在/共在姿态偏置 + 性格化学势 + `T_0` 有界高斯热涨落」合成点火势能（默认阈值 `thetaImpulse = 0.50`）；
+   - `impulseEngine = 'active'` 时停用常规盲目囤料，无共振线索即安静陪伴，不硬凑话题。
+3. **副轨 · 执念势阱四态闭环（`lib/latent/obsession.js`）**
+   - 状态机：`dormant → incubating → preparing → burst → dormant`（单槽生命周期，求而不得才触发稀有筹备）；
+   - 硬护栏齐全：全局单槽、硬 TTL（`ttlDays` 默认 10 天，`3..21` 夹紧）、爆发后不应期（`refractoryDays` 默认 7 天，`1..30` 夹紧）、`unansweredCount >= 2` 强制衰减且阻断筹备；
+   - 零额外 LLM 搭车感知：回响线索通过既有后台抽取管道 `cueEcho` 字段回馈，**严禁将 `ψ`、势能分数或“执念”标签注入 Prompt**。
+4. **剧透封印 UI**
+   - 设置页内置**「窥视当前执念（可能剧透）」**封印按钮，点击前 DOM 中绝不渲染线索文本；
+   - 解封后仅展示定性阶段、脱敏客观线索与自然消散窗口，且不混入「共在手记」Markdown 导出。
+
+> **注**：当前 Beta 2 仍保持 `24h` 同动机保守去重；日内多频节律（至多 3 次/天）的 Beta 3 规划见 [PLAN-V2.2-IMPULSE-AND-OBSESSION.md](PLAN-V2.2-IMPULSE-AND-OBSESSION.md)。
+
+---
+
+## 4. 关键配置速查
 
 | 配置键 | 默认值 | 说明 |
 |---|---|---|
@@ -53,33 +78,38 @@
 | `latent.devMode` | `false` | 手动专注静音开关（与 `/dev` 顶层开关实时同步） |
 | `latent.sedimentEnabled` | `true` | 每 5 天零 LLM 几何沉淀 |
 | `factMemory.retriever` | `'lexical'` | `'lexical'` / `'latent'`（`'semantic'` 为可选静态词向量预留） |
+| `proactive.impulseEngine` | `'legacy'` | V2.2 主动点火引擎：`'legacy'` 旧能量曲线 / `'shadow'` 伴跑观测 / `'active'` 潜态引力接管 |
+| `proactive.temperamentMode` | `'auto'` | 性格热力学先验：`'auto'` / `'calm'` / `'balanced'` / `'lively'` / `'vivid'` |
+| `proactive.obsession.enabled` | `false` | 执念势阱子函数开关（仅 `impulseEngine = 'active'` 时生效） |
+| `proactive.obsession.ttlDays` | `10` | 执念硬 TTL（天，`3..21`） |
+| `proactive.obsession.refractoryDays` | `7` | 执念爆发后不应期（天，`1..30`） |
 
 ---
 
-## 4. 新安装「一句话起念」与存量升级/回滚
+## 5. 新安装「一句话起念」与存量升级/回滚
 
-### 4.1 新安装 / 新建人格
+### 5.1 新安装 / 新建人格
 1. 设置页展开「人格详细设定」，填写 `你的称呼`、`我的名字` 与 `一句话自我定位` 并保存；
 2. `lib/persona-genesis.js` 自动写入 `IDENTITY/CORE.md`（带 `GENERATED_MARK`）与 `VAULT/<category>/seed-*.md`（标准首行 YAML `---`），并立即编译 1024D 先验流形点亮星环；
 3. 支持可选一次性轻量 LLM JSON 拆解与超时零 LLM 规则兜底，内建脱敏、去情绪词、`realpathSync` 祖先软链逃逸防护。
 
-### 4.2 存量老用户升级前冷备
-- 备份 `<dataRoot>/RUNTIME/state/`（含 `latent-state.json`、`latent-cycle-samples.json`、`latent-self-utterances.json`、`views/`）与 `<dataRoot>/RUNTIME/memory/memory.db*`。
+### 5.2 存量老用户升级前冷备
+- 备份 `<dataRoot>/RUNTIME/state/`（含 `latent-state.json`、`latent-cycle-samples.json`、`latent-self-utterances.json`、`latent-obsession.json`、`views/`）与 `<dataRoot>/RUNTIME/memory/memory.db*`。
 - 所有无 `GENERATED_MARK` 的手写 `SOUL.md` / `IDENTITY.md` / `CORE.md` 默认受保护，绝不静默覆盖（仅显式 `force: true` 时先生成毫秒级 `.bak-<ts>` 备份再写入）。
 
-### 4.3 回滚方式
-- 热回滚（无需重启）：设置页将 `latent.mode` 切回 `shadow`、`suppressProseSnapshot` 取消勾选、`persona.promptMode` 切回 `full`；
+### 5.3 回滚方式
+- 热回滚（无需重启）：设置页将 `latent.mode` 切回 `shadow`、`suppressProseSnapshot` 取消勾选、`persona.promptMode` 切回 `full`；如已启用 V2.2 动力学，同步将 `proactive.impulseEngine` 切回 `'legacy'` 并关闭 `proactive.obsession.enabled`。
 - 文件回滚：停 DSH 后用冷备恢复 `RUNTIME/state/` 与 `RUNTIME/memory/`。
 
 ---
 
-## 5. 只读诊断与验证命令
+## 6. 只读诊断与验证命令
 
 ```bash
 # 查看潜态几何与控制面摘要（严格只读、零路径泄露）
 node RUNTIME/scripts/inspect-latent.mjs --state-dir <STATE_DIR>
 
-# 导出纯净 Markdown「共在手记」（相层不打分）
+# 导出纯净 Markdown「共在手记」（相层不打分，不含未揭封执念线索）
 node RUNTIME/scripts/export-presence-journal.mjs --data-root <DATA_ROOT>
 
 # 插件工程门禁
@@ -90,9 +120,9 @@ npm pack --dry-run --ignore-scripts
 
 ---
 
-## 6. 历史文档索引（保留溯源）
+## 7. 相关文档
 
-- [RFC-V2-latent-dwelling.md](RFC-V2-latent-dwelling.md) — Beta 1 时期无模型潜态住相 RFC
-- [V2-IMPLEMENTATION.md](V2-IMPLEMENTATION.md) — Beta 1 时期实现方法笔记
-- [V2-ROLLOUT-TEST-GUIDE.md](V2-ROLLOUT-TEST-GUIDE.md) — Beta 1 时期部署检测步骤
+- [PLAN-V2.2-IMPULSE-AND-OBSESSION.md](PLAN-V2.2-IMPULSE-AND-OBSESSION.md) — V2.2 动力学设计论证、消融基准与 Beta 3 多频节律规划
 - [PHILOSOPHY.md](../PHILOSOPHY.md) — 项目设计哲学与科学边界声明
+- [CHANGELOG.md](../CHANGELOG.md) — 完整版本变更记录
+- [WikiMeta-Schema.md](WikiMeta-Schema.md) — 白盒 Wiki 元数据规范
