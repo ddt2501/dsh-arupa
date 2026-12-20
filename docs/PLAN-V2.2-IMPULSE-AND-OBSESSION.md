@@ -160,3 +160,36 @@ preparing（酿料 · 罕见暗中筹备专属客观素材/线索，替代常规
 | **M1 · 性格先验 + 势能 Shadow** | 落地 `lib/latent/temperament.js`、`lib/latent/impulse.js`、`proactive.impulseEngine: 'shadow'` | 单测全绿 + 真实宿主伴跑日志只读无侵入、零新增基线红 |
 | **M2 · 即兴闪念 Active** | 接管 `decide.js` / `proactive/index.js`；日常停用机械 `gather` 囤料，保留按需现场召回/搜索 | `npm run test:baseline` 全绿 + 盲测自然度通过 |
 | **M3 · 执念子函数 + L3 审计** | 落地 `lib/latent/obsession.js`、`extract-idle.js` 顺风车三态、`gather.js` 降格为稀有酿料 | 独立只读 L3 安全/边界审计 `VERDICT: PASS`（0 P0 / 0 P1） |
+
+---
+
+## 6. Beta 3 规划 · 日内多频节律（至多 3 次/天）与终审 P2 收口
+
+> **状态**：待规划落地（等 `v2.2.0-beta.2` 真实伴跑数日后再启动开发，本轮不改 `lib/` 运行时代码）。
+
+### 6.1 问题根因（为何当前被压在 ≤1 次/天）
+Beta 1 / Beta 2 中，`lib/proactive/decide.js` 在 `impulseEngine === 'active'` 分支下将所有非爆发态的日常即兴搭讪统一赋值为 `motive: 'spontaneous'`（且 `anchor = null`），直接命中旧版 `isDuplicate(state, motive, now)` 的 **24h 同动机去重窗口**。这在灰度初期绝对安全，但导致即兴主轨每天最多只能开口 1 次，`lively / vivid` 性格预设的日内区分度被压扁。
+
+### 6.2 Beta 3 节律改造目标（最多 3 次/天，不刷屏、保个性）
+1. **细化去重粒度（按时段槽 + 主题去重）**：
+   - 将日常即兴动机拆为时段槽（例如 `spontaneous:morning` / `spontaneous:afternoon` / `spontaneous:evening`）或结合 `theme.seed.id` 参与去重，允许同一天不同时段 / 不同共振记忆合法触发；
+   - 同一记忆线索在 24h 内仍严格禁止重复消费，杜绝原地复读。
+2. **显式日内防刷屏硬顶**：
+   - 在 `impulseEngine: 'active'` 下强制执行：`capPerDay = 3`（可配置上限）、`capPerHour = 1`（或复用拨盘 `capPerHour`）、最小间隔 `minGapMs`（受 `unansweredCount` 指数退避调制）；
+   - 未回 ≥ 1 自动拉宽间距；未回 ≥ 2 立即止步（并阻断执念筹备）；
+   - 执念爆发（`obsession-burst`）计入当日 `todayCount` 与 `capPerDay` 硬顶，**绝不突破 3 次/天**。
+3. **四档性格日内自然分布（配合 30 天模拟回归）**：
+   - `calm`：自然落在 ~0–1 次/天；
+   - `balanced`：~1–2 次/天；
+   - `lively / vivid`：在高余温/高共振日可达 2–3 次/天，同时保留 **10%–25% 自然静默日**、零饿死。
+4. **验收门槛**：
+   - 补齐 `test/v22-impulse-obsession.test.js` 日内多频去重 + 3 次/天硬顶 + 爆发计数合并 + `tryProactive` 端到端集成用例；
+   - 复跑 M0 消融脚本与全量 `npm run test:baseline`（0 新增失败）+ L3 只读审计 `VERDICT: PASS`。
+
+### 6.3 顺带收口的终审轻量 P2 清单
+- `lib/latent-runtime.js`：`getObsession(obsOpts)` 补上 `obsOpts?.nowMs` 与 `getMode() !== 'off' && isObsessionEnabled()` 守卫，避免禁用/空参误触发写盘清理；
+- `lib/latent-runtime.js`：`markObsessionPrepAttempt` 的过期回落分支补 `try { onStateUpdated?.() } catch {}`；
+- `lib/proactive/decide.js`：`impulseActive` 跨日时不提前改写 `state.energyDate` 与 `stateChanged`，防止同日热切回 `legacy` 复用前一日旧 `energy`；
+- `lib/client.js`：`phaseLabel` 补充 `.trim()` 判空；
+- `CHANGELOG.md`：精确注明仅 `proactive.obsession.enabled` 为 `.volatile()`（`ttlDays` / `refractoryDays` 非 volatile）；
+- `test/v22-impulse-obsession.test.js`：补齐 `extractFactsFromMessages` 透传 `cueEcho` 端到端验证。

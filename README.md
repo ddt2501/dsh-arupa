@@ -34,11 +34,14 @@ dsh plugin --profile web add github:ddt2501/dsh-arupa
 
 ## 核心原理
 
-| 维度 | 传统提示词扮演 | 无相 · Arupa V2.1 |
+![无相 · Arupa V2.2 架构全景图](docs/arupa-architecture.png)
+
+| 维度 | 传统提示词扮演 | 无相 · Arupa V2.2（新星 / Nova） |
 |---|---|---|
 | **前缀开销** | 2,500–4,000 字设定小作文 | **~130 字 `CORE.md` 静态核（`-95.9%`）** |
 | **心境表示** | 每轮重写情绪散文 | **1024D 无模型流形（`6h / 5d / 60d` · 0 显存）** |
 | **影响采样** | 改系统提示词，击穿缓存 | **4 路纯客观调度**（召回重排 / 尾部联想 / 自言切片 / 搭讪共振） |
+| **主动开口** | 定时掷骰 / 盲目后台囤料 | **双轨潜态引力（退相干即兴 + 执念四态势阱，剧透封印）** |
 | **隐私与边界** | 黑盒打分 | **本地 SQLite + 白盒 Markdown，相层永不打分，`/dev` 一键静音** |
 
 架构详解、实测数据与回滚指南 → [`docs/ARUPA-2.0-GUIDE.md`](docs/ARUPA-2.0-GUIDE.md)
@@ -48,7 +51,7 @@ dsh plugin --profile web add github:ddt2501/dsh-arupa
 ## 文档
 
 - **设计哲学**：[PHILOSOPHY.md](PHILOSOPHY.md)（[English](PHILOSOPHY.en.md)）
-- **V2.1 总手册**：[docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md)
+- **V2.2 总手册（星环 + 新星）**：[docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md)
+- **V2.2 动力学与 Beta 3 路线**：[docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md](docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md)
 - **更新日志**：[CHANGELOG.md](CHANGELOG.md)
-- **v2.2 Beta 2（新星 / Nova）**：[docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md](docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md)
-- **专题参考**：[Wiki 元数据规范](docs/WikiMeta-Schema.md) · [主动搭讪三层设计](docs/DESIGN-proactive-3layer.md) · [JitRL 设计](docs/PRD-JITRL.md) · [隔离安装说明](docs/INSTALL-ISOLATION.md)
+- **专题参考**：[Wiki 元数据规范](docs/WikiMeta-Schema.md) · [JitRL 设计](docs/PRD-JITRL.md) · [隔离安装说明](docs/INSTALL-ISOLATION.md)
