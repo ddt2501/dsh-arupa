@@ -2,7 +2,7 @@
 
 # Arupa · 无相
 
-[中文](README.md) · English · `v2.1.0` · `v2.2.0-beta.2` · MIT · [GitHub](https://github.com/ddt2501/dsh-arupa) · [Gitee](https://gitee.com/hamapiface/dsh-arupa)
+[中文](README.md) · English · `v2.2.0` · MIT · [GitHub](https://github.com/ddt2501/dsh-arupa) · [Gitee](https://gitee.com/hamapiface/dsh-arupa)
 
 > "All phenomena are beyond verbalized nature." (*Yogācārabhūmi-śāstra*)  
 > Replaces 3,000-word roleplay prompts with a **1024D model-free latent manifold (0 VRAM)** so persona emerges from lived memory, not scripted adjectives.
@@ -52,6 +52,6 @@ Full architecture, verified metrics & rollback guide → [`docs/ARUPA-2.0-GUIDE.
 
 - **Philosophy**: [PHILOSOPHY.en.md](PHILOSOPHY.en.md) ([中文](PHILOSOPHY.md))
 - **V2.2 Guide (Nebula + Nova, ZH)**: [docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md)
-- **V2.2 Dynamics & Beta 3 Roadmap (ZH)**: [docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md](docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md)
+- **V2.2 Dynamics & Next Roadmap (ZH)**: [docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md](docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md)
 - **Changelog**: [CHANGELOG.md](CHANGELOG.md)
 - **Deep Dives**: [Wiki Metadata Schema](docs/WikiMeta-Schema.md) · [JitRL PRD](docs/PRD-JITRL.md) · [Install Isolation](docs/INSTALL-ISOLATION.md)

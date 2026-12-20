@@ -2,6 +2,15 @@
 
 本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [2.2.0] - 2026-12-20 · 无相 · Arupa V2.2 正式发布（新星 / Nova）
+
+### 里程碑汇总（合并 Beta 1–2 全部已验证能力，晋升 Latest 正式版）
+- **先天性格热力学先验 (`lib/latent/temperament.js`)**：从初始人设确定性编译热涨落温度 $T_0 \in [0.10, 0.35]$ 与静默退相干阻尼 $\gamma_0 \in [0.05, 0.35]$（支持 `auto` 与 `calm / balanced / lively / vivid` 四档预设，遮蔽否定前缀防禁忌词反转）。
+- **退相干引力势能 × 随机共振 (`lib/latent/impulse.js`)**：以连续时间球面指数退相干 `decohereField` 破解静止死锁，融合记忆峰值共振、余温未尽张力、临在/共在姿态偏置与 $T_0$ 有界高斯热涨落，在 `impulseEngine: 'active'` 下替代孤立随机能量骰子并停用日常例行囤料（离线消融 Contextual Lift **`78.67x`** vs Legacy `0.97x`）。
+- **「执念 / 嗔欲」四态自演化子函数 (`lib/latent/obsession.js`)**：`dormant → incubating → preparing → burst / dissolved` 全局单槽生命周期，具备硬 TTL（`ttlDays` 默认 10 天，`3..21` 夹紧）、7 天不应期、未回阻尼与 `cueEcho` 零额外 LLM 搭车感知（严禁分数或内部标签进 Prompt）。
+- **剧透封印 UI 与主页/文档大扫除**：设置页新增「窥视当前执念（可能剧透）」默认封印按钮（零新增 React Hook）；发布 `docs/arupa-architecture.png` 架构全景图、升级 `docs/ARUPA-2.0-GUIDE.md` 至 V2.2 Nova，并将 8 份 1.x / Beta 1 旧文档移出公共主页。
+- **默认保守与后续排期**：保持 `proactive.impulseEngine: 'legacy'`、`proactive.obsession.enabled: false`（仅 `obsession.enabled` 为 `.volatile()`，`ttlDays` / `refractoryDays` 变更触发常规重载），零破坏升级。日内多频节律（至多 3 次/天）等已纳入下一演进路线。
+
 ## [2.2.0-beta.2] - 2026-12-20 · 无相 · Arupa V2.2 Beta 2（代号 新星 / Nova）
 
 ### 品牌与界面对齐

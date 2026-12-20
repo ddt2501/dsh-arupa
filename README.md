@@ -2,7 +2,7 @@
 
 # 无相 · Arupa
 
-中文 · [English](README.en.md) · `v2.1.0` · `v2.2.0-beta.2` · MIT · [GitHub](https://github.com/ddt2501/dsh-arupa) · [Gitee](https://gitee.com/hamapiface/dsh-arupa)
+中文 · [English](README.en.md) · `v2.2.0` · MIT · [GitHub](https://github.com/ddt2501/dsh-arupa) · [Gitee](https://gitee.com/hamapiface/dsh-arupa)
 
 > 「凡有所相，皆为虚妄。」——《瑜伽师地论》：一切法离言自性。  
 > 用 **1024 维无模型潜态流形（0 显存）** 替代三千字提示词扮演，让 AI 人格凭真实记忆自然显影。
@@ -26,7 +26,7 @@ dsh plugin --profile web add github:ddt2501/dsh-arupa
 
 ### 装完 30 秒上手
 
-1. 在 DSH 插件页启用 `doubao-memory/arupa`（兼容老版本 ID，零迁移成本）；
+1. 在 DSH 插件页启用 `doubao-memory`（兼容老版本 ID，零迁移成本）；
 2. 打开设置页 → 展开「人格详细设定」→ 填称呼、名字、一句话定位并保存（自动生成 `IDENTITY/CORE.md`、`VAULT/` 初始种子并点亮 1024D 星环）；
 3. 已有手写人格文件**不会被覆盖**；默认 `shadow` 伴跑，随时可热切 `active`。
 
@@ -52,6 +52,6 @@ dsh plugin --profile web add github:ddt2501/dsh-arupa
 
 - **设计哲学**：[PHILOSOPHY.md](PHILOSOPHY.md)（[English](PHILOSOPHY.en.md)）
 - **V2.2 总手册（星环 + 新星）**：[docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md)
-- **V2.2 动力学与 Beta 3 路线**：[docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md](docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md)
+- **V2.2 动力学设计与后续演进路线**：[docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md](docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md)
 - **更新日志**：[CHANGELOG.md](CHANGELOG.md)
 - **专题参考**：[Wiki 元数据规范](docs/WikiMeta-Schema.md) · [JitRL 设计](docs/PRD-JITRL.md) · [隔离安装说明](docs/INSTALL-ISOLATION.md)
