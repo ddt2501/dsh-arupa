@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Arupa 2.0 · Persona Memory",
-    "description": "Near-zero-context persona emergence with a 1024D model-free Nebula Ring, white-box SQLite + Wiki memory, and 0-VRAM KV Cache safety.",
+    "title": "Arupa 2.2 · Nova",
+    "description": "Near-zero-context persona emergence with a 1024D model-free manifold, white-box SQLite + Wiki memory, impulse-driven outreach & obsession well (0 VRAM).",
     "detail": "docs/DETAIL.md"
   }
 }
