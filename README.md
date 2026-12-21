@@ -53,5 +53,6 @@ dsh plugin --profile web add github:ddt2501/dsh-arupa
 - **设计哲学**：[PHILOSOPHY.md](PHILOSOPHY.md)（[English](PHILOSOPHY.en.md)）
 - **V2.2 总手册（星环 + 新星）**：[docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md)
 - **V2.2 动力学设计与后续演进路线**：[docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md](docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md)
+- **V2.3 研究报告（脉冲星 / Pulsar · 含参考文献）**：[docs/RESEARCH-V2.3-PULSAR.md](docs/RESEARCH-V2.3-PULSAR.md)
 - **更新日志**：[CHANGELOG.md](CHANGELOG.md)
 - **专题参考**：[Wiki 元数据规范](docs/WikiMeta-Schema.md) · [JitRL 设计](docs/PRD-JITRL.md) · [隔离安装说明](docs/INSTALL-ISOLATION.md)
