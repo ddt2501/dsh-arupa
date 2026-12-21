@@ -2,6 +2,20 @@
 
 本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [2.3.0-beta.8] - 2026-12-22 · 无相 · Arupa V2.3 Beta 8（M4 尖点突变双势阱滞后与 Rank-8 正定黎曼度规）
+
+### 新增与加固（默认关闭 `latent.nonlinearDynamics: false`，零 GPU、零 LLM、零 SQLite Schema 变更）
+- **尖点突变双势阱滞后内核 (`lib/latent/double-well.js` / `lib/latent/manifold.js` / `lib/latent/index.js`)**：零 `node:*`。实现 `V(χ; a, b) = (1/4)χ⁴ + (1/2)aχ² - bχ` 与阻尼子步半隐式 Euler 积分（`α <= 0.45`，最小 `tauChiDays` 亦单调收敛无振荡），启用跨自然日反刷屏供能门控（非事务 `codeDensity <= 0.25`、显式 `NaN` fail-closed、`epDepth >= 3`、非退缩、跨足 `>= 5` 个自然日才向 `a < 0` 双稳态推进且仅在新合格自然日推进 `b`），支持 30 天静默高滞后保持、持续退缩可控逆向退相，以及连续 3 次时钟回退自愈（同步重置 `lastFuelDayKey`）；`latent-state.json` 缺失 `doubleWell` 时无损升级。
+- **低秩正定黎曼度规内核 (`lib/latent/metric.js` / `lib/latent/index.js`)**：经双遍 Modified Gram-Schmidt 严格保障代数守恒律（`rank <= 8`、`Σ|w_k| <= 4.0` 且重缩放优先保护负曲率禁忌轴不被正向强化稀释、保证 `λ_min(G) >= 0.10 > 0`、与先天身份锚 `e_id` 正交 `|v_k · e_id| < 1e-12`），晋升前先校验线性无关防误驱逐有效轴或虚报 `promoted: true`，单调自然日守卫防时钟回退，内积归一化与逐元素有限值防护确保非单位向量严格 SPD，内置按对象引用与 `revision` 双重失效的 Rank-8 投影 LRU 缓存。
+- **读写分离与运行时接线 (`lib/latent/actuators.js` / `lib/latent/impulse.js` / `lib/latent-runtime.js` / `lib/config.js` / `lib/index.js` / `lib/client.js`)**：
+  - 负曲率避让仅作用于主动搭讪（`seedResonance` / `computeImpulsePotential`）与尾部无声联想（`selectAssociativePriming` / `selectAssociativePrimingV2`，统一 `positiveOnly` + 软缩放 `av.scale`）；`recall_memory` 精确字面查询严守平直欧氏内积，模糊查询仅允许正曲率增强，绝不压制客观回忆；`refreshVault()` 同步重正交化既有主轴；
+  - 新增 `latent-metric.json`（零原话、零路径、零打分），仅在 `nonlinearDynamics: true` 且变更时持久化；`views/latent-shadow.json` 仅追加纯数值/布尔遥测 `{ doubleWell, metric }`；
+  - 新增 `latent.nonlinearDynamics` 配置（默认 `false`、`.volatile()`）及设置页第 8 个复选框（零新增 React Hook、既有索引 `0..6` 完整保留）。
+- **元数据 (`package.json`)**：版本升至 `2.3.0-beta.8`。
+
+### 验证
+- `test/v23-m4-double-well-metric.test.js`：6/6 通过（180 天四阶段滞后相变与逆向退相、100 次同日刷屏与 20 天代码流 0% 误分岔、禁忌轴反稀释保护、子空间线性相关防误驱逐、非单位向量 SPD 与 `NaN` 投影防护、时钟回退拒收、v1/v2 无声联想避让与反号不抬升、`refreshVault` 重正交化、同 `revision` 缓存失效、重启主轴恢复、Config/UI 零新增 Hook 与索引 `0..6` 保全）。
+
 ## [2.3.0-beta.7] - 2026-12-22 · 无相 · Arupa V2.3 Beta 7（M3 纯内存 IDF² 一跳 Term-RI 间接共现语义桥）
 
 ### 新增与加固（默认关闭 `latent.semanticBridge: false`，零落盘、零 GPU、零 LLM、零 SQLite Schema 变更）
