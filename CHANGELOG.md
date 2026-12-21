@@ -2,6 +2,17 @@
 
 本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [2.3.0-beta.4] - 2026-12-22 · 无相 · Arupa V2.3 Beta 4（M2 交叉审计 P1 修复与 P2 收口）
+
+### 修复与加固（响应只读交叉审计 `b056a38` / PR #30）
+- **P1 · 检索器无关的查询-事实相关性评分 (`lib/memory/retrieval.js` / `lib/memory/index.js` / `lib/memory/tools.js`)**：新增纯函数 `computeFactReinstatementSim(query, fact, rawSim, opts)` 专供 TCM 情境复现门控（不改 `LexicalRetriever` 排序与召回结果），要求连续锚点（ASCII 词元或 >=2 字连续中文 bigram）匹配与覆盖率门控，完整保留「手冲/手机/户外」等词汇、防止跨主体/散字误触发及 `v2.3.0`/`v2.3.0-beta.4` 混淆，并支持 `opts.preferRaw` 透传未来语义检索器低分。
+- **P2 · SQLite 指纹读取守卫 (`lib/latent-runtime.js` / `lib/memory/tools.js` / `lib/index.js`)**：新增 `canObserveReinstatement()`（单次读取 `mode`）与 `mountFactMemoryTools` 可选守卫 `canReinstatementObserve`（`try/catch` best-effort 降级），在 `!canWrite()` / `mode === 'off'` / `turnCount <= 0` / `active` 默认关闭时跳过 `store.getContextSigs` 查询。
+- **P2 · 拓扑时钟边界加固 (`lib/latent/topology.js`)**：`updateHarmonic` 在 `tzOffsetMinutes === undefined` 时同样校验 `MAX_SAFE_MS`；`stepTopologyOnUserTurn` 将 `> 365d` 异常未来 `lastAssistantMs` 自愈移至冷启动分支之前。
+- **元数据 (`package.json`)**：版本升至 `2.3.0-beta.4`，同步更新 `description` 至 `Arupa 2.3（代号 脉冲星 / Pulsar）`。
+
+### 验证
+- 扩充 `test/v23-m2-reinstatement.test.js` 覆盖 `computeFactReinstatementSim` 正负对抗集、默认 `LexicalRetriever` 端到端 `recall_memory -> applyContextReinstatement` 回环、`canReinstatementObserve: () => false` 零查库断言及拓扑冷启动/无时区极限自愈。
+
 ## [2.3.0-beta.3] - 2026-12-21 · 无相 · Arupa V2.3 Beta 3（M2 128B 1-bit TCM 情境重现）
 
 ### 新增（默认关闭 `latent.contextReinstatement: false`，兼容 v3 旧库平滑升级与只读降级）

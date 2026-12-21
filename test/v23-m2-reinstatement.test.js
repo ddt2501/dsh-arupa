@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite'
 import {
   LATENT_DIM,
   CONTEXT_SIG_BYTES,
+  REINSTATEMENT_MIN_SIM,
   REINSTATEMENT_MAX_RAD,
   hashTextToUnitVector,
   cosineSimilarity,
@@ -21,6 +22,7 @@ import {
   markTopologyProactiveSent,
   stepTopologyOnUserTurn,
 } from '../lib/latent/index.js'
+import { computeFactReinstatementSim } from '../lib/memory/index.js'
 import { openMemoryStore, SCHEMA_VERSION } from '../lib/memory/store.js'
 import { upsertMemories } from '../lib/memory/upsert.js'
 import { mountFactMemoryTools } from '../lib/memory/tools.js'
@@ -424,4 +426,229 @@ test('M1 P2-B hardening: 未来时间戳自愈保留 distinctEpDays、修复 las
   clock.rollbackStreak = b3.nextRollbackStreak
   const healed = computeElapsedNhppDtHours(clock, t0 + 2000 + 3_600_000, 3_600_000)
   assert.ok(Math.abs(healed.dtPollHours - 1) < 1e-6)
+
+  // 冷启动（lastUserMs === 0）同样应自愈被 >365d 污染的 lastAssistantMs
+  const coldPoisoned = { ...createInitialTopologyState(), lastUserMs: 0, lastAssistantMs: t0 + 500 * 86_400_000 }
+  const coldHealed = stepTopologyOnUserTurn(coldPoisoned, { nowMs: t0, textLength: 16, tzOffsetMinutes: 480 })
+  assert.equal(coldHealed.lastAssistantMs, 0)
+
+  // updateHarmonic 在 tzOffsetMinutes === undefined 时也应跳过超出 MAX_SAFE_MS 的极端 nowMs
+  const harmonicBefore = structuredClone(topo.harmonic)
+  const extremeTopo = stepTopologyOnUserTurn(topo, { nowMs: 8.64e15 + 1000, textLength: 10 })
+  assert.deepEqual(extremeTopo.harmonic, harmonicBefore)
+})
+
+test('V2.3 beta.4 P1: computeFactReinstatementSim 检索器无关正负对抗集与默认 LexicalRetriever E2E', async () => {
+  const facts = [
+    { id: 1, subject: '用户', predicate: '飞书 open_id', object: 'demo_open_id_42' },
+    { id: 2, subject: '用户', predicate: '体检', object: '2026年12月心电图正常、血脂略高、建议少熬夜' },
+    { id: 3, subject: '用户', predicate: '咖啡偏好', object: '喜欢深夜喝耶加雪菲手冲黑咖啡不加糖' },
+    { id: 4, subject: '项目', predicate: 'Arupa V2.3', object: '脉冲星架构引入NHPP与128B情境指纹' },
+    { id: 5, subject: '用户', predicate: '生日', object: '10月15日' },
+    { id: 6, subject: '用户', predicate: '猫咪', object: '布偶猫叫团子' },
+    { id: 7, subject: '大肥鱼', predicate: '模型配置', object: 'deepseek-flash' },
+    { id: 8, subject: '团子', predicate: '品种', object: '布偶猫' },
+    { id: 9, subject: '模型', predicate: '对话引擎', object: 'gpt-5' },
+    { id: 10, subject: '版本', predicate: '发布号', object: 'v2.4.0' },
+    { id: 11, subject: '用户', predicate: '喜好', object: '室内运动' },
+    { id: 12, subject: '小明', predicate: '生日', object: '10月15日' },
+    { id: 13, subject: '用户', predicate: '手机型号', object: 'iPhone 16' },
+  ]
+  const byId = (id) => facts.find((f) => f.id === id)
+
+  const positives = [
+    ['用户的飞书 open_id', 1],
+    ['上次体检结果', 2],
+    ['用户喜欢什么咖啡', 3],
+    ['Arupa V2.3 架构', 4],
+    ['用户生日', 5],
+    ['团子是什么猫', 6],
+    ['大肥鱼的模型配置', 7],
+    ['关于团子的记忆', 8],
+    ['deepseek', 7],
+    ['手冲黑咖啡', 3],
+    ['手冲', 3],
+    ['手机', 13],
+    ['血脂', 2],
+  ]
+  for (const [q, id] of positives) {
+    const score = computeFactReinstatementSim(q, byId(id), 0)
+    assert.ok(score >= REINSTATEMENT_MIN_SIM, `正例未达标: q="${q}" id=${id} score=${score}`)
+  }
+
+  const negatives = [
+    ['用户生日', 6],
+    ['今天天气怎么样', 3],
+    ['我今天不开心', 3],
+    ['用户的开源项目', 2],
+    ['大肥鱼上次体检怎么样', 7],
+    ['gpt-4', 9],
+    ['v2.3.0', 10],
+    ['用户的记忆', 8],
+    ['用户', 1],
+    ['猫', 6],
+    ['大肥鱼生日', 5],
+    ['张三的模型配置', 7],
+    ['今天去体育馆锻炼身体检查一下膝盖', 2],
+    ['我最近工作压力好大生活暗无天日想辞职', 5],
+    ['户外运动', 11],
+    ['小明日记', 12],
+    [{}, 1],
+  ]
+  for (const [q, id] of negatives) {
+    const score = computeFactReinstatementSim(q, byId(id), 0)
+    assert.ok(score < REINSTATEMENT_MIN_SIM, `负例误放行: q="${q}" id=${id} score=${score}`)
+  }
+
+  // 版本预发行版不与正式版碰撞；复合 ASCII 标识符不误剥离；泛指主语词不跨非泛指主体误撞
+  assert.ok(computeFactReinstatementSim('v2.3.0', { subject: '版本', predicate: '发布号', object: 'v2.3.0-beta.4' }, 0) < REINSTATEMENT_MIN_SIM)
+  assert.ok(computeFactReinstatementSim('username', { subject: '用户', predicate: 'username', object: 'alice' }, 0) >= REINSTATEMENT_MIN_SIM)
+  assert.ok(computeFactReinstatementSim('user01', { subject: 'user01', predicate: 'role', object: 'admin' }, 0) >= REINSTATEMENT_MIN_SIM)
+  assert.ok(computeFactReinstatementSim('user01 role', { subject: 'user01', predicate: 'role', object: 'admin' }, 0) >= REINSTATEMENT_MIN_SIM)
+  assert.ok(computeFactReinstatementSim('用户生日', { subject: '大肥鱼', predicate: '生日', object: '5月1日' }, 0) < REINSTATEMENT_MIN_SIM)
+  assert.ok(computeFactReinstatementSim('用户的体检结果', { subject: '大肥鱼', predicate: '体检', object: '心电图正常' }, 0) < REINSTATEMENT_MIN_SIM)
+  // 未来语义检索器显式 preferRaw 时保留低分与精确小数；不因四舍五入跨阈
+  assert.equal(computeFactReinstatementSim('上次体检结果', byId(2), 0.12, { preferRaw: true }), 0.12)
+  assert.equal(computeFactReinstatementSim('无关词', byId(2), 0.57, { preferRaw: true }), 0.57)
+  assert.equal(computeFactReinstatementSim('无关词', byId(2), 0.72), 0.72)
+  assert.equal(computeFactReinstatementSim('无关词', byId(2), 0.54999), 0.5499)
+
+  // 端到端：默认 LexicalRetriever 下 recall_memory -> applyContextReinstatement
+  const dir = mkdtempSync(join(tmpdir(), 'arupa-v23-b4-e2e-'))
+  let store = null
+  try {
+    const dbPath = join(dir, 'memory.db')
+    store = openMemoryStore(dbPath)
+    const oldVec = hashTextToUnitVector('医院体检心电图与作息复盘', LATENT_DIM)
+    const sigOld = quantizeField1Bit(oldVec, LATENT_DIM)
+    const agedMs = Date.now() - 96 * 3_600_000
+
+    const idHealth = store.insert({
+      subject: '用户',
+      predicate: '体检',
+      object: '2026年12月心电图正常、血脂略高、建议少熬夜',
+      type: 'fact',
+      quote: '体检显示心电图正常血脂略高',
+      source_ref: 'test:b4',
+      confidence: 0.95,
+      importance: 0.9,
+      pinned: true,
+      ctx_sig: sigOld,
+    }, agedMs)
+    const idCat = store.insert({
+      subject: '用户',
+      predicate: '猫咪',
+      object: '布偶猫叫团子',
+      type: 'fact',
+      quote: '我养了只布偶猫叫团子',
+      source_ref: 'test:b4',
+      confidence: 0.9,
+      importance: 0.9,
+      pinned: true,
+      ctx_sig: sigOld,
+    }, agedMs)
+    assert.ok(idHealth > 0 && idCat > 0)
+
+    const rtActive = createLatentRuntime({
+      stateDir: dir,
+      getMode: () => 'active',
+      isContextReinstatementEnabled: () => true,
+    })
+    rtActive.stepTurn('聊点完全不同的日常话题', { now: Date.now() })
+    assert.equal(rtActive.canObserveReinstatement(), true)
+
+    // 校验已预热状态下 disabled / off / readonly 守卫返回 false（绝非 turnCount === 0 掩盖）
+    const rtDisabled = createLatentRuntime({
+      stateDir: dir,
+      getMode: () => 'active',
+      isContextReinstatementEnabled: () => false,
+    })
+    assert.ok(rtDisabled.getState().turnCount > 0)
+    assert.equal(rtDisabled.canObserveReinstatement(), false)
+
+    const rtOff = createLatentRuntime({
+      stateDir: dir,
+      getMode: () => 'off',
+      isContextReinstatementEnabled: () => true,
+    })
+    assert.ok(rtOff.getState().turnCount > 0)
+    assert.equal(rtOff.canObserveReinstatement(), false)
+
+    const rtShadow = createLatentRuntime({
+      stateDir: dir,
+      getMode: () => 'shadow',
+      isContextReinstatementEnabled: () => false,
+    })
+    assert.ok(rtShadow.getState().turnCount > 0)
+    assert.equal(rtShadow.canObserveReinstatement(), true)
+
+    const rtReadonly = createLatentRuntime({
+      stateDir: dir,
+      getMode: () => 'shadow',
+      canWrite: () => false,
+    })
+    assert.ok(rtReadonly.getState().turnCount > 0)
+    assert.equal(rtReadonly.canObserveReinstatement(), false)
+
+    let lastStepResult = null
+    const tools = new Map()
+    mountFactMemoryTools({
+      tools: { register: (def) => tools.set(def.name, def) },
+      systemPrompt: { section: () => {} },
+    }, () => store, dbPath, join(dir, 'tool.log'), {
+      canReinstatementObserve: () => rtActive.canObserveReinstatement(),
+      onRecallHits: (hits) => { lastStepResult = rtActive.applyContextReinstatement(hits) },
+    })
+
+    // 1) 相关问句（默认 LexicalRetriever 下原始 charOverlap 仅 ~0.077）：应通过门控并推进快态
+    const posRes = await tools.get('recall_memory').execute({ query: '上次体检结果' })
+    assert.ok(posRes.count >= 1)
+    assert.ok(lastStepResult?.applied === true, `预期默认检索下触发重现，实际: ${JSON.stringify(lastStepResult)}`)
+    assert.ok(lastStepResult.angularShiftRad > 0 && lastStepResult.angularShiftRad <= REINSTATEMENT_MAX_RAD + 1e-6)
+    assert.deepEqual(lastStepResult.triggeredIds, [idHealth])
+
+    // 2) 无关问句：断言确实召回了 pinned 猫咪事实（非空命中），但绝不误触发重现
+    lastStepResult = null
+    const negRes = await tools.get('recall_memory').execute({ query: '用户生日' })
+    assert.ok(negRes.count >= 1, '预期召回 pinned 事实以实证过滤非空')
+    assert.equal(lastStepResult?.applied ?? false, false)
+
+    // 3) canReinstatementObserve: () => false 守卫：断言 hits 非空且禁止查 SQLite memory_context
+    let sigReadCalls = 0
+    const spyStore = {
+      ...store,
+      getContextSigs(ids) {
+        sigReadCalls++
+        return store.getContextSigs(ids)
+      },
+    }
+    const guardedTools = new Map()
+    mountFactMemoryTools({
+      tools: { register: (def) => guardedTools.set(def.name, def) },
+      systemPrompt: { section: () => {} },
+    }, () => spyStore, null, join(dir, 'tool-guarded.log'), {
+      canReinstatementObserve: () => false,
+      onRecallHits: () => { throw new Error('guarded callback must not run') },
+    })
+    const guardedRes = await guardedTools.get('recall_memory').execute({ query: '上次体检结果' })
+    assert.ok(guardedRes.count >= 1, '预期命中 >= 1 才能实证守卫非空通过')
+    assert.equal(sigReadCalls, 0)
+
+    // 4) throwing canReinstatementObserve best-effort 降级，不中断 recall_memory 且不触发查库
+    sigReadCalls = 0
+    const throwTools = new Map()
+    mountFactMemoryTools({
+      tools: { register: (def) => throwTools.set(def.name, def) },
+      systemPrompt: { section: () => {} },
+    }, () => spyStore, null, join(dir, 'tool-throw.log'), {
+      canReinstatementObserve: () => { throw new Error('boom') },
+      onRecallHits: () => { throw new Error('must not run after guard throw') },
+    })
+    const throwRes = await throwTools.get('recall_memory').execute({ query: '上次体检结果' })
+    assert.ok(throwRes.count >= 1)
+    assert.equal(sigReadCalls, 0)
+  } finally {
+    try { store?.close?.() } catch { /* ignore */ }
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
