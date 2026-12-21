@@ -2,6 +2,18 @@
 
 本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [2.3.0-beta.1] - 2026-12-21 · 无相 · Arupa V2.3 Beta 1（代号 脉冲星 / Pulsar · M1）
+
+### 新增与优化（默认保守、`shadow` 优先，兼容 `v2.2.0` 状态无损升级）
+- **无文本时空交互拓扑 (`lib/latent/topology.js`)**：以约 16 个标量浮点与有界 64 间隔环形窗将跨会话交互流建模为二元标记点过程（零原话落盘、零 `node:*`、零打分进 Prompt）：分离人类响应潜伏期与助手收尾时刻、45 min 自然对话簇切分（宏观重返间隔不被重逢次句洗白）、Goh–Barabási 阵发性指数 `B`、Huber 截断在线 EWMA Welford 个体呼吸突变（含 `tauWelfordReady`），以及 4 浮点本地墙钟二阶圆谐波（严格连续时间 `τ = 30d` 衰减、6 位小数精度，全周期开放窗零均值支持跨夜/日内/禁用/`24:00`）。
+- **轮询无关 NHPP Cox + 双核 Hawkes 点过程 (`lib/latent/impulse.js`)**：保留 V2.2 `evaluateSpontaneousIgnition` 不变，新增 `DEFAULT_NHPP_CONFIG` 与 `evaluateNhppIgnition`（`dtPollHours` 下界降至 `1/3600` 即 1 秒，时钟回退 fail-safe 锁入硬不应期，退缩门 `zWithdraw > 1.2` 关闭簇后余温自激，遥测 `pFire / dtPollHours` 采用 6 位小数精度）。
+- **分词底噪清洗与本地时区修复 (`lib/latent/vector.js` / `lib/latent/vsa.js`)**：按标点与高频虚词切段消除跨句/跨虚词伪 bigram，同时保留否定词与方向词（避免极性反义坍缩）并对纯虚词短句回退非零保底；`extractStructuredSlots` 改用本地墙钟小时（支持 `tzOffsetMinutes`，严校验 `typeof === 'number'` 与 `±8.64e15` 溢出）。
+- **向后兼容接线 (`lib/latent/manifold.js` / `lib/latent/index.js` / `lib/latent-runtime.js` / `lib/proactive/index.js`)**：维持 `LATENT_SCHEMA_VERSION = 2`，缺少 `topology` 的老版 `latent-state.json` 自动无损迁移；`arrivalByAgent` 有界 32 条且 `idle` 必清，`markAssistantIdle` 严格门控于真人回合；`evaluateImpulse` 对 NHPP 默认 opt-in（不改变既有 `rng` 调用次数）；`impulseEngine: 'shadow'` 采集 `nhppIgnited / pFire / lambda / circDelta / withdrawGated / burstiness / zWithdraw`，`active` 需显式 `impulsePacing === 'nhpp'` 才切换。
+- **离线回放校准摘要**：在独立脱敏长期对话样本上验证——连续追发过滤有效隔离非回复间隔，Huber-Welford 将简短型对话长度误报从 `47.5%` 降至 `5.0%`（另一组 `10.5% → 3.9%`），85.7 天真实时间线 8 倍轮询频率漂移仅 `0.054 次/天`（`0` 硬顶违规）。
+
+### 验证与审计
+- 新增 `test/v23-m1-topology-nhpp.test.js`（含磁盘持久化回环、v2.2 迁移、生命周期防污染、亚分钟轮询与否定词保护）；双轮独立零人设只读 L3 审计终结论 **`0 P0 / 0 P1`**（剩余非阻塞 P2 留待交叉审计与 M2 跟进）。
+
 ## [2.2.0] - 2026-12-20 · 无相 · Arupa V2.2 正式发布（新星 / Nova）
 
 ### 里程碑汇总（合并 Beta 1–2 全部已验证能力，晋升 Latest 正式版）
