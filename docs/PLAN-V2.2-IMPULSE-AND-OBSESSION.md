@@ -61,17 +61,21 @@
 
 对于距上次对话的静默时长 $\Delta t$（小时）：
 
-$$u_t(\Delta t) = \operatorname{slerp}\!\big(u_t,\; m_t,\; 1 - e^{-\gamma_0 \Delta t}\big)$$
+$$
+u_t(\Delta t) = \mathrm{slerp}\left(u_t,\; m_t,\; 1 - e^{-\gamma_0 \Delta t}\right)
+$$
 
 - 刚结束一场高投入对话时，$u_t$ 与 $m_t$ 夹角大 → **未尽余温强**；
 - 沉默时间拉长，$u_t(\Delta t)$ 平滑回落至中态 $m_t$ → **自然冷却，避免死锁**。
 
 ### 2.2 连续点火势能 $I(t)$
 
-$$I(t) = \sigma\!\Big(w_1 \cdot \operatorname{Resonance}_{\max}\!\big(u_t(\Delta t),\, \mathcal{M}\big) + w_2 \cdot \operatorname{Tension}(u_t, m_t, \Delta t) + w_3 \cdot \phi(p_{\text{presence}}, p_{\text{mitsein}}) + \varepsilon_t\Big)$$
+$$
+I(t) = \sigma\left(w_1 \cdot \mathrm{Resonance}_{\max}\left(u_t(\Delta t),\, \mathcal{M}\right) + w_2 \cdot \mathrm{Tension}(u_t, m_t, \Delta t) + w_3 \cdot \phi(p_{\mathrm{presence}}, p_{\mathrm{mitsein}}) + \varepsilon_t\right)
+$$
 
-- **$\operatorname{Resonance}_{\max}$**：以 0-LLM 扫描现有白盒记忆池 $\mathcal{M}$（SQLite 活跃事实 + Vault 断言 + 到期生活节拍 `commitment`）得到的最高余弦共振峰值；
-- **$\operatorname{Tension}$**：快/中态角距 $\arccos(u_t \cdot m_t)$ 与沉默时间窗的耦合项（刚聊完的余温 + 适度空白张力）；
+- **$\mathrm{Resonance}_{\max}$**：以 0-LLM 扫描现有白盒记忆池 $\mathcal{M}$（SQLite 活跃事实 + Vault 断言 + 到期生活节拍 `commitment`）得到的最高余弦共振峰值；
+- **$\mathrm{Tension}$**：快/中态角距 $\arccos(u_t \cdot m_t)$ 与沉默时间窗的耦合项（刚聊完的余温 + 适度空白张力）；
 - **$\phi(p_{\text{presence}}, p_{\text{mitsein}})$**：当下临场与共在姿态偏置；
 - **$\varepsilon_t \sim \mathcal{N}(0, T_0^2)$**：受先天性格温度 $T_0$ 调制的微弱随机涨落，保留自然即兴感、打破定时闹钟感。
 
