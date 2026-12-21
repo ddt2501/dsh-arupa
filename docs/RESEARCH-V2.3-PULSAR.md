@@ -30,7 +30,9 @@
 
 设对话代理与用户之间的历史互动序列为 $\{(x_i, y_i, t_i)\}_{i=1}^{n}$，静态客观锚点为 $A_0$（仅包含称呼、基本关系定义与可验证硬边界，随轮次保持字节恒等），可审计白盒记忆集合为 $\mathcal{M}_t$。代理在时刻 $t$ 维护一个高维潜态 $Z_t \in \mathcal{Z}$，其采样分布写成条件形式：
 
-$$y_t \sim P\!\left(y \;\middle|\; A_0,\; x_t,\; C(\mathcal{M}_t, Z_t, x_t)\right)$$
+$$
+y_t \sim P\left(y \mid A_0,\; x_t,\; C(\mathcal{M}_t, Z_t, x_t)\right)
+$$
 
 其中 $C(\cdot)$ 是一个纯客观的上下文调度算子，负责决定哪些历史事实、认知种子、过往自言片段以及主动发起线索被置于对话尾部或工具返回值中。约束条件有三条：第一，$Z_t$ 的任何标量分量、相似度分数或状态名称都不得直接序列化为自然语言写入 $C(\cdot)$；第二，$A_0$ 必须在整个会话生命周期内保持字节不变以保护前缀缓存；第三，外部奖励或偏好反馈信号不得反向篡改潜态演化方程。
 
@@ -93,13 +95,17 @@ flowchart TB
 
 为了消除轮询间隔 $\Delta t$ 对触发率的扭曲，我们将主动发起建模为带自抑制不应期的非齐次泊松过程（NHPP Cox; Hawkes, 1971）。在时间步长 $\Delta t$ 内的瞬时强度与点火概率写作：
 
-$$\lambda(t) = \lambda_0(T_0)\,\phi\!\big(I(t)\big)\,\exp\!\big(\delta_{\text{circ}}(t)\big)\,\Big(1 - e^{-\Delta t_{\text{last}} / \tau_{\text{ref}}}\Big), \qquad P(\text{fire in }\Delta t) = 1 - e^{-\lambda(t)\,\Delta t}$$
+$$
+\lambda(t) = \lambda_0(T_0)\,\phi(I(t))\,\exp(\delta_{\mathrm{circ}}(t))\,\left(1 - e^{-\Delta t_{\mathrm{last}} / \tau_{\mathrm{ref}}}\right), \qquad P(\mathrm{fire\ in\ }\Delta t) = 1 - e^{-\lambda(t)\,\Delta t}
+$$
 
 式中的 $T_0$ 是由先验性格编译得到的波动参数，决定基础发话倾向 $\lambda_0(T_0)$；$\phi(I(t))$ 为退相干引力势能 $I(t)$ 的平滑单调映射；$1 - e^{-\Delta t_{\text{last}} / \tau_{\text{ref}}}$（取 $\tau_{\text{ref}} = 3\text{ h}$）构成 Hawkes 自抑制项，用于自然拉开相邻两次发起的间隔。每日上限（如 3 次）与每小时上限（1 次）仅作为极端情况下的外层熔断保护，不再充当主要节拍器。
 
 作息调节项 $\delta_{\text{circ}}(t)$ 不再保存 24 桶直方图，而是用 4 个浮点数 $(c_1, s_1, c_2, s_2)$ 维护二阶圆谐波：
 
-$$d(t) = c_1\cos\omega t + s_1\sin\omega t + c_2\cos 2\omega t + s_2\sin 2\omega t, \qquad \omega = \frac{2\pi}{24}$$
+$$
+d(t) = c_1\cos\omega t + s_1\sin\omega t + c_2\cos 2\omega t + s_2\sin 2\omega t, \qquad \omega = \frac{2\pi}{24}
+$$
 
 更新采用按墙钟时间间隔衰减的指数滑动平均（衰减常数 $\tau = 30\text{ d}$），而非按消息条数衰减，以防止某一晚的密集对话冲销用户日间的规律高峰。输出仅在非免打扰开放窗口 $H_{\text{open}}$ 内做零均值归一化并截断至 $[-0.30, +0.30]$，保证作息偏向不会系统性抬高或压低全天期望率；样本数少于 20 时退化为恒等零偏置。
 
@@ -107,13 +113,17 @@ $$d(t) = c_1\cos\omega t + s_1\sin\omega t + c_2\cos 2\omega t + s_2\sin 2\omega
 
 按照 Howard 与 Kahana（2002）的时间情境模型（TCM）以及 Polyn 等人（2009）的情境维护与检索模型（CMR），回忆不仅提取条目语义，还会在一定程度上重建编码该条目时的历史情境状态。为避免在 SQLite 中为每条事实保存 8 KB 浮点向量，我们利用 Charikar（2002）随机超平面哈希与 Gao 和 Long（2024）的 RaBitQ 量化几何分析，对写入时刻的快态 $\mathbf{u} \in S^{D-1}$ 施以逐维 1-bit 符号量化：
 
-$$\mathbf{s} = \operatorname{sign}(\mathbf{u}) \in \{-1, +1\}^{1024}, \qquad \hat{\mathbf{u}} = \frac{\mathbf{s}}{\sqrt{D}}$$
+$$
+\mathbf{s} = \mathrm{sign}(\mathbf{u}) \in \{-1, +1\}^{1024}, \qquad \hat{\mathbf{u}} = \frac{\mathbf{s}}{\sqrt{D}}
+$$
 
 每条记录仅需 $1024 / 8 = 128$ 字节，存放于独立窄表 `memory_context(id PRIMARY KEY, ctx_sig BLOB)` 中，不改变既有事实热表与全文检索触发器。在高斯近似下，符号向量与原单位向量之间的期望余弦为 $\sqrt{2/\pi} \approx 0.7979$，显著高于相同预算级 64 维随机 Johnson-Lindenstrauss 投影的理论值 $\sqrt{64/1024} = 0.2500$。
 
 检索阶段，只有当命中记忆同时满足相关度门限（$\text{sim} \ge 0.55$）与最小龄期（$\ge 48\text{ h}$）时，才对当前快态执行有界球面线性插值回弹：
 
-$$\mathbf{u}_t' = \operatorname{slerpClamp}\!\big(\mathbf{u}_t,\; \hat{\mathbf{u}}_{\text{enc}},\; \theta_{\max}^{\text{re}} = 0.12\text{ rad}\big)$$
+$$
+\mathbf{u}_t' = \mathrm{slerpClamp}\left(\mathbf{u}_t,\; \hat{\mathbf{u}}_{\mathrm{enc}},\; \theta_{\max}^{\mathrm{re}} = 0.12\ \mathrm{rad}\right)
+$$
 
 配合两轮同记忆冷却，该操作仅微调快态 $\mathbf{u}_t$ 而不影响中态 $\mathbf{m}_t$ 与慢态 $\mathbf{c}_t$，从而在零文本注入下允许相同时期的关联记忆在后续轮次自然浮现。
 
@@ -121,7 +131,9 @@ $$\mathbf{u}_t' = \operatorname{slerpClamp}\!\big(\mathbf{u}_t,\; \hat{\mathbf{u
 
 借鉴 Kanerva（2009）的高维计算框架与 Sahlgren（2005）的随机索引（Random Indexing）方法，我们不引入独立的持久化词向量文件，以免在用户删除某条事实时留下无法审计的语义残留。系统改为在启动或数据源变更时，直接从 SQLite 事实表与 `VAULT/` 白盒文档纯内存确定性编译 `IDF²` 加权一跳共现向量：
 
-$$\mathbf{c}_w = \operatorname{norm}\!\left(\sum_{d \ni w}\sum_{u \in d \setminus \{w\}} \operatorname{IDF}(u)^2 \cdot \mathbf{e}_u\right)$$
+$$
+\mathbf{c}_w = \mathrm{norm}\left(\sum_{d \ni w}\sum_{u \in d \setminus \{w\}} \mathrm{IDF}(u)^2 \cdot \mathbf{e}_u\right)
+$$
 
 其中 $\mathbf{e}_u \in \{-1, 0, +1\}^{1024}$ 由确定性哈希（`mix32`）即时生成，含 16 个非零元素，免去静态索引矩阵存储。查询时采用冷启动平滑权重 $\lambda = \min(0.45,\; 0.45 \cdot N_{\text{cooc}} / 500)$ 混合字面哈希向量与共现向量。新库初始化阶段 $\lambda \approx 0$，行为与基线完全一致；随着用户独有术语与代号的积累，系统逐步习得私有共现关系，且删改源数据即可同步遗忘。
 
@@ -129,7 +141,9 @@ $$\mathbf{c}_w = \operatorname{norm}\!\left(\sum_{d \ni w}\sum_{u \in d \setminu
 
 线性 OU 过程难以刻画人际关系中普遍存在的门槛与滞后特性。参考 van der Maas、Kolstein 与 van der Pligt（2003）在态度突变建模中采用的尖点突变势函数（cusp catastrophe），我们引入仅由 3 个浮点数 $(\chi, a, b)$ 描述的低维动力学层：
 
-$$V(\chi;\, a, b) = \frac{1}{4}\chi^4 + \frac{1}{2}a\,\chi^2 - b\,\chi, \qquad \tau\frac{d\chi}{dt} = -\chi^3 - a\,\chi + b$$
+$$
+V(\chi;\, a, b) = \frac{1}{4}\chi^4 + \frac{1}{2}a\,\chi^2 - b\,\chi, \qquad \tau\frac{d\chi}{dt} = -\chi^3 - a\,\chi + b
+$$
 
 其中分岔参量 $a$ 随长期共在积累以较慢时间常数（15 天）演化，偏置参量 $b$ 反映近期客观交互张力的净平衡。关系初期 $a > 0$ 时势面为单稳态，响应连续而克制；当积累使 $a < 0$ 时，势面分岔为双稳态并出现中央势垒，临界跃迁阈值位于 $b_c = \frac{2}{3}\sqrt{(-a)^3/3}$。一旦正向累积推动 $\chi$ 跃入深层右势阱，随后的短期沉默（$b \to 0$）不会使其退回左势阱，从而表现出历史依赖的滞后性；而在极端且持续的负向冲击使 $b < -b_c$ 时，系统仍能发生逆向退相变，避免永久锁定。序参量 $\chi$ 仅在内部柔和调制有效余温阻尼与时间视域，不进入任何自然语言提示词。
 
@@ -137,9 +151,11 @@ $$V(\chi;\, a, b) = \frac{1}{4}\chi^4 + \frac{1}{2}a\,\chi^2 - b\,\chi, \qquad \
 
 为在不增加文本规则的前提下体现对特定敏感话题的辨识度与对持续回避边界的克制，受 Davis 等人（2007）信息论度规学习与 Oja（1982）有界子空间投影启发，我们将内积推广为正定低秩黎曼度规：
 
-$$G = I + \sum_{k=1}^{r} w_k\,\mathbf{v}_k \mathbf{v}_k^\top, \qquad \langle \mathbf{x}, \mathbf{y} \rangle_G = \mathbf{x}^\top \mathbf{y} + \sum_{k=1}^{r} w_k(\mathbf{v}_k^\top \mathbf{x})(\mathbf{v}_k^\top \mathbf{y})$$
+$$
+G = I + \sum_{k=1}^{r} w_k\,\mathbf{v}_k \mathbf{v}_k^\top, \qquad \langle \mathbf{x}, \mathbf{y} \rangle_G = \mathbf{x}^\top \mathbf{y} + \sum_{k=1}^{r} w_k(\mathbf{v}_k^\top \mathbf{x})(\mathbf{v}_k^\top \mathbf{y})
+$$
 
-度规更新受三项代数守恒律约束：秩上限 $r \le 8$，总曲率范数 $\sum_{k=1}^{r}|w_k| \le 4.0$，负曲率权重限定于 $[-0.90, 0)$ 以保障 $G \succ 0$ 严格正定；同时每条主轴 $\mathbf{v}_k$ 对先天身份锚向量 $\mathbf{e}_{\text{id}}$（由白盒身份页编译）执行正交化剥离 $\mathbf{v}_k \leftarrow \operatorname{norm}(\mathbf{v}_k - (\mathbf{v}_k^\top \mathbf{e}_{\text{id}})\mathbf{e}_{\text{id}})$，确保长期可塑性不侵蚀基础一致性（Roberts, Wood, & Smith, 2005）。
+度规更新受三项代数守恒律约束：秩上限 $r \le 8$，总曲率范数 $\sum_{k=1}^{r}|w_k| \le 4.0$，负曲率权重限定于 $[-0.90, 0)$ 以保障 $G \succ 0$ 严格正定；同时每条主轴 $\mathbf{v}_k$ 对先天身份锚向量 $\mathbf{e}_{\mathrm{id}}$（由白盒身份页编译）执行正交化剥离 $\mathbf{v}_k \leftarrow \mathrm{norm}(\mathbf{v}_k - (\mathbf{v}_k^\top \mathbf{e}_{\mathrm{id}})\mathbf{e}_{\mathrm{id}})$，确保长期可塑性不侵蚀基础一致性（Roberts, Wood, & Smith, 2005）。
 
 鉴于无监督信号极易受到噪声干扰，度规轴提取须通过三道纯客观过滤门：一是**非事务过滤**，代码与排障词密度 `codeDensity > 0.25` 的工程主题一律禁止参与度规弯曲；二是**跨日复现门**，正向敏感轴需在至少 4 个自然日内累计出现不少于 4 次共鸣，负向禁忌轴需在至少 3 个自然日内出现不少于 3 次明确回避，排除单日忙碌打断引起的误判；三是**读写分离原则**，负曲率避让仅作用于主动发起与尾部无声联想通道，当用户本人主动进行精确检索时，`recall_memory` 仍走未弯曲的平直内积，确保事实回忆的客观忠实。
 
