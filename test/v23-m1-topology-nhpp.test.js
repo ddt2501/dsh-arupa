@@ -17,17 +17,21 @@ import {
   EPISODE_GAP_MS,
   BURST_WINDOW_MAX,
   CIRCADIAN_CLAMP,
+  PROACTIVE_REPLY_WINDOW_MS,
   createInitialTopologyState,
   sanitizeTopologyState,
   computeBurstiness,
   getLocalHourFloat,
   evaluateCircadianDelta,
   markTopologyAssistantIdle,
+  markTopologyProactiveSent,
   stepTopologyOnUserTurn,
   getTopologySignals,
   evaluateNhppIgnition,
 } from '../lib/latent/index.js'
 import { createLatentRuntime, mountLatentRuntime, LATENT_STATE_FILE, LATENT_SHADOW_VIEW } from '../lib/latent-runtime.js'
+import { computeElapsedNhppDtHours } from '../lib/proactive/index.js'
+import { Config } from '../lib/config.js'
 
 function mulberry32(seed) {
   let a = seed >>> 0
@@ -195,7 +199,7 @@ test('topology: 4 浮点本地墙钟圆谐波预热期归零，成熟期有界�
   assert.ok(Math.abs(eveningDelta) <= CIRCADIAN_CLAMP)
 
   // 验证非跨夜 / 日内 / 禁用 quietHours 及 24:00 均按开放窗计算（且不静默回退到 [8,22)）
-  const gentleHarmonic = { coeffs: [0.12, -0.05, 0.04, 0.02], n: 30, lastMs: base }
+  const gentleHarmonic = { coeffs: [0.12, -0.05, 0.04, 0.02], n: 30, firstMs: base - 10 * 86_400_000, lastMs: base }
   const sameDayQuiet = { start: '12:00', end: '14:00' }
   const vals = []
   for (let i = 0; i < 96; i++) {
@@ -236,6 +240,20 @@ test('topology: 4 浮点本地墙钟圆谐波预热期归零，成熟期有界�
   }
   const maxDrift = Math.max(...topo.harmonic.coeffs.map((c, i) => Math.abs(c - beforeBurst[i])))
   assert.ok(maxDrift < 0.01, `连续 49 条 30s 夜间连聊不应覆写 30 天基线: maxDrift=${maxDrift}`)
+
+  // P2-A：强饱和圆谐波截断后开放窗均值仍严格逼近 0（< 0.002）
+  const satHarmonic = { coeffs: [1.2, 0.8, 0.5, -0.4], n: 40, firstMs: base - 20 * 86_400_000, lastMs: base }
+  const satVals = []
+  for (let i = 0; i < 96; i++) {
+    const hr = (24 * (i + 0.5)) / 96
+    if (hr >= 23 || hr < 8) continue
+    satVals.push(evaluateCircadianDelta(satHarmonic, base + 31 * 86_400_000 + hr * 3_600_000, {
+      quietHours: { start: '23:00', end: '08:00' },
+      tzOffsetMinutes: 480,
+    }))
+  }
+  const satMean = satVals.reduce((a, b) => a + b, 0) / satVals.length
+  assert.ok(Math.abs(satMean) < 0.002, `强饱和谐波截断后开放窗均值应逼近 0: satMean=${satMean}`)
 })
 
 test('impulse NHPP: 跨 8 倍轮询频率保持触发率稳定、硬不应期归零、退缩门关闭自激余温', () => {
@@ -476,7 +494,8 @@ test('manifold & runtime: v2.2 缺省 topology 状态无损迁移，shadow 视�
 })
 
 test('mountLatentRuntime: 非真人/合成 idle 不推进 markAssistantIdle 且不泄漏 arrival', async () => {
-  const agent = { id: 'root-test', depth: 0, session: { deriveMessages: () => [] } }
+  let history = []
+  const agent = { id: 'root-test', depth: 0, session: { deriveMessages: () => history } }
   const handlers = new Map()
   const scope = {
     agents: { roots: () => [agent] },
@@ -488,13 +507,15 @@ test('mountLatentRuntime: 非真人/合成 idle 不推进 markAssistantIdle 且�
   }
   let idleMarks = 0
   let stepCount = 0
+  const recordedUtterances = []
   const runtime = {
     getMode: () => 'shadow',
     setTurnQueryForAgent: () => {},
     stepTurn: () => { stepCount++ },
     markAssistantIdle: () => { idleMarks++; return true },
     forgetAgent: () => {},
-    isSelfUtteranceSeedsEnabled: () => false,
+    isSelfUtteranceSeedsEnabled: () => true,
+    recordSelfUtterance: (t) => { recordedUtterances.push(t) },
   }
   mountLatentRuntime(scope, runtime)
   // 合成/定时 idle（无 pending 真人消息）不得推进 markAssistantIdle
@@ -502,15 +523,12 @@ test('mountLatentRuntime: 非真人/合成 idle 不推进 markAssistantIdle 且�
   assert.equal(idleMarks, 0, '无真人 pending 的 idle 不得推进 lastAssistantMs')
   assert.equal(stepCount, 0)
 
-  // 完整真人回合 → 触发一次 stepTurn + 一次 markAssistantIdle
-  handlers.get('agent/inbox/claimed')({
-    agent,
-    messages: [{ role: 'user', source: { kind: 'user' }, content: '嗨' }],
-  })
-  await handlers.get('agent/pre-step')(
-    { agent, step: 1, messages: [{ role: 'user', source: { kind: 'user' }, content: '嗨' }] },
-    async () => ({}),
-  )
+  // 完整真人回合（存在新 assistant 回复）→ 触发一次 stepTurn + 一次 markAssistantIdle
+  const u1 = { role: 'user', source: { kind: 'user' }, content: '嗨' }
+  const a1 = { role: 'assistant', content: [{ type: 'text', text: '在呢' }] }
+  handlers.get('agent/inbox/claimed')({ agent, messages: [u1] })
+  await handlers.get('agent/pre-step')({ agent, step: 1, messages: [u1] }, async () => ({}))
+  history = [u1, a1]
   handlers.get('agent/status')({ agent, status: 'idle' })
   assert.equal(stepCount, 1)
   assert.equal(idleMarks, 1)
@@ -519,12 +537,269 @@ test('mountLatentRuntime: 非真人/合成 idle 不推进 markAssistantIdle 且�
   handlers.get('agent/status')({ agent, status: 'idle' })
   assert.equal(idleMarks, 1)
 
+  // P1-3: 失败/中止回合（U2 后没有新的 A2 回复，仅存旧 A1）不得推进 markAssistantIdle
+  const u2 = { role: 'user', source: { kind: 'user' }, content: '第二句' }
+  handlers.get('agent/inbox/claimed')({ agent, messages: [u2] })
+  await handlers.get('agent/pre-step')({ agent, step: 1, messages: [u2] }, async () => ({}))
+  history = [u1, a1, u2]
+  handlers.get('agent/status')({ agent, status: 'idle' })
+  assert.equal(stepCount, 2)
+  assert.equal(idleMarks, 1, 'U2 后无新助手回复时不得推进 lastAssistantMs')
+
+  // P1-3: 空历史或 deriveMessages 抛错时也不得推进 markAssistantIdle
+  history = []
+  handlers.get('agent/inbox/claimed')({ agent, messages: [u2] })
+  await handlers.get('agent/pre-step')({ agent, step: 1, messages: [u2] }, async () => ({}))
+  handlers.get('agent/status')({ agent, status: 'idle' })
+  assert.equal(idleMarks, 1)
+
+  agent.session.deriveMessages = () => { throw new Error('boom') }
+  handlers.get('agent/inbox/claimed')({ agent, messages: [u2] })
+  await handlers.get('agent/pre-step')({ agent, step: 1, messages: [u2] }, async () => ({}))
+  handlers.get('agent/status')({ agent, status: 'idle' })
+  assert.equal(idleMarks, 1)
+
+  // 恢复后完整 U2+A2 正常推进（pre-step 时仅含 [u1, a1]，idle 时产生新的 A2）
+  agent.session.deriveMessages = () => [u1, a1]
+  handlers.get('agent/inbox/claimed')({ agent, messages: [u2] })
+  await handlers.get('agent/pre-step')({ agent, step: 1, messages: [u2] }, async () => ({}))
+  agent.session.deriveMessages = () => [u1, a1, u2, { role: 'assistant', content: [{ type: 'text', text: '收到' }] }]
+  handlers.get('agent/status')({ agent, status: 'idle' })
+  assert.equal(idleMarks, 2)
+
+  // L3 审计 P1 回归 1：pre-step 时 history 为 [u1, a1]，若 u2 未落盘即失败，idle 仍为 [u1, a1]，水位门控不得重复推进！
+  const staleHistory = [u1, a1]
+  agent.session.deriveMessages = () => staleHistory
+  handlers.get('agent/inbox/claimed')({ agent, messages: [u2] })
+  await handlers.get('agent/pre-step')({ agent, step: 1, messages: [u2] }, async () => ({}))
+  handlers.get('agent/status')({ agent, status: 'idle' })
+  assert.equal(idleMarks, 2, 'U2 未入历史（陈旧 [u1,a1]）不得绕过水位门控推进 lastAssistantMs')
+
+  // L3 审计 P1 回归 2：仅包含 tool-call / thinking 块的 assistant 中间消息不得算作真实回复
+  agent.session.deriveMessages = () => [u1, a1]
+  handlers.get('agent/inbox/claimed')({ agent, messages: [u2] })
+  await handlers.get('agent/pre-step')({ agent, step: 1, messages: [u2] }, async () => ({}))
+  agent.session.deriveMessages = () => [
+    u1, a1, u2,
+    { role: 'assistant', content: [{ type: 'thinking', text: '想一下' }, { type: 'tool-call', name: 'recall' }] },
+  ]
+  handlers.get('agent/status')({ agent, status: 'idle' })
+  assert.equal(idleMarks, 2, '仅含 thinking/tool-call 块的中止回合不得推进 lastAssistantMs')
+
+  // L3 审计 P1 回归 3：无真实人类 user 消息（仅合成 user）不得回退匹配
+  agent.session.deriveMessages = () => [{ role: 'user', source: { kind: 'manas-proactive' }, content: '合成' }]
+  handlers.get('agent/inbox/claimed')({ agent, messages: [u2] })
+  await handlers.get('agent/pre-step')({ agent, step: 1, messages: [u2] }, async () => ({}))
+  agent.session.deriveMessages = () => [
+    { role: 'user', source: { kind: 'manas-proactive' }, content: '合成' },
+    { role: 'assistant', content: [{ type: 'text', text: '合成回复' }] },
+  ]
+  handlers.get('agent/status')({ agent, status: 'idle' })
+  assert.equal(idleMarks, 2, '仅有合成 user 消息时不得回退匹配')
+
+  // L3 审计 P2-1 回归：同轮文本回复后附纯图片消息，仍须推进 lastAssistantMs 且保留自言文本提取
+  agent.session.deriveMessages = () => [u1, a1]
+  handlers.get('agent/inbox/claimed')({ agent, messages: [u2] })
+  await handlers.get('agent/pre-step')({ agent, step: 1, messages: [u2] }, async () => ({}))
+  agent.session.deriveMessages = () => [
+    u1, a1, u2,
+    { role: 'assistant', content: [{ type: 'text', text: '看图说话' }] },
+    { role: 'assistant', content: [{ type: 'image', url: 'x' }] },
+  ]
+  handlers.get('agent/status')({ agent, status: 'idle' })
+  assert.equal(idleMarks, 3)
+  assert.equal(recordedUtterances.includes('看图说话'), true, '尾部纯媒体消息不得丢弃同轮前置自言文本')
+
+  // L3 审计 R2 P1 回归：多消息陈旧历史 [u1, a1a, a1b]（含 text+media 或 text+text）命中尾部水位后必须立即 break，不得回扫误判 a1a 为新回复
+  const staleMulti = [
+    u1,
+    { role: 'assistant', content: [{ type: 'text', text: '旧消息甲' }] },
+    { role: 'assistant', content: [{ type: 'image', url: 'old-img' }] },
+  ]
+  agent.session.deriveMessages = () => staleMulti
+  handlers.get('agent/inbox/claimed')({ agent, messages: [u2] })
+  await handlers.get('agent/pre-step')({ agent, step: 1, messages: [u2] }, async () => ({}))
+  handlers.get('agent/status')({ agent, status: 'idle' })
+  assert.equal(idleMarks, 3, '陈旧多消息历史 [u1, a1a, a1b] 命中尾部水位后不得回扫误判 a1a')
+  assert.equal(recordedUtterances.includes('旧消息甲'), false, '陈旧 a1a 不得泄漏入自言种子')
+
+  // L3 审计 R2 P2-1 回归：pre-step 时 deriveMessages 抛错（watermark ok=false）时 fail-closed
+  agent.session.deriveMessages = () => { throw new Error('transient') }
+  handlers.get('agent/inbox/claimed')({ agent, messages: [u2] })
+  await handlers.get('agent/pre-step')({ agent, step: 1, messages: [u2] }, async () => ({}))
+  agent.session.deriveMessages = () => [u1, a1]
+  handlers.get('agent/status')({ agent, status: 'idle' })
+  assert.equal(idleMarks, 3, 'pre-step 读取历史瞬时失败时应 fail-closed 不推进 lastAssistantMs')
+
   // 中断回合（inbox/claimed 后未进 pre-step 即触发 idle）不推进 stepTurn/markAssistantIdle，且不残留旧到达时间
+  const beforeSteps = stepCount
   handlers.get('agent/inbox/claimed')({
     agent,
     messages: [{ role: 'user', source: { kind: 'user' }, content: '被中断的消息' }],
   })
   handlers.get('agent/status')({ agent, status: 'idle' })
-  assert.equal(stepCount, 1)
-  assert.equal(idleMarks, 1)
+  assert.equal(stepCount, beforeSteps)
+  assert.equal(idleMarks, 3)
+})
+
+test('P1-1: 共享 NHPP 时钟跨多空闲 agent / idle 事件总 dt 严格守恒且 dt=0 零点火', () => {
+  const t0 = Date.parse('2026-12-12T08:00:00+08:00')
+  const clock = { lastEvalMs: 0 }
+  const first = computeElapsedNhppDtHours(clock, t0, 3_600_000)
+  assert.equal(first.dtPollHours, 1)
+  clock.lastEvalMs = first.nextLastEvalMs
+
+  let totalDt = 0
+  let curMs = t0
+  for (let tick = 1; tick <= 24; tick++) {
+    curMs += 3_600_000
+    // 模拟每轮 10 个空闲 agent + 5 个重复 idle 事件（同毫秒或几毫秒间隔）
+    for (let j = 0; j < 15; j++) {
+      const evMs = curMs + j * 10
+      const step = computeElapsedNhppDtHours(clock, evMs, 3_600_000)
+      totalDt += step.dtPollHours
+      clock.lastEvalMs = step.nextLastEvalMs
+    }
+    // 模拟一次同毫秒/回退调用
+    const dup = computeElapsedNhppDtHours(clock, curMs, 3_600_000)
+    assert.equal(dup.dtPollHours, 0)
+  }
+  assert.ok(Math.abs(totalDt - 24.0) < 1e-4, `24h 内总 dt 必须严格守恒: totalDt=${totalDt}`)
+
+  const st = createInitialLatentState({ updatedAt: t0 })
+  const zeroEval = evaluateNhppIgnition(st, [], {
+    nowMs: t0 + 10_000,
+    dtPollHours: 0,
+    temperamentMode: 'vivid',
+    rng: () => 0,
+  })
+  assert.equal(zeroEval.pFire, 0)
+  assert.equal(zeroEval.ignited, false)
+})
+
+test('P1-2: Config schema 显式支持 proactive.impulsePacing 默认 legacy 并接受 nhpp', () => {
+  const unwrap = (v) => (v && typeof v === 'object' && typeof v.get === 'function' ? v.get() : v)
+  const def = Config({})
+  assert.equal(unwrap(def.proactive.impulsePacing), 'legacy')
+  const nhpp = Config({ proactive: { impulsePacing: 'nhpp' } })
+  assert.equal(unwrap(nhpp.proactive.impulsePacing), 'nhpp')
+})
+
+test('P1-4: markTopologyProactiveSent 与运行时 markProactiveSent 正确归因主动发起回复', () => {
+  const t0 = Date.parse('2026-12-10T10:00:00+08:00')
+  let topo = createInitialTopologyState()
+  topo = stepTopologyOnUserTurn(topo, { nowMs: t0, textLength: 30, tzOffsetMinutes: 480 })
+  const initBefore = topo.initiationEma
+  topo = markTopologyProactiveSent(topo, t0 + 3 * 3_600_000)
+  assert.equal(topo.lastAssistantMs, t0 + 3 * 3_600_000)
+  assert.equal(topo.pendingProactiveMs, t0 + 3 * 3_600_000)
+
+  // 24h 内回复自动归因 isProactiveReply = true，并一次性消费 pendingProactiveMs
+  topo = stepTopologyOnUserTurn(topo, { nowMs: t0 + 4 * 3_600_000, textLength: 20, tzOffsetMinutes: 480 })
+  assert.ok(topo.initiationEma < initBefore, `主动发起后 24h 内回复应拉低 initiationEma: ${initBefore} -> ${topo.initiationEma}`)
+  assert.equal(topo.pendingProactiveMs, 0)
+
+  // 超过 24h 窗口的回复不再归因为主动发起回复
+  topo = markTopologyProactiveSent(topo, t0 + 5 * 3_600_000)
+  const beforeLate = topo.initiationEma
+  topo = stepTopologyOnUserTurn(topo, {
+    nowMs: t0 + 5 * 3_600_000 + PROACTIVE_REPLY_WINDOW_MS + 60_000,
+    textLength: 25,
+    tzOffsetMinutes: 480,
+  })
+  assert.ok(topo.initiationEma > beforeLate, '超 24h 窗口后的回复应恢复为用户主动发起')
+  assert.equal(topo.pendingProactiveMs, 0)
+
+  // 运行时 markProactiveSent 持久生效
+  const dir = mkdtempSync(join(tmpdir(), 'arupa-v23-p14-'))
+  try {
+    const rt = createLatentRuntime({ stateDir: dir, getMode: () => 'shadow' })
+    rt.stepTurn('第一句', { now: t0, arrivalMs: t0 })
+    assert.equal(rt.markProactiveSent(t0 + 2 * 3_600_000), true)
+    assert.equal(rt.getTopologySignals().lastAssistantMs, t0 + 2 * 3_600_000)
+    const beforeReply = rt.getTopologySignals().initiationEma
+    rt.stepTurn('收到你的消息', { now: t0 + 3 * 3_600_000, arrivalMs: t0 + 3 * 3_600_000 })
+    assert.ok(rt.getTopologySignals().initiationEma < beforeReply)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('P1-5: 20 秒内连发 20 条不提前成熟谐波；30 天静默精确按 τ=30d 权重无 0.25 封顶', () => {
+  const t0 = Date.parse('2026-12-01T10:00:00+08:00')
+  let rapid = createInitialTopologyState()
+  for (let i = 0; i < 20; i++) {
+    rapid = stepTopologyOnUserTurn(rapid, { nowMs: t0 + i * 1000, textLength: 20, tzOffsetMinutes: 480 })
+  }
+  assert.equal(getTopologySignals(rapid).harmonicReady, false, '20s 连发 20 条不得提前解锁谐波')
+  assert.equal(evaluateCircadianDelta(rapid.harmonic, t0 + 30_000, { tzOffsetMinutes: 480 }), 0)
+
+  // 跨度达到 3 天且样本 >= 20 后激活
+  const mature = stepTopologyOnUserTurn(rapid, { nowMs: t0 + 3 * 86_400_000 + 5_000, textLength: 20, tzOffsetMinutes: 480 })
+  assert.equal(getTopologySignals(mature).harmonicReady, true)
+
+  // 30 天静默后在相反时刻（22:00）发言，无 0.25 封顶，cos(a1) 从 +cos(10h) 显著向 +cos(22h) 移动（权重 > 0.60）
+  let longBase = createInitialTopologyState()
+  for (let d = 0; d < 25; d++) {
+    longBase = stepTopologyOnUserTurn(longBase, {
+      nowMs: t0 + d * 86_400_000,
+      textLength: 20,
+      tzOffsetMinutes: 480,
+    })
+  }
+  const c0Before = longBase.harmonic.coeffs[0]
+  const tAfter30d = t0 + (24 + 30) * 86_400_000 + 12 * 3_600_000 // 22:00（相位反转）
+  const targetC0 = Math.cos((2 * Math.PI * 22) / 24)
+  const afterGap = stepTopologyOnUserTurn(longBase, { nowMs: tAfter30d, textLength: 20, tzOffsetMinutes: 480 })
+  const effAlpha = (afterGap.harmonic.coeffs[0] - c0Before) / (targetC0 - c0Before)
+  assert.ok(effAlpha > 0.60, `30 天静默后的连续时间衰减权重应 > 0.60（无 0.25 封顶）: effAlpha=${effAlpha}`)
+})
+
+test('P1-6: vector.js 正确区分版本/型号/单字符标签，绝不坍缩为 cos=1.0', () => {
+  const pairs = [
+    ['v2.3.0', 'v2.4.0'],
+    ['GPT-4', 'GPT-5'],
+    ['A方案', 'B方案'],
+    ['1号', '2号'],
+    ['维生素C', '维生素D'],
+  ]
+  for (const [x, y] of pairs) {
+    const sim = cosineSimilarity(hashTextToUnitVector(x), hashTextToUnitVector(y))
+    assert.ok(sim < 0.85, `${x} vs ${y} 相似度过高: sim=${sim}`)
+  }
+  // 跨粒度子段召回（复合词与单根词保持正相关，不再因 ws: 命名空间隔离归零）
+  for (const [x, y] of [['GPT', 'GPT-4'], ['v2', 'v2.3.0'], ['memory', 'dsh-doubao-memory']]) {
+    const sim = cosineSimilarity(hashTextToUnitVector(x), hashTextToUnitVector(y))
+    assert.ok(sim > 0.15, `${x} vs ${y} 跨粒度子段相似度应 > 0.15: sim=${sim}`)
+  }
+})
+
+test('P2-B & P2-C: 异常未来时间戳 3 次回退自愈 + 极短 1–4 字用户不误触发退缩门', () => {
+  const t0 = Date.parse('2026-12-10T10:00:00+08:00')
+  let topo = createInitialTopologyState()
+  topo = stepTopologyOnUserTurn(topo, { nowMs: t0, textLength: 20, tzOffsetMinutes: 480 })
+  // 注入极端未来污染时间戳
+  topo = stepTopologyOnUserTurn(topo, { nowMs: 8.64e15, textLength: 20, tzOffsetMinutes: 480 })
+  assert.equal(topo.lastUserMs, 8.64e15)
+
+  // 前 2 次回退保持防御不跳变（防 NTP/乱序）
+  topo = stepTopologyOnUserTurn(topo, { nowMs: t0 + 60_000, textLength: 20, tzOffsetMinutes: 480 })
+  assert.equal(topo.lastUserMs, 8.64e15)
+  topo = stepTopologyOnUserTurn(topo, { nowMs: t0 + 120_000, textLength: 20, tzOffsetMinutes: 480 })
+  assert.equal(topo.lastUserMs, 8.64e15)
+
+  // 第 3 次连续正常时间戳自愈锚点并继续推进
+  topo = stepTopologyOnUserTurn(topo, { nowMs: t0 + 180_000, textLength: 20, tzOffsetMinutes: 480 })
+  assert.equal(topo.lastUserMs, t0 + 180_000)
+  assert.equal(topo.rollbackStreak, 0)
+
+  // P2-C：常态 1–4 字简短用户从 3 字掉到 1 字不误报退缩
+  let terse = createInitialTopologyState()
+  for (let i = 0; i < 20; i++) {
+    const tu = t0 + i * 120_000
+    terse = stepTopologyOnUserTurn(terse, { nowMs: tu, textLength: 2 + (i % 2), tzOffsetMinutes: 480 })
+    terse = markTopologyAssistantIdle(terse, tu + 10_000)
+  }
+  terse = stepTopologyOnUserTurn(terse, { nowMs: t0 + 20 * 120_000, textLength: 1, tzOffsetMinutes: 480 })
+  assert.ok(terse.lastWithdrawZ < 1.2, `1–4 字常态用户骤降至 1 字不应误触退缩门: z=${terse.lastWithdrawZ}`)
 })
