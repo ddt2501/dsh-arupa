@@ -53,5 +53,6 @@ Full architecture, verified metrics & rollback guide → [`docs/ARUPA-2.0-GUIDE.
 - **Philosophy**: [PHILOSOPHY.en.md](PHILOSOPHY.en.md) ([中文](PHILOSOPHY.md))
 - **V2.2 Guide (Nebula + Nova, ZH)**: [docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md)
 - **V2.2 Dynamics & Next Roadmap (ZH)**: [docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md](docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md)
+- **V2.3 Research Report (Pulsar · References, ZH)**: [docs/RESEARCH-V2.3-PULSAR.md](docs/RESEARCH-V2.3-PULSAR.md)
 - **Changelog**: [CHANGELOG.md](CHANGELOG.md)
 - **Deep Dives**: [Wiki Metadata Schema](docs/WikiMeta-Schema.md) · [JitRL PRD](docs/PRD-JITRL.md) · [Install Isolation](docs/INSTALL-ISOLATION.md)
