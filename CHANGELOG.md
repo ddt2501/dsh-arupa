@@ -2,6 +2,20 @@
 
 本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [2.3.0-beta.7] - 2026-12-22 · 无相 · Arupa V2.3 Beta 7（M3 纯内存 IDF² 一跳 Term-RI 间接共现语义桥）
+
+### 新增与加固（默认关闭 `latent.semanticBridge: false`，零落盘、零 GPU、零 LLM、零 SQLite Schema 变更）
+- **纯内存 IDF² 一跳 Term-RI 语义桥内核 (`lib/latent/semantic-bridge.js` / `lib/latent/index.js`)**：零 `node:*`、零文件系统 IO、零静态索引矩阵驻留。从活跃 SQLite 事实与 VAULT 白盒种子正文 `label` 确定性编译共现向量（强制偶数非零位经 Murmur3 `fmix32` 即时生成、严格零均值），保留复合版本号/型号（`v2.3.0` / `gpt-4` / `gpt-5` / `llama-3` / `deepseek-r1`，禁用连字符子词拆分防前缀塌缩），为混合中英文保留 CJK 配额，内置高频枢轴词抑制（`N >= 10` 且 `DF/N > 0.5`）与冷启动平滑混合 `λ = min(0.45, 0.45 * N_cooc / 500)`（`coocCount` 为拥有非零共现向量的活跃词元数，与 `vocabSize` 同值）。
+- **检索器与运行时零残留遗忘接线 (`lib/latent/actuators.js` / `lib/latent-runtime.js` / `lib/memory/store.js` / `lib/memory/idle-extract.js` / `lib/memory/safety-net.js` / `lib/index.js`)**：
+  - `LatentMemoryRetriever` 支持可选 `getBridge`（校验 `_terms` / `_idf` 均合法），语义桥引用切换时自动清空 `_vecCache`；默认 `null` 时行为逐位不变；
+  - `store.activeRevision()` 基于全部活跃行 `(id, subject, predicate, object)` 计算轻量 SHA-256 修订指纹（覆盖原地 `UPDATE`、`DELETE+INSERT` 复用 `id`、平衡 `archive/unarchive` 交换与跨进程写入），配合 `listActiveGistTexts()` 与 `onWrite` → `markSemanticBridgeDirty()` 联动；关闭开关或切至 `off` 立即释放内存引用；
+  - `views/latent-shadow.json` 采用纯只读遥测 `{ enabled, active, docCount, vocabSize, coocCount, lambda }`（绝不在 `writeShadowView` 中同步触发重编），零词元、零原文、零分数。
+- **配置与 UI (`lib/config.js` / `lib/client.js`)**：新增 `latent.semanticBridge`（默认 `false`、`.volatile()`），设置页在 `contextReinstatement` 之后追加第 7 个复选框（零新增 React Hook、既有索引 `0..5` 完整保留）。
+- **元数据 (`package.json`)**：版本升至 `2.3.0-beta.7`。
+
+### 验证
+- `test/v23-m3-semantic-bridge.test.js`：7/7 通过（含 280 文档 / 20 条零词面重合间接链基准、型号前缀防塌缩、混合 ASCII+CJK 配额、高频枢轴词 `N=9/10` 边界、奇数 `nonZeros` 零均值、Real SQLite 原地 `UPDATE` / `DELETE+INSERT` 复用 `id` / 平衡交换 / `archive` / `supersede` / `vaultDir` 变更零残留遗忘、`writeShadowView` 非阻塞遥测、1,200 文档编译耗时护栏、Config/UI 零新增 Hook 与完整插件装配 E2E）。
+
 ## [2.3.0-beta.6] - 2026-12-22 · 无相 · Arupa V2.3 Beta 6（M2 严格单调 BM25 长度归一化恢复短关键词召回）
 
 ### 修复（响应只读交叉审计 `2e4dbcd` / PR #32）
