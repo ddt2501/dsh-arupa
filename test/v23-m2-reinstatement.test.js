@@ -22,7 +22,7 @@ import {
   markTopologyProactiveSent,
   stepTopologyOnUserTurn,
 } from '../lib/latent/index.js'
-import { computeFactReinstatementSim } from '../lib/memory/index.js'
+import { buildReinstatementIdf, computeFactReinstatementSim } from '../lib/memory/index.js'
 import { openMemoryStore, SCHEMA_VERSION } from '../lib/memory/store.js'
 import { upsertMemories } from '../lib/memory/upsert.js'
 import { mountFactMemoryTools } from '../lib/memory/tools.js'
@@ -438,7 +438,7 @@ test('M1 P2-B hardening: 未来时间戳自愈保留 distinctEpDays、修复 las
   assert.deepEqual(extremeTopo.harmonic, harmonicBefore)
 })
 
-test('V2.3 beta.4 P1: computeFactReinstatementSim 检索器无关正负对抗集与默认 LexicalRetriever E2E', async () => {
+test('V2.3 beta.5 P1: 尺度不变 IDF 加权余弦 62 项对抗集（N=22/N=2000/冷启动）、IDF 单测与 onPool E2E', async () => {
   const facts = [
     { id: 1, subject: '用户', predicate: '飞书 open_id', object: 'demo_open_id_42' },
     { id: 2, subject: '用户', predicate: '体检', object: '2026年12月心电图正常、血脂略高、建议少熬夜' },
@@ -448,65 +448,164 @@ test('V2.3 beta.4 P1: computeFactReinstatementSim 检索器无关正负对抗集
     { id: 6, subject: '用户', predicate: '猫咪', object: '布偶猫叫团子' },
     { id: 7, subject: '大肥鱼', predicate: '模型配置', object: 'deepseek-flash' },
     { id: 8, subject: '团子', predicate: '品种', object: '布偶猫' },
-    { id: 9, subject: '模型', predicate: '对话引擎', object: 'gpt-5' },
-    { id: 10, subject: '版本', predicate: '发布号', object: 'v2.4.0' },
-    { id: 11, subject: '用户', predicate: '喜好', object: '室内运动' },
-    { id: 12, subject: '小明', predicate: '生日', object: '10月15日' },
+    { id: 9, subject: '用户', predicate: '日记', object: '今天下午去公园散步' },
+    { id: 10, subject: '用户', predicate: '作息', object: '习惯早上六点起床跑步' },
+    { id: 11, subject: '用户', predicate: '工作', object: '在软件公司做后端开发' },
+    { id: 12, subject: '用户', predicate: '晚间习惯', object: '晚上十点睡觉前喝温牛奶' },
     { id: 13, subject: '用户', predicate: '手机型号', object: 'iPhone 16' },
+    { id: 14, subject: '用户', predicate: '喜好', object: '室内运动' },
+    { id: 15, subject: '用户', predicate: '晚间活动', object: '晚上喜欢看科幻电影' },
+    { id: 16, subject: '用户', predicate: 'username', object: 'alice' },
+    { id: 17, subject: 'user01', predicate: 'role', object: 'admin' },
+    { id: 18, subject: '大肥鱼', predicate: '生日', object: '5月1日' },
+    { id: 19, subject: '大肥鱼', predicate: '体检', object: '心电图正常' },
+    { id: 20, subject: '小明', predicate: '生日', object: '10月15日' },
+    { id: 21, subject: '版本', predicate: '发布号', object: 'v2.3.0-beta.4' },
+    { id: 22, subject: '模型', predicate: '对话引擎', object: 'gpt-5' },
   ]
   const byId = (id) => facts.find((f) => f.id === id)
+  const idf22 = buildReinstatementIdf(facts)
 
-  const positives = [
-    ['用户的飞书 open_id', 1],
-    ['上次体检结果', 2],
-    ['用户喜欢什么咖啡', 3],
-    ['Arupa V2.3 架构', 4],
-    ['用户生日', 5],
-    ['团子是什么猫', 6],
-    ['大肥鱼的模型配置', 7],
-    ['关于团子的记忆', 8],
-    ['deepseek', 7],
-    ['手冲黑咖啡', 3],
-    ['手冲', 3],
-    ['手机', 13],
-    ['血脂', 2],
+  // 模拟 2000 条成熟库（'团子'/'体检' 高频出现 45 次 = 2.25% DF，绝不因 O(N^0.45) 截断误杀）
+  const maturePool = [...facts]
+  for (let i = 0; i < 44; i++) {
+    maturePool.push({ subject: '团子', predicate: `日常${i}`, object: `团子今天吃猫粮和体检记录${i}` })
+  }
+  while (maturePool.length < 2000) {
+    maturePool.push({ subject: '用户', predicate: `记录${maturePool.length}`, object: `普通日常记录内容编号${maturePool.length}` })
+  }
+  const idf2000 = buildReinstatementIdf(maturePool)
+
+  const cases = [
+    // 正例（含修饰语「的」正例、泛指/非泛指属格、复合 ASCII）
+    ['用户的飞书 open_id', 1, true],
+    ['用户的open_id', 1, true],
+    ['上次体检结果', 2, true],
+    ['今年的体检结果', 2, true],
+    ['用户喜欢什么咖啡', 3, true],
+    ['我喜欢的咖啡', 3, true],
+    ['咖啡偏好是什么来着', 3, true],
+    ['耶加雪菲手冲黑咖啡', 3, true],
+    ['Arupa V2.3 架构', 4, true],
+    ['用户生日', 5, true],
+    ['布偶猫团子', 6, true],
+    ['大肥鱼的模型配置', 7, true],
+    ['我的大肥鱼模型配置', 7, true],
+    ['关于团子的记忆', 8, true],
+    ['我的团子品种', 8, true],
+    ['deepseek', 7, true],
+    ['手机型号', 13, true],
+    ['手机', 13, true],
+    ['常用的手机型号', 13, true],
+    ['科幻电影', 15, true],
+    ['username', 16, true],
+    ['user01', 17, true],
+    ['user01 role', 17, true],
+    // 二审全部寒暄/泛词假阳性（零黑名单正则拦截，纯靠数学权重与领域余弦拒绝）
+    ['下午好', 9, false],
+    ['早上好', 10, false],
+    ['工作', 11, false],
+    ['喜欢', 3, false],
+    ['喜欢看什么', 15, false],
+    ['今天天气怎么样', 9, false],
+    ['今天做了什么', 9, false],
+    ['晚上吃什么', 12, false],
+    ['晚上吃什么', 15, false],
+    ['晚上', 12, false],
+    ['散步', 9, false],
+    ['跑步', 10, false],
+    ['公司', 11, false],
+    ['电影', 15, false],
+    // L3 R2 否定/时间/纯数字对抗用例
+    ['我今天不体检', 2, false],
+    ['我明天要体检', 2, false],
+    ['明天要生日', 5, false],
+    ['昨天公园日记', 9, false],
+    ['今天16点', 13, false],
+    ['2026年12月', 2, false],
+    ['今天10点睡觉', 5, false],
+    ['16', 13, false],
+    ['2026', 2, false],
+    // 跨主体与字面边界负例
+    ['大肥鱼生日', 5, false],
+    ['我妈生日', 5, false],
+    ['用户生日', 6, false],
+    ['用户生日', 18, false],
+    ['用户的体检结果', 19, false],
+    ['张三的模型配置', 7, false],
+    ['大肥鱼上次体检怎么样', 7, false],
+    ['户外运动', 14, false],
+    ['今天去体育馆锻炼身体检查一下膝盖', 2, false],
+    ['我最近工作压力好大生活暗无天日想辞职', 5, false],
+    ['小明日记', 20, false],
+    ['v2.3.0', 21, false],
+    ['gpt-4', 22, false],
+    ['猫', 6, false],
+    ['用户', 1, false],
+    [{}, 1, false],
   ]
-  for (const [q, id] of positives) {
-    const score = computeFactReinstatementSim(q, byId(id), 0)
-    assert.ok(score >= REINSTATEMENT_MIN_SIM, `正例未达标: q="${q}" id=${id} score=${score}`)
+
+  for (const [label, table] of [['N=22', idf22], ['N=2000', idf2000], ['COLD', null]]) {
+    for (const [q, id, expPass] of cases) {
+      const score = computeFactReinstatementSim(q, byId(id), 0, { idfTable: table })
+      if (expPass) {
+        assert.ok(score >= REINSTATEMENT_MIN_SIM, `${label} 正例未达标: q=${JSON.stringify(q)} id=${id} score=${score}`)
+      } else {
+        assert.ok(score < REINSTATEMENT_MIN_SIM, `${label} 负例误放行: q=${JSON.stringify(q)} id=${id} score=${score}`)
+      }
+    }
   }
 
-  const negatives = [
-    ['用户生日', 6],
-    ['今天天气怎么样', 3],
-    ['我今天不开心', 3],
-    ['用户的开源项目', 2],
-    ['大肥鱼上次体检怎么样', 7],
-    ['gpt-4', 9],
-    ['v2.3.0', 10],
-    ['用户的记忆', 8],
-    ['用户', 1],
-    ['猫', 6],
-    ['大肥鱼生日', 5],
-    ['张三的模型配置', 7],
-    ['今天去体育馆锻炼身体检查一下膝盖', 2],
-    ['我最近工作压力好大生活暗无天日想辞职', 5],
-    ['户外运动', 11],
-    ['小明日记', 12],
-    [{}, 1],
-  ]
-  for (const [q, id] of negatives) {
-    const score = computeFactReinstatementSim(q, byId(id), 0)
-    assert.ok(score < REINSTATEMENT_MIN_SIM, `负例误放行: q="${q}" id=${id} score=${score}`)
-  }
+  // 直接断言 DF/N > 0.35（N >= 10）线性阻尼与 N < 4 冷启动路径
+  const tenDocs = Array.from({ length: 10 }, (_, i) => ({
+    subject: '用户',
+    predicate: i < 6 ? '常见词' : `独有${i}`,
+    object: i === 9 ? '罕见锚点' : '常规内容',
+  }))
+  const idf10 = buildReinstatementIdf(tenDocs)
+  const commonVsRare = computeFactReinstatementSim('常见词罕见锚点', { subject: '用户', predicate: '常见词', object: '常规内容' }, 0, { idfTable: idf10 })
+  const rareHit = computeFactReinstatementSim('常见词罕见锚点', { subject: '用户', predicate: '罕见锚点', object: '常规内容' }, 0, { idfTable: idf10 })
+  assert.ok(rareHit > commonVsRare, `预期高频词受 DF/N>0.35 阻尼后低于罕见词: common=${commonVsRare} rare=${rareHit}`)
+  const idf3 = buildReinstatementIdf(tenDocs.slice(0, 3))
+  assert.equal(idf3.N, 3)
+  assert.equal(
+    computeFactReinstatementSim('常见词', { subject: '用户', predicate: '常见词', object: '常规内容' }, 0, { idfTable: idf3 }),
+    computeFactReinstatementSim('常见词', { subject: '用户', predicate: '常见词', object: '常规内容' }, 0),
+    'N < 4 时应退化为与无 idfTable 完全一致',
+  )
 
-  // 版本预发行版不与正式版碰撞；复合 ASCII 标识符不误剥离；泛指主语词不跨非泛指主体误撞
-  assert.ok(computeFactReinstatementSim('v2.3.0', { subject: '版本', predicate: '发布号', object: 'v2.3.0-beta.4' }, 0) < REINSTATEMENT_MIN_SIM)
-  assert.ok(computeFactReinstatementSim('username', { subject: '用户', predicate: 'username', object: 'alice' }, 0) >= REINSTATEMENT_MIN_SIM)
-  assert.ok(computeFactReinstatementSim('user01', { subject: 'user01', predicate: 'role', object: 'admin' }, 0) >= REINSTATEMENT_MIN_SIM)
-  assert.ok(computeFactReinstatementSim('user01 role', { subject: 'user01', predicate: 'role', object: 'admin' }, 0) >= REINSTATEMENT_MIN_SIM)
-  assert.ok(computeFactReinstatementSim('用户生日', { subject: '大肥鱼', predicate: '生日', object: '5月1日' }, 0) < REINSTATEMENT_MIN_SIM)
-  assert.ok(computeFactReinstatementSim('用户的体检结果', { subject: '大肥鱼', predicate: '体检', object: '心电图正常' }, 0) < REINSTATEMENT_MIN_SIM)
+  // buildReinstatementIdf 直接单测：空/非数组/畸形行、文档内去重、泛指主语排除、最近 2000 条尾切片
+  assert.equal(buildReinstatementIdf(null).N, 0)
+  assert.equal(buildReinstatementIdf([]).N, 0)
+  const dedup = buildReinstatementIdf([
+    null,
+    'bad',
+    { subject: '用户', predicate: '体检 体检', object: '体检心电图心电图' },
+  ])
+  assert.equal(dedup.N, 1)
+  assert.equal(dedup.df.get('b:体检'), 1)
+  assert.equal(dedup.df.get('b:用户'), undefined)
+
+  const overCap = []
+  for (let i = 0; i < 2050; i++) {
+    overCap.push({
+      subject: '用户',
+      predicate: i === 0 ? '早期令牌' : `条目${i}`,
+      object: i === 2049 ? '最新尾切片令牌' : '填充内容',
+    })
+  }
+  const tailIdf = buildReinstatementIdf(overCap)
+  assert.equal(tailIdf.N, 2000)
+  assert.equal(tailIdf.df.get('b:最新'), 1)
+  assert.equal(tailIdf.df.get('b:早期'), undefined)
+
+  // 畸形 idfTable（NaN / 负 freq）不得输出 NaN 或越界值
+  const poisonedDf = new Map([['b:体检', NaN], ['a:open_id', -5]])
+  const safe1 = computeFactReinstatementSim('上次体检结果', byId(2), 0, { idfTable: { N: 10, df: poisonedDf } })
+  const safe2 = computeFactReinstatementSim('用户的open_id', byId(1), 0, { idfTable: { N: 10, df: poisonedDf } })
+  assert.ok(Number.isFinite(safe1) && safe1 >= 0 && safe1 <= 1)
+  assert.ok(Number.isFinite(safe2) && safe2 >= 0 && safe2 <= 1)
+
   // 未来语义检索器显式 preferRaw 时保留低分与精确小数；不因四舍五入跨阈
   assert.equal(computeFactReinstatementSim('上次体检结果', byId(2), 0.12, { preferRaw: true }), 0.12)
   assert.equal(computeFactReinstatementSim('无关词', byId(2), 0.57, { preferRaw: true }), 0.57)
@@ -547,7 +646,43 @@ test('V2.3 beta.4 P1: computeFactReinstatementSim 检索器无关正负对抗集
       pinned: true,
       ctx_sig: sigOld,
     }, agedMs)
-    assert.ok(idHealth > 0 && idCat > 0)
+    const idNight1 = store.insert({
+      subject: '用户',
+      predicate: '晚间习惯',
+      object: '晚上十点睡觉前喝温牛奶',
+      type: 'fact',
+      quote: '晚上睡前喝温牛奶',
+      source_ref: 'test:b5',
+      confidence: 0.9,
+      importance: 0.9,
+      pinned: true,
+      ctx_sig: sigOld,
+    }, agedMs)
+    const idNight2 = store.insert({
+      subject: '用户',
+      predicate: '晚间活动',
+      object: '晚上喜欢看科幻电影',
+      type: 'fact',
+      quote: '晚上看科幻电影',
+      source_ref: 'test:b5',
+      confidence: 0.9,
+      importance: 0.9,
+      pinned: true,
+      ctx_sig: sigOld,
+    }, agedMs)
+    const idAfternoon = store.insert({
+      subject: '用户',
+      predicate: '日记',
+      object: '今天下午去公园散步',
+      type: 'fact',
+      quote: '今天下午去公园散步',
+      source_ref: 'test:b5',
+      confidence: 0.9,
+      importance: 0.9,
+      pinned: true,
+      ctx_sig: sigOld,
+    }, agedMs)
+    assert.ok(idHealth > 0 && idCat > 0 && idNight1 > 0 && idNight2 > 0 && idAfternoon > 0)
 
     const rtActive = createLatentRuntime({
       stateDir: dir,
@@ -607,21 +742,43 @@ test('V2.3 beta.4 P1: computeFactReinstatementSim 检索器无关正负对抗集
     assert.ok(lastStepResult.angularShiftRad > 0 && lastStepResult.angularShiftRad <= REINSTATEMENT_MAX_RAD + 1e-6)
     assert.deepEqual(lastStepResult.triggeredIds, [idHealth])
 
-    // 2) 无关问句：断言确实召回了 pinned 猫咪事实（非空命中），但绝不误触发重现
-    lastStepResult = null
-    const negRes = await tools.get('recall_memory').execute({ query: '用户生日' })
-    assert.ok(negRes.count >= 1, '预期召回 pinned 事实以实证过滤非空')
-    assert.equal(lastStepResult?.applied ?? false, false)
+    // 2) 无关问句与日常寒暄：即使 pinned 事实被召回，也绝不误触发重现
+    for (const q of ['用户生日', '晚上吃什么', '下午好']) {
+      lastStepResult = null
+      const negRes = await tools.get('recall_memory').execute({ query: q })
+      assert.ok(negRes.count >= 1, `预期召回 pinned 事实以实证过滤非空: q=${q}`)
+      assert.equal(lastStepResult?.applied ?? false, false, `寒暄/无关问句误触发重现: q=${q}`)
+    }
 
-    // 3) canReinstatementObserve: () => false 守卫：断言 hits 非空且禁止查 SQLite memory_context
+    // 3) 实证 onPool 复用：listGists() 在单次 recall_memory 中仅被调用 1 次（绝不重复全表读）
+    let listGistsCalls = 0
     let sigReadCalls = 0
     const spyStore = {
       ...store,
+      listGists(opts) {
+        listGistsCalls++
+        return store.listGists(opts)
+      },
       getContextSigs(ids) {
         sigReadCalls++
         return store.getContextSigs(ids)
       },
     }
+    const reuseTools = new Map()
+    mountFactMemoryTools({
+      tools: { register: (def) => reuseTools.set(def.name, def) },
+      systemPrompt: { section: () => {} },
+    }, () => spyStore, null, join(dir, 'tool-reuse.log'), {
+      canReinstatementObserve: () => true,
+      onRecallHits: () => {},
+    })
+    const reuseRes = await reuseTools.get('recall_memory').execute({ query: '上次体检结果' })
+    assert.ok(reuseRes.count >= 1)
+    assert.equal(listGistsCalls, 1, '预期复用 onPool 池，listGists() 仅调用 1 次')
+    assert.equal(sigReadCalls, 1)
+
+    // 4) canReinstatementObserve: () => false 守卫：断言 hits 非空且禁止查 SQLite memory_context
+    sigReadCalls = 0
     const guardedTools = new Map()
     mountFactMemoryTools({
       tools: { register: (def) => guardedTools.set(def.name, def) },

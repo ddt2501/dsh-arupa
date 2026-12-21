@@ -2,6 +2,20 @@
 
 本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [2.3.0-beta.5] - 2026-12-22 · 无相 · Arupa V2.3 Beta 5（M2 情境复现尺度不变纯 IDF 余弦校准）
+
+### 修复（响应只读交叉审计 `811f754` / PR #31）
+- **P1 · 尺度不变纯数学 IDF 加权余弦 (`lib/memory/retrieval.js` / `lib/memory/index.js` / `lib/memory/recall.js` / `lib/memory/tools.js`)**：彻底移除单侧覆盖率、`O(N^0.45)` 硬截断、寒暄黑名单、属格正则猜测与子集挑选（`keyEffSet`），改为纯数学尺度不变 `IDF-weighted Cosine`（不改 `LexicalRetriever` 排序）：
+  - **尺度不变平滑 IDF**：`buildReinstatementIdf(pool)` 复用单次 `Set`、取最近 `2000` 条活跃事实（匹配 `store.listGists()` `ORDER BY id`）；`w *= log(1 + (N+1)/(freq+1))`，仅对 `DF/N > 0.35`（`N >= 10`）施加线性阻尼，避免 `N=500..2000` 误杀核心实体；
+  - **保留否定词与第三人称**：从 `STOP_CHARS` 移除「不/没/要/他/她/它」，从 `GENERIC_SUBJECTS` 移除「他/她/它」，保护「我今天不体检 / 我明天要体检 / 明天要生日」及紧邻称谓形式（如「他生日」）；
+  - **纯数字与低信息时间/泛词降权**：纯数字 ASCII（`16` / `2026` / `10`）降权至 `0.5`，`LOW_INFO_BIGRAMS`（含「今年/去年/明年/今天/明天/昨天」等）降权至 `0.25`；
+  - **严格领域一致三通道余弦**：`cosKey`（`S ∪ P`）、`cosFull`（`S ∪ P ∪ O`）、`cosObj`（多词/非纯数字 ASCII 宾语）；显式界定纯字面边界（深层句法指代/所有格消解与语义改写归属 M3 Term-RI 或未来语义检索器 `opts.preferRaw: true`）；
+  - **零额外 SQLite 查询**：`recallMemories` 新增可选 `onPool` 回调，`recall_memory` 直接复用已读取的活跃池构建 `idfTable`（`listGists()` 仅调用 1 次）。
+- **元数据 (`package.json`)**：版本升至 `2.3.0-beta.5`。
+
+### 验证
+- `test/v23-m2-reinstatement.test.js` 覆盖 `N=22` / `N=2000` 成熟库 / 冷启动 `null` 三档对抗集（含全部二审假阳性、修饰语「的」正例、否定句/纯数字/跨主体负例）、`DF/N > 0.35` 与 `N < 4` 直测、`buildReinstatementIdf` 单测（空/坏输入/去重/尾切片 2050/异常 `df` 防 `NaN`），以及默认 `LexicalRetriever` E2E（实证 `listGists()` 仅调 1 次且「晚上吃什么 / 下午好 / 用户生日」零误触发）。
+
 ## [2.3.0-beta.4] - 2026-12-22 · 无相 · Arupa V2.3 Beta 4（M2 交叉审计 P1 修复与 P2 收口）
 
 ### 修复与加固（响应只读交叉审计 `b056a38` / PR #30）
