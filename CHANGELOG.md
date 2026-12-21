@@ -2,6 +2,17 @@
 
 本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [2.3.0-beta.3] - 2026-12-21 · 无相 · Arupa V2.3 Beta 3（M2 128B 1-bit TCM 情境重现）
+
+### 新增（默认关闭 `latent.contextReinstatement: false`，兼容 v3 旧库平滑升级与只读降级）
+- **128B 1-bit 符号量化情境重现内核 (`lib/latent/reinstatement.js` / `lib/latent/index.js`)**：零 `node:*`、零 GPU、零 LLM。提供 `quantizeField1Bit`、`dequantizeField1Bit`（精确单位范数 `±1/√D`）、`hammingCosine1Bit` 与 `computeReinstatementStep`；仅当 `sim >= 0.55`、记忆龄期 `>= 48h` 且距上次触发 `> 2` 轮时，以 `slerpClamp(θ_max = 0.12 rad)` 微调快态 `u_t`，绝不污染中态 `m_t`、慢态 `c_t`、姿态、离散度或拓扑。
+- **SQLite Schema v4 `memory_context` 窄表 (`lib/memory/schema.js` / `lib/memory/store.js`)**：`SCHEMA_VERSION` 升至 `4`，新增 `memory_context(id PRIMARY KEY REFERENCES memory_gist(id) ON DELETE CASCADE, ctx_sig BLOB NOT NULL CHECK(length(ctx_sig) = 128))`；不改热表与 FTS 触发器；只读打开未迁移 v3 旧库时自动优雅降级，不抛异常。
+- **写入与召回端到端依赖注入 (`lib/memory/upsert.js` / `lib/memory/idle-extract.js` / `lib/memory/tools.js` / `lib/latent-runtime.js` / `lib/config.js` / `lib/index.js` / `lib/client.js`)**：`upsertMemories` 惰性批取一次指纹；`memory_remember` / `memory_revise(supersede)` 自动落盘 `ctx_sig`；`recall_memory` 在只读连接关闭前批量读 `getContextSigs` 并回调 `applyContextReinstatement`；`shadow` 仅记录零原话 `lastReinstatement` 观测；新增 `latent.contextReinstatement` 配置（默认 `false`、`.volatile()`）及设置页零新增 React Hook 复选框。
+- **M1 P2-B 收尾加固 (`lib/latent/topology.js` / `lib/proactive/index.js`)**：`localDayKey` 拒绝超出 `1970..9999` 的异常年份以保护 `distinctEpDays`；`markTopologyAssistantIdle` / `markTopologyProactiveSent` / `stepTopologyOnUserTurn` 与 `computeElapsedNhppDtHours` 支持极端未来锚点（`> 365d` 或连续 3 次回退）自愈。
+
+### 验证
+- 新增 `test/v23-m2-reinstatement.test.js`（覆盖量化理论余弦、门槛与冷却、SQLite v4 约束/级联/v3 只读降级、shadow/active/隔离 E2E、工具链回环与 M1 P2-B 自愈）；同步更新 `test/memory-commitments.test.js` 与 `test/memory-v2.test.js` 的 `SCHEMA_VERSION = 4` 断言。
+
 ## [2.3.0-beta.2] - 2026-12-21 · 无相 · Arupa V2.3 Beta 2（交叉审计首轮 6×P1 + 3×P2 修复）
 
 ### 修复（响应只读交叉审计 `419ce7e`，全数闭环并补回归测试）

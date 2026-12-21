@@ -28,7 +28,7 @@ test('v2: 全新库直接建最新 schema（gist/detail/视图/fts），user_ver
   const { dir, dbPath } = tmpDb()
   try {
     const s = openMemoryStore(dbPath)
-    assert.equal(SCHEMA_VERSION, 3)
+    assert.equal(SCHEMA_VERSION, 4)
     assert.equal(s.db.prepare('PRAGMA user_version').get().user_version, SCHEMA_VERSION)
     const tables = s.db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((r) => r.name)
     assert.ok(tables.includes('memory_gist'))

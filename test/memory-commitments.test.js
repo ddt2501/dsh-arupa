@@ -97,8 +97,8 @@ test('schema v3: v2 库无损迁移到 v3，保留旧数据且 memory 视图暴�
     v2.close()
 
     const store = openMemoryStore(dbPath)
-    assert.equal(SCHEMA_VERSION, 3)
-    assert.equal(store.db.prepare('PRAGMA user_version').get().user_version, 3)
+    assert.equal(SCHEMA_VERSION, 4)
+    assert.equal(store.db.prepare('PRAGMA user_version').get().user_version, 4)
     const row = store.get(1)
     assert.equal(row.object, '杭州')
     assert.equal(row.due_at, null)
