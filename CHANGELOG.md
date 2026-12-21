@@ -2,6 +2,20 @@
 
 本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [2.3.0-beta.2] - 2026-12-21 · 无相 · Arupa V2.3 Beta 2（交叉审计首轮 6×P1 + 3×P2 修复）
+
+### 修复（响应只读交叉审计 `419ce7e`，全数闭环并补回归测试）
+- **P1-1 · 共享人格级 NHPP 评估时钟 (`lib/proactive/index.js` / `lib/latent/impulse.js`)**：新增 `computeElapsedNhppDtHours`，以人格级 `cfg._nhppClock` 记录真实流逝 `dtPollHours` 并透传 `effectivePollMs`，杜绝多空闲顶层会话与 `idle` 事件重复进入 `tryProactive` 时按固定步长重掷 Bernoulli；`evaluateNhppIgnition` 允许 `dtPollHours = 0`（返回 `pFire = 0, ignited = false`）。
+- **P1-2 · `proactive.impulsePacing` 完整打通 (`lib/config.js` / `lib/index.js` / `lib/client.js` / `lib/proactive/index.js`)**：在 Schemastery schema 中新增 `impulsePacing: 'legacy' | 'nhpp'`（默认 `'legacy'`、`.volatile()`），接线 `getImpulsePacing` 并在设置页增加零新增 React Hook 的选择器。
+- **P1-3 · 真实助手回复门控 (`lib/latent-runtime.js`)**：`mountLatentRuntime` 在 `agent/status (idle)` 检查 `agent.session.deriveMessages()` 中最后一个用户消息之后是否确实产生了新的助手回复（带文本或非文本内容块），防止失败/中止/空历史/抛错回合误推进 `lastAssistantMs`。
+- **P1-4 · 主动发起归因与 `isProactiveReply` (`lib/latent/topology.js` / `lib/latent/index.js` / `lib/latent-runtime.js` / `lib/index.js` / `lib/proactive/index.js`)**：新增 `markTopologyProactiveSent`、`PROACTIVE_REPLY_WINDOW_MS`（24h）与 `runtime.markProactiveSent`；主动投递成功后同步推进 `lastAssistantMs` 并挂起一次性 `pendingProactiveMs`，下一次 24h 内真人回复自动按 `isProactiveReply = true` 计入 `initiationEma` 并消费标记。
+- **P1-5 · 圆谐波精确 `τ = 30d` 衰减与墙钟成熟度 (`lib/latent/topology.js` / `lib/latent/index.js`)**：移除 `0.25` 封顶改用无偏有限时域连续时间 EWMA 权重 `(1 - exp(-dt/τ)) / (1 - exp(-(1+span)/τ))`；新增 `firstMs` 与 `CIRCADIAN_MIN_SPAN_DAYS = 3`，样本 `n >= 20` 且墙钟跨度 `>= 3` 天才解锁 `harmonicReady` / `evaluateCircadianDelta`。
+- **P1-6 · 混合分词保留版本/型号/单字符标签 (`lib/latent/vector.js`)**：将 ASCII/数字词元提取升级为 `/[a-z0-9][a-z0-9_]*(?:[.-][a-z0-9_]+)*/g`（并附加子段弱特征），正确区分 `v2.3.0 / v2.4.0`、`GPT-4 / GPT-5`、`A方案 / B方案`、`1号 / 2号`、`维生素C / 维生素D`，避免余弦坍缩为 `1.0`。
+- **P2-A / P2-B / P2-C 同步加固 (`lib/latent/topology.js`)**：`evaluateCircadianDelta` 改用 24 步单调二分确保截断后开放窗均值严格归零；`stepTopologyOnUserTurn` 在连续 3 次时间回退时自愈被未来异常时间戳污染的锚点（单次/两次仍防御 NTP 抖动）；对常态 1–4 字极短用户阻尼负向字数 `z`，抑制日常短回误触发退缩门。
+
+### 验证
+- 扩充 `test/v23-m1-topology-nhpp.test.js` 覆盖上述全部 6 项 P1 与 3 项 P2 回归场景。
+
 ## [2.3.0-beta.1] - 2026-12-21 · 无相 · Arupa V2.3 Beta 1（代号 脉冲星 / Pulsar · M1）
 
 ### 新增与优化（默认保守、`shadow` 优先，兼容 `v2.2.0` 状态无损升级）
