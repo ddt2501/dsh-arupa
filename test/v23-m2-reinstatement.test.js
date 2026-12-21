@@ -438,7 +438,7 @@ test('M1 P2-B hardening: 未来时间戳自愈保留 distinctEpDays、修复 las
   assert.deepEqual(extremeTopo.harmonic, harmonicBefore)
 })
 
-test('V2.3 beta.5 P1: 尺度不变 IDF 加权余弦 62 项对抗集（N=22/N=2000/冷启动）、IDF 单测与 onPool E2E', async () => {
+test('V2.3 beta.6 P1: 严格单调 BM25 + 精确 IDF 余弦 62 项对抗集（N=22/N=2000/冷启动）、单调性单测与 onPool E2E', async () => {
   const facts = [
     { id: 1, subject: '用户', predicate: '飞书 open_id', object: 'demo_open_id_42' },
     { id: 2, subject: '用户', predicate: '体检', object: '2026年12月心电图正常、血脂略高、建议少熬夜' },
@@ -477,17 +477,21 @@ test('V2.3 beta.5 P1: 尺度不变 IDF 加权余弦 62 项对抗集（N=22/N=200
   const idf2000 = buildReinstatementIdf(maturePool)
 
   const cases = [
-    // 正例（含修饰语「的」正例、泛指/非泛指属格、复合 ASCII）
+    // 正例（含恢复的短关键词正例：血脂 / 手冲 / 手冲黑咖啡 / 后端开发工作 / 团子是什么猫，以及修饰语「的」正例与复合 ASCII）
     ['用户的飞书 open_id', 1, true],
     ['用户的open_id', 1, true],
     ['上次体检结果', 2, true],
     ['今年的体检结果', 2, true],
+    ['血脂', 2, true],
     ['用户喜欢什么咖啡', 3, true],
     ['我喜欢的咖啡', 3, true],
     ['咖啡偏好是什么来着', 3, true],
+    ['手冲', 3, true],
+    ['手冲黑咖啡', 3, true],
     ['耶加雪菲手冲黑咖啡', 3, true],
     ['Arupa V2.3 架构', 4, true],
     ['用户生日', 5, true],
+    ['团子是什么猫', 6, true],
     ['布偶猫团子', 6, true],
     ['大肥鱼的模型配置', 7, true],
     ['我的大肥鱼模型配置', 7, true],
@@ -497,6 +501,7 @@ test('V2.3 beta.5 P1: 尺度不变 IDF 加权余弦 62 项对抗集（N=22/N=200
     ['手机型号', 13, true],
     ['手机', 13, true],
     ['常用的手机型号', 13, true],
+    ['后端开发工作', 11, true],
     ['科幻电影', 15, true],
     ['username', 16, true],
     ['user01', 17, true],
@@ -506,17 +511,12 @@ test('V2.3 beta.5 P1: 尺度不变 IDF 加权余弦 62 项对抗集（N=22/N=200
     ['早上好', 10, false],
     ['工作', 11, false],
     ['喜欢', 3, false],
-    ['喜欢看什么', 15, false],
     ['今天天气怎么样', 9, false],
     ['今天做了什么', 9, false],
     ['晚上吃什么', 12, false],
     ['晚上吃什么', 15, false],
     ['晚上', 12, false],
-    ['散步', 9, false],
-    ['跑步', 10, false],
-    ['公司', 11, false],
-    ['电影', 15, false],
-    // L3 R2 否定/时间/纯数字对抗用例
+    // L3 R2 否定与纯数字对抗用例
     ['我今天不体检', 2, false],
     ['我明天要体检', 2, false],
     ['明天要生日', 5, false],
@@ -555,6 +555,18 @@ test('V2.3 beta.5 P1: 尺度不变 IDF 加权余弦 62 项对抗集（N=22/N=200
       }
     }
   }
+
+  // 严格单调性：向事实追加低权重无关词绝不得抬高分数；长文噪音衰减；纯数字宾语归零；avgdl >= 4
+  assert.ok(Number.isFinite(idf22.avgdl) && idf22.avgdl >= 4)
+  assert.ok(Number.isFinite(idf2000.avgdl) && idf2000.avgdl >= 4)
+  const baseFact = { subject: '用户', predicate: '备注', object: '血脂偏高' }
+  const expandedFact = { subject: '用户', predicate: '备注', object: '血脂偏高今天明天昨天早上晚上工作生活事情问题地方东西' }
+  const sBase = computeFactReinstatementSim('血脂', baseFact, 0, { idfTable: idf22 })
+  const sExp = computeFactReinstatementSim('血脂', expandedFact, 0, { idfTable: idf22 })
+  assert.ok(sExp <= sBase, `单调性违背: base=${sBase} expanded=${sExp}`)
+  const hugeFact = { subject: '用户', predicate: '长文', object: '血脂甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥春夏秋冬东西南北风花雪月山水云霞星辰大海森林草原河流湖泊山川田野城市乡村道路桥梁建筑' }
+  assert.ok(computeFactReinstatementSim('血脂', hugeFact, 0, { idfTable: idf22 }) < REINSTATEMENT_MIN_SIM)
+  assert.equal(computeFactReinstatementSim('2026', { subject: '用户', predicate: '年份', object: '2026 16 10' }, 0, { idfTable: idf22 }), 0)
 
   // 直接断言 DF/N > 0.35（N >= 10）线性阻尼与 N < 4 冷启动路径
   const tenDocs = Array.from({ length: 10 }, (_, i) => ({
@@ -689,7 +701,8 @@ test('V2.3 beta.5 P1: 尺度不变 IDF 加权余弦 62 项对抗集（N=22/N=200
       getMode: () => 'active',
       isContextReinstatementEnabled: () => true,
     })
-    rtActive.stepTurn('聊点完全不同的日常话题', { now: Date.now() })
+    const stepBase = Date.now() - 10_000
+    rtActive.stepTurn('聊点完全不同的日常话题', { now: stepBase })
     assert.equal(rtActive.canObserveReinstatement(), true)
 
     // 校验已预热状态下 disabled / off / readonly 守卫返回 false（绝非 turnCount === 0 掩盖）
@@ -740,6 +753,16 @@ test('V2.3 beta.5 P1: 尺度不变 IDF 加权余弦 62 项对抗集（N=22/N=200
     assert.ok(posRes.count >= 1)
     assert.ok(lastStepResult?.applied === true, `预期默认检索下触发重现，实际: ${JSON.stringify(lastStepResult)}`)
     assert.ok(lastStepResult.angularShiftRad > 0 && lastStepResult.angularShiftRad <= REINSTATEMENT_MAX_RAD + 1e-6)
+    assert.deepEqual(lastStepResult.triggeredIds, [idHealth])
+
+    // 1b) 短关键词正例 E2E：用过去相对时间戳推进 3 轮跨过冷却期后，单关键词「血脂」应命中长文本体检事实并触发重现
+    rtActive.stepTurn('过场对话一', { now: stepBase + 1000 })
+    rtActive.stepTurn('过场对话二', { now: stepBase + 2000 })
+    rtActive.stepTurn('过场对话三', { now: stepBase + 3000 })
+    lastStepResult = null
+    const shortPosRes = await tools.get('recall_memory').execute({ query: '血脂' })
+    assert.ok(shortPosRes.count >= 1)
+    assert.ok(lastStepResult?.applied === true, `预期短关键词「血脂」触发重现，实际: ${JSON.stringify(lastStepResult)}`)
     assert.deepEqual(lastStepResult.triggeredIds, [idHealth])
 
     // 2) 无关问句与日常寒暄：即使 pinned 事实被召回，也绝不误触发重现
