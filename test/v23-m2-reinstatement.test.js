@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -26,6 +26,7 @@ import { buildReinstatementIdf, computeFactReinstatementSim } from '../lib/memor
 import { openMemoryStore, SCHEMA_VERSION } from '../lib/memory/store.js'
 import { upsertMemories } from '../lib/memory/upsert.js'
 import { mountFactMemoryTools } from '../lib/memory/tools.js'
+import { mountStashTool } from '../lib/proactive/gather.js'
 import { createLatentRuntime, LATENT_STATE_FILE, LATENT_SHADOW_VIEW } from '../lib/latent-runtime.js'
 import { computeElapsedNhppDtHours } from '../lib/proactive/index.js'
 import { Config } from '../lib/config.js'
@@ -827,6 +828,235 @@ test('V2.3 beta.6 P1: 严格单调 BM25 + 精确 IDF 余弦 62 项对抗集（N=
     const throwRes = await throwTools.get('recall_memory').execute({ query: '上次体检结果' })
     assert.ok(throwRes.count >= 1)
     assert.equal(sigReadCalls, 0)
+  } finally {
+    try { store?.close?.() } catch { /* ignore */ }
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('Issues #39 / #40 / #41: DSH JSON Schema 严格合规 + 单工具故障隔离 + 旧事实惰性回填 + 遥测可观测性', async () => {
+  const ALLOWED_SCHEMA_KEYS = new Set(['type', 'oneOf', 'properties', 'required', 'additionalProperties', 'items', 'enum', 'const', 'description', 'title', 'default', 'examples'])
+  const SCALAR_TYPES = new Set(['object', 'array', 'string', 'number', 'integer', 'boolean', 'null'])
+  const assertDshSchemaSubset = (node, path) => {
+    assert.ok(node && typeof node === 'object' && !Array.isArray(node), `${path} 必须为 schema 对象`)
+    for (const key of Object.keys(node)) {
+      assert.ok(ALLOWED_SCHEMA_KEYS.has(key), `${path}.${key} 不在 DSH JSON Schema 子集内`)
+    }
+    if ('type' in node) {
+      assert.equal(typeof node.type, 'string', `${path}.type 必须为单字符串（禁止 type 数组）`)
+      assert.ok(SCALAR_TYPES.has(node.type), `${path}.type 非法: ${node.type}`)
+    }
+    if ('oneOf' in node) {
+      assert.ok(Array.isArray(node.oneOf) && node.oneOf.length >= 2, `${path}.oneOf 至少需 2 个分支`)
+      node.oneOf.forEach((b, i) => assertDshSchemaSubset(b, `${path}.oneOf[${i}]`))
+    }
+    if ('properties' in node) {
+      for (const [k, v] of Object.entries(node.properties)) assertDshSchemaSubset(v, `${path}.properties.${k}`)
+    }
+    if ('required' in node) {
+      assert.ok(Array.isArray(node.required), `${path}.required 必须为数组`)
+      for (const reqKey of node.required) {
+        assert.ok(Object.hasOwn(node.properties ?? {}, reqKey), `${path}.required 缺失属性 ${reqKey}`)
+      }
+    }
+    if ('additionalProperties' in node) {
+      assert.equal(typeof node.additionalProperties, 'boolean', `${path}.additionalProperties 必须为布尔`)
+    }
+    if ('items' in node) assertDshSchemaSubset(node.items, `${path}.items`)
+  }
+
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-arupa-issues39-41-'))
+  let store = null
+  try {
+    // Issue #39: 全部 4 个事实记忆工具与 proactive_stash 均须严格满足 DSH JSON Schema 子集
+    const registered = new Map()
+    const toolLog = join(dir, 'mount.log')
+    const stateDir = join(dir, 'state')
+    const dbPath = join(dir, 'memory.db')
+    const t0 = Date.parse('2026-12-20T09:00:00Z')
+    const tLater = t0 + 72 * 3600_000
+    store = openMemoryStore(dbPath)
+    const legacyId = store.insert({
+      subject: '用户',
+      predicate: '咖啡偏好',
+      object: '手冲耶加雪菲',
+      type: 'fact',
+      source_ref: 'legacy/1',
+      quote: '我喜欢手冲耶加雪菲',
+    }, t0)
+    assert.deepEqual(store.getContextSigStats(), { activeFactCount: 1, contextSigCount: 0 })
+
+    // 单工具注册抛错不得拖垮其他工具
+    const isolated = new Map()
+    mountFactMemoryTools({
+      tools: {
+        register: (def) => {
+          if (def.name === 'memory_revise') throw new Error('simulated register fail')
+          isolated.set(def.name, def)
+        },
+      },
+      systemPrompt: { section: () => {} },
+    }, () => store, dbPath, join(dir, 'iso.log'))
+    assert.deepEqual([...isolated.keys()].sort(), ['memory_get', 'memory_remember', 'recall_memory'])
+
+    const rt = createLatentRuntime({
+      stateDir,
+      getMode: () => 'active',
+      isContextReinstatementEnabled: () => true,
+      isSemanticBridgeEnabled: () => true,
+      isNonlinearDynamicsEnabled: () => true,
+      getContextSigStats: () => store.getContextSigStats(),
+    })
+    rt.stepTurn('聊了会儿手冲咖啡与浅烘豆风味', { now: tLater - 60_000 })
+
+    mountFactMemoryTools({
+      tools: { register: (def) => registered.set(def.name, def) },
+      systemPrompt: { section: () => {} },
+    }, () => store, dbPath, toolLog, {
+      getContextSig: () => rt.getContextSignature(),
+      canReinstatementObserve: () => rt.canObserveReinstatement(),
+      onRecallHits: (hits, meta) => rt.applyContextReinstatement(hits, { ...(meta ?? {}), nowMs: tLater }),
+    })
+    assert.deepEqual([...registered.keys()].sort(), ['memory_get', 'memory_remember', 'memory_revise', 'recall_memory'])
+    for (const [name, def] of registered.entries()) {
+      assertDshSchemaSubset(def.parameters, `${name}.parameters`)
+      assertDshSchemaSubset(def.output.schema, `${name}.output.schema`)
+    }
+    const stashReg = new Map()
+    mountStashTool({ register: (def) => stashReg.set(def.name, def) }, { file: join(dir, 'stash.json') })
+    for (const [name, def] of stashReg.entries()) {
+      assertDshSchemaSubset(def.parameters, `${name}.parameters`)
+      assertDshSchemaSubset(def.output.schema, `${name}.output.schema`)
+    }
+    assert.ok(readFileSync(toolLog, 'utf8').includes('fact-memory-tools-mounted'))
+
+    // Issue #40: 首次召回存量无指纹事实 -> 当轮不误触发回弹，但惰性补写 128B 指纹且不改 activeRevision
+    const revBefore = store.activeRevision()
+    const firstRecall = await registered.get('recall_memory').execute({ query: '手冲耶加雪菲' })
+    assert.ok(firstRecall.count >= 1)
+    assert.equal(store.activeRevision(), revBefore, '惰性补写 ctx_sig 不得改变 activeRevision')
+    assert.equal(store.getContextSig(legacyId)?.byteLength, CONTEXT_SIG_BYTES)
+    assert.deepEqual(store.getContextSigStats(), { activeFactCount: 1, contextSigCount: 1 })
+    const shadow1 = JSON.parse(readFileSync(join(stateDir, 'views', LATENT_SHADOW_VIEW), 'utf8'))
+    assert.equal(shadow1.reinstatement.calls, 1)
+    assert.equal(shadow1.reinstatement.blockedByNoSig, 1)
+    assert.equal(shadow1.reinstatement.backfilledSigs, 1)
+    assert.equal(shadow1.reinstatement.applied, 0)
+    assert.equal(shadow1.reinstatement.activeFactCount, 1)
+    assert.equal(shadow1.reinstatement.contextSigCount, 1)
+    assert.equal(/maxSim|targetCos|耶加雪菲/.test(JSON.stringify(shadow1)), false, 'shadow 视图严禁含评分或原话')
+
+    // 二次召回已补指纹且超过 48h 的老事实 -> 正常触发 TCM 情境重现
+    const secondRecall = await registered.get('recall_memory').execute({ query: '手冲耶加雪菲' })
+    assert.ok(secondRecall.count >= 1)
+    const shadow2 = JSON.parse(readFileSync(join(stateDir, 'views', LATENT_SHADOW_VIEW), 'utf8'))
+    assert.equal(shadow2.reinstatement.calls, 2)
+    assert.equal(shadow2.reinstatement.applied, 1)
+
+    // upsertMemories 与 memory_remember 同值 skip 也须惰性补写缺失指纹
+    const legacyId2 = store.insert({
+      subject: '用户',
+      predicate: '茶饮偏好',
+      object: '桂花乌龙',
+      type: 'fact',
+      source_ref: 'legacy/2',
+      quote: '喜欢桂花乌龙',
+    }, t0)
+    assert.equal(store.getContextSig(legacyId2), null)
+    const upRes = upsertMemories(store, [{
+      subject: '用户',
+      predicate: '茶饮偏好',
+      object: '桂花乌龙',
+      type: 'fact',
+      source_ref: 'legacy/2',
+      quote: '喜欢桂花乌龙',
+    }], tLater, { getContextSig: () => rt.getContextSignature() })
+    assert.deepEqual(upRes, { inserted: 0, superseded: 0, skipped: 1, rejected: [] })
+    assert.equal(store.getContextSig(legacyId2)?.byteLength, CONTEXT_SIG_BYTES)
+
+    const legacyId3 = store.insert({
+      subject: '用户',
+      predicate: '音乐偏好',
+      object: '夜间爵士',
+      type: 'fact',
+      source_ref: 'legacy/3',
+      quote: '晚上听爵士',
+    }, t0)
+    assert.equal(store.getContextSig(legacyId3), null)
+    const remRes = await registered.get('memory_remember').execute({
+      subject: '用户',
+      predicate: '音乐偏好',
+      object: '夜间爵士',
+      type: 'fact',
+      quote: '晚上听爵士',
+    })
+    assert.equal(remRes.action, 'skipped')
+    assert.equal(store.getContextSig(legacyId3)?.byteLength, CONTEXT_SIG_BYTES)
+
+    // P2-2: recall_memory({ deep: true }) 命中 archived 存量事实时不得补写 ctx_sig
+    const archivedId = store.insert({
+      subject: '用户',
+      predicate: '旧地址记录',
+      object: '老城区梧桐巷',
+      type: 'fact',
+      source_ref: 'legacy/archived',
+      quote: '曾住梧桐巷',
+    }, t0)
+    store.archiveById(archivedId, t0 + 1000)
+    assert.equal(store.getContextSig(archivedId), null)
+    const beforeArchShadow = JSON.parse(readFileSync(join(stateDir, 'views', LATENT_SHADOW_VIEW), 'utf8'))
+    const archRecall = await registered.get('recall_memory').execute({ query: '梧桐巷', deep: true })
+    assert.ok(archRecall.count >= 1)
+    assert.equal(store.getContextSig(archivedId), null, 'archived 事实不得被惰性回填 ctx_sig')
+    const afterArchShadow = JSON.parse(readFileSync(join(stateDir, 'views', LATENT_SHADOW_VIEW), 'utf8'))
+    assert.equal(afterArchShadow.reinstatement.backfilledSigs, beforeArchShadow.reinstatement.backfilledSigs)
+
+    // P1: setContextSig 返回 false（如未迁移 v3 无表库）时不得虚报 backfilledSigs
+    const v3Dir = join(dir, 'v3')
+    mkdirSync(v3Dir, { recursive: true })
+    const v3Rt = createLatentRuntime({
+      stateDir: v3Dir,
+      getMode: () => 'shadow',
+      isContextReinstatementEnabled: () => true,
+    })
+    v3Rt.stepTurn('聊一下午后阅读习惯', { now: tLater - 10_000 })
+    const fakeV3Store = {
+      listGists: () => [{
+        id: 9001,
+        subject: '用户',
+        predicate: '阅读习惯',
+        object: '午后读科幻',
+        type: 'fact',
+        status: 'active',
+        created_at: t0,
+        valid_to: null,
+        recall_count: 1,
+      }],
+      getContextSigs: () => new Map(),
+      setContextSig: () => false,
+    }
+    const v3Tools = new Map()
+    mountFactMemoryTools({
+      tools: { register: (def) => v3Tools.set(def.name, def) },
+      systemPrompt: { section: () => {} },
+    }, () => fakeV3Store, join(v3Dir, 'memory.db'), join(v3Dir, 'v3.log'), {
+      getContextSig: () => v3Rt.getContextSignature(),
+      canReinstatementObserve: () => v3Rt.canObserveReinstatement(),
+      onRecallHits: (hits, meta) => v3Rt.applyContextReinstatement(hits, { ...(meta ?? {}), nowMs: tLater }),
+    })
+    const v3Recall = await v3Tools.get('recall_memory').execute({ query: '午后读科幻' })
+    assert.ok(v3Recall.count >= 1)
+    assert.equal(v3Rt.getReinstatementTelemetry().blockedByNoSig, 1)
+    assert.equal(v3Rt.getReinstatementTelemetry().backfilledSigs, 0, 'setContextSig 返回 false 时不得虚报回填计数')
+
+    // P2-1 / P2-5: blockedByInvalidSig 透传与 null rOpts / totalHits:null 防护
+    v3Rt.applyContextReinstatement(
+      [{ id: 9002, sim: 0.9, created_at: t0, ctxSig: new Uint8Array(12) }],
+      { totalHits: null, nowMs: tLater },
+    )
+    assert.equal(v3Rt.getReinstatementTelemetry().blockedByInvalidSig, 1)
+    assert.equal(v3Rt.getReinstatementTelemetry().hitsObserved, 2)
+    assert.doesNotThrow(() => v3Rt.applyContextReinstatement([], null))
   } finally {
     try { store?.close?.() } catch { /* ignore */ }
     rmSync(dir, { recursive: true, force: true })

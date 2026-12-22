@@ -281,10 +281,13 @@ test('M3.3: 深层冻结输入不可变性与恶意/畸形 fuzz 安全', () => {
   assert.equal(Object.is(negZeroTel.docCount, 0), true)
   assert.equal(Object.is(negZeroTel.lambda, 0), true)
 
-  const emptyTel = getBridgeTelemetry(null, { enabled: false, active: false })
+  const emptyTel = getBridgeTelemetry(null, { enabled: false, active: false, lastCompiledAt: 'not-an-iso' })
   assert.deepEqual(emptyTel, {
     enabled: false,
     active: false,
+    built: false,
+    dirty: false,
+    lastCompiledAt: null,
     docCount: 0,
     vocabSize: 0,
     coocCount: 0,
@@ -364,9 +367,12 @@ test('M3.4: Real SQLite 零落盘与零残留遗忘（archive / supersede 后自
     const shadowRaw = readFileSync(join(stateDir, 'views', LATENT_SHADOW_VIEW), 'utf8')
     assert.equal(/cobaltx|obsidiany|berylz|maxSim|targetCos/i.test(shadowRaw), false, 'shadow 视图严禁包含词元/原文/分数')
     const shadow = JSON.parse(shadowRaw)
-    assert.deepEqual(Object.keys(shadow.semanticBridge).sort(), ['active', 'coocCount', 'docCount', 'enabled', 'lambda', 'vocabSize'])
+    assert.deepEqual(Object.keys(shadow.semanticBridge).sort(), ['active', 'built', 'coocCount', 'dirty', 'docCount', 'enabled', 'lambda', 'lastCompiledAt', 'vocabSize'])
     assert.equal(shadow.semanticBridge.enabled, true)
     assert.equal(shadow.semanticBridge.active, true)
+    assert.equal(shadow.semanticBridge.built, true)
+    assert.equal(shadow.semanticBridge.dirty, false)
+    assert.equal(typeof shadow.semanticBridge.lastCompiledAt, 'string')
     assert.equal(shadow.semanticBridge.docCount, 12)
 
     // 归档桥接事实 B -> activeRevision 变更 -> 自动重编 + retriever 缓存清空 + 零残留遗忘
@@ -471,6 +477,10 @@ test('M3.4: Real SQLite 零落盘与零残留遗忘（archive / supersede 后自
     })
     rtLazy.writeShadowView(now + 6000)
     assert.equal(docsCalls, 0, 'writeShadowView 不得在遥测路径同步触发 getActiveFactDocs / 编译')
+    const unbuiltTel = rtLazy.getSemanticBridgeTelemetry()
+    assert.equal(unbuiltTel.built, false)
+    assert.equal(unbuiltTel.dirty, true)
+    assert.equal(unbuiltTel.lastCompiledAt, null)
     const bVault = rtLazy.getSemanticBridge()
     assert.equal(docsCalls, 1)
     // P2-4: 不得将同文件 sourcePage 文件名注入词表造成无关条目虚连
@@ -498,12 +508,17 @@ test('M3.4: Real SQLite 零落盘与零残留遗忘（archive / supersede 后自
     const bVaultForce = rtLazy.getSemanticBridge({ force: true })
     assert.notEqual(bVaultForce, bVault2)
     assert.equal(isZeroVector(encodeContextVector(bVaultForce, 'etadd')), false)
+    rtLazy.markSemanticBridgeDirty()
+    const dirtyAfterBuild = rtLazy.getSemanticBridgeTelemetry()
+    assert.equal(dirtyAfterBuild.built, true)
+    assert.equal(dirtyAfterBuild.dirty, true)
+    assert.equal(typeof dirtyAfterBuild.lastCompiledAt, 'string')
     // syncConfigState() 在 mode -> 'off' 时立即失效并释放内存引用
     modeNow = 'off'
     assert.deepEqual(rtLazy.syncConfigState(), { released: true })
     assert.equal(rtLazy.getSemanticBridge(), null)
     const offTel = rtLazy.getSemanticBridgeTelemetry()
-    assert.deepEqual(offTel, { enabled: true, active: false, docCount: 0, vocabSize: 0, coocCount: 0, lambda: 0 })
+    assert.deepEqual(offTel, { enabled: true, active: false, built: false, dirty: true, lastCompiledAt: null, docCount: 0, vocabSize: 0, coocCount: 0, lambda: 0 })
   } finally {
     try { store?.close() } catch { /* ignore */ }
     cleanup(tmp)

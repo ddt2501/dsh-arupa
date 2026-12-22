@@ -612,6 +612,20 @@ test('M4.5: Runtime 持久化、旧状态无缝升级、隐私零泄露与默认
     assert.equal(shadowOff.doubleWell.enabled, false)
     assert.equal(shadowOff.metric.enabled, false)
     assert.equal(shadowOff.controlSurface.afterglowDampingScale, undefined, '默认关闭不得改变控制面返回形状')
+    assert.equal(getMetricTelemetry({ lastDay: 'LEAK-TEXT', axes: [] }).lastDay, '')
+
+    // 损坏的 latent-metric.json 必须报告 metric.persisted === false
+    const corruptDir = join(tmp, 'corrupt')
+    mkdirSync(corruptDir, { recursive: true })
+    writeFileSync(join(corruptDir, LATENT_METRIC_FILE), '{not-valid-json', 'utf8')
+    const rtCorrupt = createLatentRuntime({
+      stateDir: corruptDir,
+      getMode: () => 'shadow',
+      isNonlinearDynamicsEnabled: () => true,
+    })
+    rtCorrupt.writeShadowView(T0 + 2000)
+    const corruptShadow = JSON.parse(readFileSync(join(corruptDir, 'views', LATENT_SHADOW_VIEW), 'utf8'))
+    assert.equal(corruptShadow.metric.persisted, false, '损坏的 latent-metric.json 不得虚报 persisted:true')
 
     // mode='shadow' + nonlinearDynamics=true：行为面必须严格保持零变更（不改变 retriever / seedResonance）
     const rtShadowOn = createLatentRuntime({
@@ -666,8 +680,12 @@ test('M4.5: Runtime 持久化、旧状态无缝升级、隐私零泄露与默认
     const shadowOn = JSON.parse(shadowRaw)
     assert.equal(shadowOn.doubleWell.enabled, true)
     assert.equal(shadowOn.doubleWell.active, true)
+    assert.equal(typeof shadowOn.doubleWell.lastUpdateAt, 'string')
     assert.equal(shadowOn.metric.enabled, true)
     assert.equal(shadowOn.metric.active, true)
+    assert.equal(shadowOn.metric.persisted, true)
+    assert.ok(shadowOn.metric.revision >= 1)
+    assert.equal(typeof shadowOn.metric.lastDay, 'string')
     assert.equal(typeof shadowOn.doubleWell.bistable, 'boolean')
     assert.equal(typeof shadowOn.metric.minEigenvalue, 'number')
     assert.ok(shadowOn.controlSurface.afterglowDampingScale > 0)
