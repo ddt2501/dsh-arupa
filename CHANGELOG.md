@@ -10,6 +10,10 @@
   - 完整将「事实记忆（SQLite）」看板（温度分桶、淡出摘要与最近 15 条记忆）收折进 Tier 3「高级配置与运维」并与启停开关、检索策略合并；首屏仅留版头、共在显影与运行控制、人格选择、主动搭讪边界与静音。
   - Tier 3「搭讪触发方式」改用清晰中文选项（`传统能量曲线` / `引力伴跑对照` / `引力引擎接管`），不再复用易混的 `shadow / active` 字样，也移除 `proactive.*` / `factMemory.*` 原始配置键标签；处于默认「传统能量曲线」时自动隐藏 `时间脉冲节律`、`性格热力学先验`、`启用执念势阱` 三项子控件。
   - 区分保存按钮文案（首屏 `保存潜态设置` vs 进阶 `保存进阶潜态设置`），清理未使用的 `saveJitrl` / `saveDevMode` / `setJitrl` 死代码。
+- **内置「白盒记忆库」（无需 Obsidian）并移除冗余事实记忆启停开关**：
+  - Host 新增只读、防符号链接穿越、自动脱敏与严格预算截断的白盒视图 `<stateDir>/views/wiki.json`（`IDENTITY/CORE.md` + `VAULT/` Markdown，按元数据指纹增量刷新）；
+  - `lib/client.js` 在首屏下方新增默认折叠的「**白盒记忆库（LLM Wiki · 事实记忆）**」双标签页（极简底线 tab + 双栏编辑感 Markdown 阅读器 + 分类筛选 + 复制全文 + 统一收容 SQLite 事实记忆温度带与近期记忆，仅追加 1 个末尾 Hook，保持 `states[0..15]` 严格无漂移，纯 `React.createElement` 渲染零 HTML 注入）；
+  - 事实记忆作为系统基石不再暴露 UI 关闭开关（`lib/config.js` 保持向后兼容默认 `true`），Tier 3 仅留「非 Active 时的检索回退策略」。
 - **通用只读更新检查方案（`RUNTIME/scripts/check-update.mjs` + `docs/UPDATE.md`）**：
   - 零外部依赖、纯只读、GitHub Releases → Gitee Releases 自动回退，输出 Agent 友好的 `--json` 结构化结果与可选 `--exit-code`（`10` 表示有新版本），不硬编码本地代理、不修改任何用户数据。
   - `package.json` 新增 `npm run check:update`，`README.md` / `README.en.md` 补充检查更新说明并链接至 `docs/UPDATE.md`。

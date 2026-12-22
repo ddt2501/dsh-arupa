@@ -543,10 +543,20 @@ test('Config schema + client.js Tier 2「主动搭讪 · 边界与静音」：�
     const advTree = collect(renderTree())
     assert.equal(hookIdx, totalHooks, '展开高级配置后 Hook 数量必须严格恒等')
     assert.equal(advTree.text.includes('保存 JitRL 设置'), false)
-    assert.equal(advTree.text.includes('事实记忆（SQLite）'), true, '事实记忆看板应位于高级设置内')
+    assert.equal(advTree.text.includes('事实记忆（SQLite）'), false, '事实记忆看板已升格至白盒记忆库，不应再留在高级设置')
+    assert.equal(advTree.text.includes('启用 SQLite 事实记忆'), false, '事实记忆启停开关已移除（默认常开基石）')
     assert.equal(advTree.text.includes('proactive.impulseEngine'), false, '不应暴露原始配置键名')
     assert.equal(advTree.text.includes('时间脉冲节律'), false, 'legacy 模式下应隐藏引力引擎子项')
     assert.equal(advTree.options.some((o) => o.props?.value === 'semantic'), false, '未实装的 semantic 选项默认不应出现')
+
+    // 展开白盒记忆库：验证零 Hook 漂移
+    const wbBtn = advTree.buttons.find((b) => JSON.stringify(b.children ?? '').includes('白盒记忆库'))
+    assert.ok(wbBtn, '首屏应渲染默认折叠的白盒记忆库入口')
+    wbBtn.props.onClick()
+    const wbTree = collect(renderTree())
+    assert.equal(hookIdx, totalHooks, '展开白盒记忆库后 Hook 数量必须严格恒等')
+    assert.equal(wbTree.text.includes('LLM Wiki 白盒档案'), true)
+    assert.equal(wbTree.text.includes('事实记忆（SQLite）'), true)
 
     // 切换搭讪触发方式为引力引擎接管（active）：条件展开时间脉冲节律与执念势阱
     const findSelects = (node, out = []) => {

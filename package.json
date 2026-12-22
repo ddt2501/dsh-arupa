@@ -50,8 +50,8 @@
     "test:baseline": "node scripts/check-baseline.mjs"
   },
   "testBaseline": {
-    "tests": 719,
-    "pass": 718,
+    "tests": 721,
+    "pass": 720,
     "failures": [
       "30 天模拟：低能量日不硬说、但囤料；高能量日有料；cadence 不超频；不饿死"
     ],
