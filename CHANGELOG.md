@@ -2,6 +2,22 @@
 
 本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [2.3.0] - 2026-12-22 · 无相 · Arupa V2.3（脉冲星 / Pulsar）
+
+### 里程碑总览（双轨交叉审计 `0 P0 / 0 P1` 收口 · 默认开关维持关闭 · 零 GPU / 零额外 LLM）
+- **M1 · 时空交互拓扑 + 轮询无关 NHPP Cox / 双核 Hawkes + 衰减有效质量圆谐波**（`beta.1`–`beta.2` + `beta.9`）：`topology.js` / `impulse.js` / `clock.js`。
+- **M2 · SQLite v4 `memory_context` 128B 1-bit TCM 情境复现 + 严格单调 BM25 + 精确 IDF 余弦**（`beta.3`–`beta.6`）：`reinstatement.js` / `schema.js` / `retrieval.js`。
+- **M3 · 纯内存派生 `IDF²` 一跳 Term-RI 语义桥 + O(1) 抗 FTS5 触发器 `activeRevision()` + Water-Filling + 2s 单调读租约**（`beta.7` + `beta.9`）：`semantic-bridge.js` / `store.js`。
+- **M4 · 尖点突变双势阱滞后 + Log-Euclidean SPD 正/负独立测地线球 Rank-8 黎曼度规**（`beta.8` + `beta.9`）：`double-well.js` / `metric.js`。
+
+### PR #36 交叉审计 P2 收口
+- **P2-1（检索器缓存即时释放）**：`LatentMemoryRetriever` 新增 `releaseCaches()`，`latent-runtime.js` 通过 `WeakRef` 追踪已创建检索器并在 `syncConfigState()` / 关闭分支同步清理 `_lastBridgeRef` / `_vecCache` / `_projCache`。
+- **P2-2（回滚安全修订签名）**：`store.js` 将 `contentRevision++` 严格延迟至最外层 `tx()` 的 `COMMIT` 成功后，并在 `ROLLBACK` 路径补偿 SQLite 不回退的 `total_changes()` 增量，消除失败事务假阳性重建。
+- **P2-3 & P2-8（读租约与精确时间边界）**：`refreshVault()` 改为扫描完成后打单调租约戳（含错误路径退避与非负 `elapsed >= 0` 防护）；`updateHarmonic()` 收紧精确边界 `nowMs >= 8.64e15`。
+- **P2-4（`same-ms` 回退计数一致）**：`clock.js` `stepMonotonicWallClock` 在 `same-ms` 重放时保留 `rollbackStreak`，`double-well.js` 与 `topology.js` 语义对齐。
+- **文档与品牌同步（P2-5 / P2-6 / P2-7 / P2-9）**：更新 `metric.js` 头注释、`RESEARCH-V2.3-PULSAR.md` §3.5（补充 Log-Euclidean SPD 独立测地线球说明，`MAX_TOTAL_CURVATURE=4.0` 保留为旧别名）、`DETAIL*.md` / `README*.md` / `lib/client.js` Hero Banner 至 **Arupa 2.3（脉冲星 / Pulsar）**，刷新 `package.json` `testBaseline`。
+- **迁移与突发说明**：旧版缺少 `harmonic.mass` 的状态按跨度与样本数近似推算（随 `τ=30d` 指数收敛至原生有效质量）；Eckner 30 分钟槽下 24.5 分钟突发（49 条 / 30s）约增 `0.82` 有效质量（相对 `W ≈ 19.3` 约 `4%`，分量漂移 `< 0.10`）。
+
 ## [2.3.0-beta.9] - 2026-12-22 · 无相 · Arupa V2.3 Beta 9（文献驱动 6 项结构性收口）
 
 ### 优化与加固（预发行版，默认开关维持关闭，零 SQLite Schema 变更）
