@@ -402,8 +402,9 @@ test('Step 2.5: client UI 零新增 Hook 且支持保存 promptMode / selfUttera
       if (Array.isArray(n.children)) n.children.forEach(walk)
     }
     walk(tree)
-    assert.ok(heroText.includes('无相 · Arupa'), '设置页顶部应渲染无版本号的常青 Arupa Hero 版头')
-    assert.ok(!heroText.includes('2.3') && !heroText.includes('脉冲星'), 'Hero 版头不应硬编码版本号或发行代号')
+    assert.ok(heroText.includes('无相 · Arupa'), '设置页顶部应渲染无版本号的 Arupa Hero 版头')
+    assert.ok(heroText.includes('脉冲星 / Pulsar'), 'Hero 版头应保留天体发行代号（脉冲星 / Pulsar）')
+    assert.ok(!heroText.includes('2.3'), 'Hero 版头不应硬编码版本号')
     assert.ok(svgs.some((s) => String(s.props?.['aria-label'] ?? '').includes('星环')), 'Hero 版头应包含星环 SVG')
     assert.ok(states[12] === null || typeof states[12] === 'object', 'states[12] presenceView 槽位不得漂移')
 

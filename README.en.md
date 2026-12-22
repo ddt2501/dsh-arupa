@@ -2,7 +2,7 @@
 
 # Arupa · 无相
 
-[中文](README.md) · English · `v2.3.0` · MIT · [GitHub](https://github.com/ddt2501/dsh-arupa) · [Gitee](https://gitee.com/hamapiface/dsh-arupa)
+[中文](README.md) · English · [Latest Release](https://github.com/ddt2501/dsh-arupa/releases/latest) · MIT · [GitHub](https://github.com/ddt2501/dsh-arupa) · [Gitee](https://gitee.com/hamapiface/dsh-arupa)
 
 > "All phenomena are beyond verbalized nature." (*Yogācārabhūmi-śāstra*)  
 > Replaces 3,000-word roleplay prompts with a **1024D model-free latent manifold (0 VRAM)** so persona emerges from lived memory, not scripted adjectives.
@@ -23,6 +23,14 @@ dsh plugin --profile web add github:ddt2501/dsh-arupa
 ```
 
 > **DSH Desktop**: The standalone `dsh` CLI does not manage the Electron `desktop` profile directly. Add the repo URL from the Desktop UI (**Plugins → Add plugin**) or paste the prompt above to your local Agent.
+
+### Check for Updates (Read-only, Agent-Universal)
+
+```powershell
+node RUNTIME/scripts/check-update.mjs --json
+```
+
+Queries GitHub Releases first and automatically falls back to Gitee on failure or timeout. Zero external dependencies, strictly read-only, never touches your persona memory files. See [docs/UPDATE.md](docs/UPDATE.md) for the safe in-place upgrade checklist and universal Agent prompt.
 
 ### 30-Second Quick Start
 

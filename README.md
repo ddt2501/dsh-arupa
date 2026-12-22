@@ -2,7 +2,7 @@
 
 # 无相 · Arupa
 
-中文 · [English](README.en.md) · `v2.3.0` · MIT · [GitHub](https://github.com/ddt2501/dsh-arupa) · [Gitee](https://gitee.com/hamapiface/dsh-arupa)
+中文 · [English](README.en.md) · [Latest Release](https://github.com/ddt2501/dsh-arupa/releases/latest) · MIT · [GitHub](https://github.com/ddt2501/dsh-arupa) · [Gitee](https://gitee.com/hamapiface/dsh-arupa)
 
 > 「凡有所相，皆为虚妄。」——《瑜伽师地论》：一切法离言自性。  
 > 用 **1024 维无模型潜态流形（0 显存）** 替代三千字提示词扮演，让 AI 人格凭真实记忆自然显影。
@@ -23,6 +23,14 @@ dsh plugin --profile web add github:ddt2501/dsh-arupa
 ```
 
 > **Desktop 桌面版**：独立 `dsh` CLI 不直接管理 Electron `desktop` profile。请在桌面端「插件 → 添加插件」填入仓库地址，或直接把上方提示词发给本机 Agent。
+
+### 检查更新（通用只读，任意 Agent 适用）
+
+```powershell
+node RUNTIME/scripts/check-update.mjs --json
+```
+
+默认优先查询 GitHub Releases，失败或超时自动回退 Gitee；零外部依赖、纯只读、不改动人格记忆文件。完整升级清单与可复制的 Agent 升级提示词见 [docs/UPDATE.md](docs/UPDATE.md)。
 
 ### 装完 30 秒上手
 

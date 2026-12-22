@@ -510,6 +510,7 @@ test('Config schema + client.js Tier 2「主动搭讪 · 边界与静音」：�
     assert.equal(first.checkboxes[1].props.checked, false)
     assert.equal(first.checkboxes[2].props.checked, false)
     assert.equal(first.text.includes('保存 JitRL 设置'), false, 'JitRL 独立设置块已移除')
+    assert.equal(first.text.includes('事实记忆（SQLite）'), false, '事实记忆看板默认应收折进高级设置')
 
     // Tier 2 新增两项：allowGroupChat（index 1）、paused（index 2）+ excludeSessions textarea
     const allowGroupBox = first.checkboxes[1]
@@ -535,14 +536,36 @@ test('Config schema + client.js Tier 2「主动搭讪 · 边界与静音」：�
       { op: 'set', path: ['proactive', 'excludeSessions'], value: ['custom-preset', 'sess-prefix-'] },
     ])
 
-    // 展开高级设置：确认无 JitRL 设置按钮，且默认 lexical 时不展示未实装的 semantic 选项
+    // 展开高级设置：确认无 JitRL 设置按钮、事实记忆看板可见、无原始键名、默认隐藏 semantic 与引力子项
     const advBtn = afterExternal.buttons.find((b) => JSON.stringify(b.children ?? '').includes('高级配置与运维'))
     assert.ok(advBtn)
     advBtn.props.onClick()
     const advTree = collect(renderTree())
     assert.equal(hookIdx, totalHooks, '展开高级配置后 Hook 数量必须严格恒等')
     assert.equal(advTree.text.includes('保存 JitRL 设置'), false)
+    assert.equal(advTree.text.includes('事实记忆（SQLite）'), true, '事实记忆看板应位于高级设置内')
+    assert.equal(advTree.text.includes('proactive.impulseEngine'), false, '不应暴露原始配置键名')
+    assert.equal(advTree.text.includes('时间脉冲节律'), false, 'legacy 模式下应隐藏引力引擎子项')
     assert.equal(advTree.options.some((o) => o.props?.value === 'semantic'), false, '未实装的 semantic 选项默认不应出现')
+
+    // 切换搭讪触发方式为引力引擎接管（active）：条件展开时间脉冲节律与执念势阱
+    const findSelects = (node, out = []) => {
+      if (!node || typeof node !== 'object') return out
+      if (Array.isArray(node)) { node.forEach((c) => findSelects(c, out)); return out }
+      if (typeof node.type === 'function') { return findSelects(node.type({ ...(node.props ?? {}), children: node.children }), out) }
+      if (node.type === 'select') out.push(node)
+      if (Array.isArray(node.children)) node.children.forEach((c) => findSelects(c, out))
+      return out
+    }
+    const impulseSelect = findSelects(renderTree()).find((s) =>
+      Array.isArray(s.children) && s.children.some((o) => String(o?.children?.[0] ?? '').includes('引力引擎接管')),
+    )
+    assert.ok(impulseSelect, '高级设置中应存在搭讪触发方式下拉')
+    impulseSelect.props.onChange({ target: { value: 'active' } })
+    const advActiveTree = collect(renderTree())
+    assert.equal(hookIdx, totalHooks, '展开引力子项后 Hook 数量必须严格恒等')
+    assert.equal(advActiveTree.text.includes('时间脉冲节律'), true, '非 legacy 模式应展开时间脉冲节律')
+    assert.equal(advActiveTree.text.includes('启用执念势阱'), true, '非 legacy 模式应展开执念势阱开关')
   } finally {
     globalThis.window = prevWindow
   }
