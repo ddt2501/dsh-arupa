@@ -244,9 +244,9 @@ function baseState(over = {}) {
   writeFileSync(join(home, 'feishu-plugin', 'state.json'), JSON.stringify({
     version: 1,
     threads: {
-      old: { sessionId: 'sess-old', chatId: 'oc_same', anchorMessageId: 'om_anchor_old', createdAt: 1 },
-      mid: { sessionId: 'sess-mid', chatId: 'oc_same', anchorMessageId: 'om_anchor_mid', createdAt: 2 },
-      new: { sessionId: 'sess-new', chatId: 'oc_same', anchorMessageId: 'om_anchor_new', createdAt: 3 },
+      old: { sessionId: 'sess-old', chatId: 'oc_same', anchorMessageId: 'om_anchor_old', chat_type: 'p2p', createdAt: 1 },
+      mid: { sessionId: 'sess-mid', chatId: 'oc_same', anchorMessageId: 'om_anchor_mid', chat_type: 'p2p', createdAt: 2 },
+      new: { sessionId: 'sess-new', chatId: 'oc_same', anchorMessageId: 'om_anchor_new', chat_type: 'p2p', createdAt: 3 },
     },
     // ⚠️ roots 的**插入顺序** = 时间顺序 ⇒ 最后一个是最近的用户消息
     roots: {
@@ -289,7 +289,7 @@ function baseState(over = {}) {
     const home = mkdtempSync(join(tmpdir(), 'dsh-home-reply-'))
     mkdirSync(join(home, 'feishu-plugin'), { recursive: true })
     writeFileSync(join(home, 'feishu-plugin', 'state.json'), JSON.stringify({
-      threads: { t: { sessionId: 'sess-x', chatId: 'oc_c', anchorMessageId: 'om_a', createdAt: 1 } },
+      threads: { t: { sessionId: 'sess-x', chatId: 'oc_c', anchorMessageId: 'om_a', chat_type: 'p2p', createdAt: 1 } },
       roots: { om_latest: 't' },
     }), 'utf8')
 
@@ -328,7 +328,7 @@ function baseState(over = {}) {
     const home = mkdtempSync(join(tmpdir(), 'dsh-home-fb-'))
     mkdirSync(join(home, 'feishu-plugin'), { recursive: true })
     writeFileSync(join(home, 'feishu-plugin', 'state.json'), JSON.stringify({
-      threads: { t: { sessionId: 'sess-x', chatId: 'oc_c', anchorMessageId: 'om_a', createdAt: 1 } },
+      threads: { t: { sessionId: 'sess-x', chatId: 'oc_c', anchorMessageId: 'om_a', chat_type: 'p2p', createdAt: 1 } },
       roots: { om_latest: 't' },
     }), 'utf8')
 
@@ -365,7 +365,7 @@ function baseState(over = {}) {
   mkdirSync(join(homeEnv, 'feishu-plugin'), { recursive: true })
   writeFileSync(join(homeEnv, 'feishu-plugin', 'state.json'), JSON.stringify({
     version: 1,
-    threads: { 't-env': { sessionId, chatId: 'oc_env', anchorMessageId: 'om_anchor_env', createdAt: 1 } },
+    threads: { 't-env': { sessionId, chatId: 'oc_env', anchorMessageId: 'om_anchor_env', chat_type: 'p2p', createdAt: 1 } },
     roots: { om_env: 't-env' },
     sessionThreads: { [sessionId]: ['t-env'] },
   }), 'utf8')

@@ -51,8 +51,10 @@ async function runDelivery({ feishuEnabled, feishuSucceeds, chatId }) {
   //    （用户：「你应该发到会话里，如果有多个会话，就发到最近一次用户活跃的会话里」）
   const dshHome = join(dir, 'home')
   const feishuDir = join(dshHome, 'feishu-plugin')
+  const imDir = join(dshHome, 'dsh-im-connect')
   const { mkdirSync } = await import('node:fs')
   mkdirSync(feishuDir, { recursive: true })
+  mkdirSync(imDir, { recursive: true })
   writeFileSync(join(feishuDir, 'state.json'), JSON.stringify({
     version: 1,
     threads: chatId
@@ -61,6 +63,16 @@ async function runDelivery({ feishuEnabled, feishuSucceeds, chatId }) {
     // roots 的插入顺序 = 时间顺序 ⇒ 最后一个 = 最近的用户消息
     roots: chatId ? { om_user_msg_latest: 't1' } : {},
   }), 'utf8')
+  writeFileSync(join(imDir, 'sessions.json'), JSON.stringify(chatId ? {
+    [`feishu_mock:dm:${chatId}`]: {
+      sessionId: 'session-feishu',
+      channel: 'feishu_mock',
+      kind: 'dm',
+      chatId,
+      agentPreset: 'im-group',
+      updatedAt: 1,
+    },
+  } : {}), 'utf8')
 
   writeFileSync(statePath, JSON.stringify({
     energy: 0.7,

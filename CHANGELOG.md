@@ -6,9 +6,9 @@
 
 ### 新增与优化
 - **投递范围策略 (`proactive.targetScope`, volatile，默认 `no-group`)**：
-  - 新增纯分类器 `lib/proactive/target-scope.js`，支持四档：`no-group`（排除群聊与 Peer 接力会话，自动顺延最近私聊/桌面会话，推荐默认）、`dm-only`（仅 IM 私聊）、`desktop-only`（仅桌面/Web 端且禁用飞书直发旁路）、`all`（全部顶层会话含群聊）；运行期群聊线索使用 `WeakSet` 记录（兼容冻结 agent 对象）。
-  - `lib/proactive/index.js` 在宽限期、全局串行锁与 NHPP 时钟推进之前执行范围过滤，拿到锁后热复核 `liveScope`；`maybeGather`（囤料与执念筹备 notice）在所有策略下均强制跳过群聊会话。
-  - `lib/proactive/feishu.js` 的 `findLatestUserThread` 支持 `allowGroup: false` 向前回溯跳过群 thread，`trySendToFeishu` 遵守 `targetScope`。
+  - 新增纯分类器 `lib/proactive/target-scope.js`，支持四档：`no-group`（排除群聊与未确认 IM 会话，自动顺延最近私聊/桌面会话，推荐默认）、`dm-only`（仅 IM 私聊）、`desktop-only`（仅桌面/Web 端且禁用飞书直发旁路）、`all`（全部顶层会话含群聊）；权威依据读取 `dsh-im-connect/sessions.json` 的真实 `kind`（mtime 缓存，避免将共享 `agentPreset: "im-group"` 的真实飞书私聊误判为群聊），无绑定或无标记 IM 会话归为 `im-unknown` 并 fail-closed 拦截；运行期群聊线索使用 `WeakSet` 记录（兼容冻结 agent 对象）。
+  - `lib/proactive/index.js` 在宽限期、全局串行锁、LLM 生成后投递前与 `maybeGather` 四处刷新 `sessionKind` 与 `liveScope`；`maybeGather`（囤料与执念筹备 notice）在所有策略下均强制跳过群聊及 `im-unknown` 会话；`trySendToFeishu` 返回 `target-scope-blocked` 时直接中止、不回落 `agent.followup`。
+  - `lib/proactive/feishu.js` 结合 `dsh-im-connect/sessions.json` 解析无标记真实 `feishu-plugin/state.json` thread；`findLatestUserThread` 默认 `allowGroup: false` 且 `trySendToFeishu` 默认 `targetScope: 'no-group'`（fail-closed：仅放行已确认 DM，跳过群聊及未知类型）。
 - **UI 设置页分层优化 (`lib/client.js`，零新增 React Hook、零破坏 Tier 1 索引 `0..7`)**：
   - 在 Tier 2「事实记忆」下方新增轻量区块「主动搭讪 · 投递与静音」，包含 `投递范围` 四选一下拉与 `暂时静音主动搭讪`（复用既有 `proactive.paused`）开关及独立保存按钮。
 - **元数据 (`package.json`)**：版本升至 `2.3.3`。
