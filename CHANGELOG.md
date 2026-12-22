@@ -2,6 +2,17 @@
 
 本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [2.3.3] - 2026-12-22 · 主动搭讪投递范围（targetScope）与 Tier 2 边界设置区
+
+### 新增与优化
+- **投递范围策略 (`proactive.targetScope`, volatile，默认 `no-group`)**：
+  - 新增纯分类器 `lib/proactive/target-scope.js`，支持四档：`no-group`（排除群聊与 Peer 接力会话，自动顺延最近私聊/桌面会话，推荐默认）、`dm-only`（仅 IM 私聊）、`desktop-only`（仅桌面/Web 端且禁用飞书直发旁路）、`all`（全部顶层会话含群聊）；运行期群聊线索使用 `WeakSet` 记录（兼容冻结 agent 对象）。
+  - `lib/proactive/index.js` 在宽限期、全局串行锁与 NHPP 时钟推进之前执行范围过滤，拿到锁后热复核 `liveScope`；`maybeGather`（囤料与执念筹备 notice）在所有策略下均强制跳过群聊会话。
+  - `lib/proactive/feishu.js` 的 `findLatestUserThread` 支持 `allowGroup: false` 向前回溯跳过群 thread，`trySendToFeishu` 遵守 `targetScope`。
+- **UI 设置页分层优化 (`lib/client.js`，零新增 React Hook、零破坏 Tier 1 索引 `0..7`)**：
+  - 在 Tier 2「事实记忆」下方新增轻量区块「主动搭讪 · 投递与静音」，包含 `投递范围` 四选一下拉与 `暂时静音主动搭讪`（复用既有 `proactive.paused`）开关及独立保存按钮。
+- **元数据 (`package.json`)**：版本升至 `2.3.3`。
+
 ## [2.3.2] - 2026-12-22 · 修复 #39 / #40 / #41 与设置页旧版本号清理
 
 ### 修复与增强
