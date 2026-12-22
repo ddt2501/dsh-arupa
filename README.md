@@ -36,6 +36,10 @@ dsh plugin --profile web add github:ddt2501/dsh-arupa
 
 ![无相 · Arupa V2.3 架构全景图](docs/arupa-architecture.png)
 
+<p align="center">
+  <img src="docs/arupa-v23-pulsar-card.png" alt="无相 · Arupa V2.3 脉冲星理念卡片" width="680"/>
+</p>
+
 | 维度 | 传统提示词扮演 | 无相 · Arupa V2.3（脉冲星 / Pulsar） |
 |---|---|---|
 | **前缀开销** | 2,500–4,000 字设定小作文 | **~130 字 `CORE.md` 静态核（`-95.9%`）** |

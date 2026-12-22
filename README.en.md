@@ -36,6 +36,10 @@ dsh plugin --profile web add github:ddt2501/dsh-arupa
 
 ![Arupa V2.3 Architecture Overview](docs/arupa-architecture.png)
 
+<p align="center">
+  <img src="docs/arupa-v23-pulsar-card.png" alt="Arupa V2.3 Pulsar Poetic Card" width="680"/>
+</p>
+
 | Dimension | Traditional Roleplay Prompts | Arupa V2.3 · Pulsar |
 |---|---|---|
 | **Static Prefix** | 2,500–4,000 chars per turn | **~130-char `CORE.md` anchor (`-95.9%`)** |
