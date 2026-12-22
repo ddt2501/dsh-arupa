@@ -10,7 +10,9 @@
     - `allowGroupChat`（默认 `false`）：仅控制是否允许在群聊中主动搭讪；仅认标准字段（`header.chatType/chat_type/isGroup`）与运行期标准标记（`source.chatType/chat_type/isGroup`，`WeakSet` 记录，兼容冻结 agent 对象）；
     - `excludeSessions`（默认 `[]`）：通用排除规则列表，支持会话 ID/前缀、`agentPreset` 或标题关键词。
   - `lib/proactive/index.js` 在宽限期前、拿锁后、`maybeGather` 内与 LLM 生成后投递前四处重判边界；后台囤料与执念筹备 notice 始终跳过群聊与被排除会话；主动搭讪投递统一只走宿主会话（`agent.followup`），由所属 IM 渠道插件自行转发。
-- **UI 设置页分层优化 (`lib/client.js`，零新增 React Hook、零破坏 Tier 1 索引 `0..7`)**：
+- **UI 设置页精简与常青去版本号 (`lib/client.js`, `locale/*.json`, `assets/icon.svg`, `docs/arupa-banner.svg`, `docs/DETAIL*.md`)**：
+  - 移除 UI 版头、插件摘要、商店标题、图标/横幅与 `DETAIL*.md` 中的硬编码版本号与发行代号，统一为常青品牌 **无相 · Arupa**（版本号由宿主读取 `package.json` 展示，便于后续发版维护）。
+  - 首屏精简（零新增 React Hook）：Tier 1 仅保留运行模式、人格注入模式与 `专注 / Dev 协调模式`；原 7 项低频技术开关折叠至「高级配置与运维」并与「潜态引力搭讪」合并保存；事实记忆启停开关与检索策略合并收折（默认隐藏未实装的 `semantic` 选项，仅保留兼容）；移除默认开启的 JitRL 独立设置块（后端配置与默认值保持不变）。
   - 在 Tier 2「事实记忆」下方新增轻量区块「主动搭讪 · 边界与静音」，包含 `允许在群聊中主动搭讪`、`暂时静音主动搭讪`（复用既有 `proactive.paused`）与 `排除会话 / 预设（可选）` 多行规则框及独立保存按钮；`dirty.proactive` 纳入 `anyDirty` 防外部刷新覆盖。
 
 ### 移除与平滑迁移

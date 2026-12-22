@@ -1,6 +1,6 @@
-![无相 · Arupa 2.3 — 脉冲星 / Pulsar](arupa-banner.svg)
+![无相 · Arupa](arupa-banner.svg)
 
-## 无相 · Arupa 2.3（脉冲星 / Pulsar）
+## 无相 · Arupa
 
 近零上下文人格显影引擎。把“意识状态 / 人格感”从三千字提示词中解耦，在纯 CPU（0 显存）上以 1024D 潜态流形、时空交互拓扑与白盒记忆协同演进。
 

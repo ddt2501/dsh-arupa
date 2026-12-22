@@ -484,30 +484,36 @@ test('Config schema + client.js Tier 2「主动搭讪 · 边界与静音」：�
       const checkboxes = []
       const textareas = []
       const buttons = []
+      const options = []
+      let text = ''
       const walk = (n) => {
+        if (typeof n === 'string') { text += n; return }
         if (!n || typeof n !== 'object') return
         if (Array.isArray(n)) { n.forEach(walk); return }
         if (typeof n.type === 'function') { walk(n.type({ ...(n.props ?? {}), children: n.children })); return }
         if (n.type === 'input' && n.props?.type === 'checkbox') checkboxes.push(n)
         if (n.type === 'textarea') textareas.push(n)
         if (n.type === 'button') buttons.push(n)
+        if (n.type === 'option') options.push(n)
         if (Array.isArray(n.children)) n.children.forEach(walk)
       }
       walk(root)
-      return { checkboxes, textareas, buttons }
+      return { checkboxes, textareas, buttons, options, text }
     }
 
     const first = collect(renderTree())
     await new Promise((r) => setTimeout(r, 20))
     const totalHooks = hookIdx
     assert.equal(states[5] === null || Array.isArray(states[5]), true, 'states[5] 不得漂移')
-    assert.equal(first.checkboxes.length >= 11, true)
-    assert.equal(first.checkboxes[6].props.checked, false)
-    assert.equal(first.checkboxes[7].props.checked, false)
+    assert.equal(first.checkboxes.length, 3, '精简后首屏应仅保留 3 个高频开关（专注/Dev + 群聊开关 + 静音）')
+    assert.equal(first.checkboxes[0].props.checked, false)
+    assert.equal(first.checkboxes[1].props.checked, false)
+    assert.equal(first.checkboxes[2].props.checked, false)
+    assert.equal(first.text.includes('保存 JitRL 设置'), false, 'JitRL 独立设置块已移除')
 
-    // Tier 2 新增两项：allowGroupChat（倒数第 2）、paused（最后 1 个）+ excludeSessions textarea
-    const allowGroupBox = first.checkboxes[first.checkboxes.length - 2]
-    const pauseBox = first.checkboxes[first.checkboxes.length - 1]
+    // Tier 2 新增两项：allowGroupChat（index 1）、paused（index 2）+ excludeSessions textarea
+    const allowGroupBox = first.checkboxes[1]
+    const pauseBox = first.checkboxes[2]
     const exclArea = first.textareas[first.textareas.length - 1]
     assert.ok(allowGroupBox && pauseBox && exclArea)
     allowGroupBox.props.onChange({ target: { checked: true } })
@@ -518,7 +524,7 @@ test('Config schema + client.js Tier 2「主动搭讪 · 边界与静音」：�
     assert.equal(hookIdx, totalHooks, '重渲染 Hook 数量必须严格恒等')
     if (typeof onFormChange === 'function') onFormChange()
     const afterExternal = collect(renderTree())
-    assert.equal(afterExternal.checkboxes[afterExternal.checkboxes.length - 2].props.checked, true, 'dirty.proactive 须保护未保存草稿')
+    assert.equal(afterExternal.checkboxes[1].props.checked, true, 'dirty.proactive 须保护未保存草稿')
     const saveBtn = afterExternal.buttons.find((b) => Array.isArray(b.children) && b.children.includes('保存搭讪边界设置'))
     assert.ok(saveBtn)
     await saveBtn.props.onClick()
@@ -528,6 +534,15 @@ test('Config schema + client.js Tier 2「主动搭讪 · 边界与静音」：�
       { op: 'set', path: ['proactive', 'paused'], value: true },
       { op: 'set', path: ['proactive', 'excludeSessions'], value: ['custom-preset', 'sess-prefix-'] },
     ])
+
+    // 展开高级设置：确认无 JitRL 设置按钮，且默认 lexical 时不展示未实装的 semantic 选项
+    const advBtn = afterExternal.buttons.find((b) => JSON.stringify(b.children ?? '').includes('高级配置与运维'))
+    assert.ok(advBtn)
+    advBtn.props.onClick()
+    const advTree = collect(renderTree())
+    assert.equal(hookIdx, totalHooks, '展开高级配置后 Hook 数量必须严格恒等')
+    assert.equal(advTree.text.includes('保存 JitRL 设置'), false)
+    assert.equal(advTree.options.some((o) => o.props?.value === 'semantic'), false, '未实装的 semantic 选项默认不应出现')
   } finally {
     globalThis.window = prevWindow
   }

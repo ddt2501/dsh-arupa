@@ -482,14 +482,14 @@ test('plugin + client 端到端：apply 实时刷新 presence/shadow，设置页
       buttons.length = 0
       walk(renderedAdv)
       const retrieverSelect = selects.find((s) => s.props?.value === 'lexical')
-      const saveRetrBtn = buttons.find((b) => b.children?.[0] === '保存检索策略')
+      const saveRetrBtn = buttons.find((b) => b.children?.[0] === '保存事实记忆设置')
       assert.ok(retrieverSelect && saveRetrBtn, '展开高级面板后应展示 factMemory.retriever 下拉与保存按钮')
       retrieverSelect.props.onChange({ target: { value: 'latent' } })
       hookIdx = 0
       const renderedAdv2 = el.type(el.props)
       buttons.length = 0
       walk(renderedAdv2)
-      await buttons.find((b) => b.children?.[0] === '保存检索策略').props.onClick()
+      await buttons.find((b) => b.children?.[0] === '保存事实记忆设置').props.onClick()
       assert.deepEqual(mutations[1][1], { op: 'set', path: ['factMemory', 'retriever'], value: 'latent' })
     } finally {
       if (prevWindow === undefined) delete globalThis.window
