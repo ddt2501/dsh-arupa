@@ -211,7 +211,10 @@ test('M4.2: 反刷屏跨日时空供能门与极端时钟/数值稳定性', () =
   assert.equal(r1.rollbackStreak, 1)
   const r2 = stepDoubleWell(r1, { nowMs: T0 + 1000, tzOffsetMinutes: 0 })
   assert.equal(r2.rollbackStreak, 2)
-  const r3 = stepDoubleWell(r2, { nowMs: T0 + 2000, tzOffsetMinutes: 0, epDepth: 5, codeDensity: 0 })
+  // P2-4: same-ms 重放必须保留 rollbackStreak=2，不与 topology 分叉
+  const rSame = stepDoubleWell(r2, { nowMs: futurePoison.lastUpdateMs, tzOffsetMinutes: 0 })
+  assert.equal(rSame.rollbackStreak, 2, 'same-ms 重放不得清零 rollbackStreak')
+  const r3 = stepDoubleWell(rSame, { nowMs: T0 + 2000, tzOffsetMinutes: 0, epDepth: 5, codeDensity: 0 })
   assert.equal(r3.rollbackStreak, 0)
   assert.equal(r3.lastUpdateMs, T0 + 2000)
   assert.equal(r3.qualifiedDays, 0, '回退自愈当日不得因旧未来 lastFuelDayKey 虚增合格日')

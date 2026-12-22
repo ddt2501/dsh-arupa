@@ -616,6 +616,95 @@ test('M3.4b: O(1) activeRevision 抗 FTS5 触发器放大 + 跨连接写入检�
   }
 })
 
+test('M3.4c: PR #36 P2 收口（retriever 缓存即时释放 / 事务回滚签名不变 / 租约倒退不锁死）', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'dsh-arupa-pr36-p2-'))
+  const dbPath = join(tmp, 'mem.sqlite')
+  const stateDir = join(tmp, 'state')
+  const vaultDir = join(tmp, 'vault')
+  let store = null
+  try {
+    mkdirSync(stateDir, { recursive: true })
+    mkdirSync(join(vaultDir, '03-RELATIONSHIP'), { recursive: true })
+    writeFileSync(join(vaultDir, '03-RELATIONSHIP', 'seed.md'), '## 笔记\n- 种子项 alphaxxx betaxxx\n', 'utf8')
+    const now = Date.parse('2026-12-22T09:00:00Z')
+    store = openMemoryStore(dbPath)
+    const id1 = store.insert({
+      subject: 'user',
+      predicate: 'likes',
+      object: 'pour over yirgacheffe',
+      type: 'fact',
+      source_ref: 't/1',
+      quote: 'pour over yirgacheffe',
+      pinned: 0,
+    }, now)
+
+    // P2-1: syncConfigState() 关闭 semanticBridge 时必须立即释放已追踪检索器缓存
+    let bridgeEnabled = true
+    let monoClock = 10_000
+    const rt = createLatentRuntime({
+      stateDir,
+      vaultDir,
+      nowMonotonic: () => monoClock,
+      getMode: () => 'active',
+      isSemanticBridgeEnabled: () => bridgeEnabled,
+      getActiveFactDocs: () => store.listActiveGistTexts(),
+      getActiveFactRevision: () => store.activeRevision(),
+    })
+    const ret = rt.createRetriever()
+    ret.retrieve('yirgacheffe', store.listGists(), { now })
+    assert.ok(ret._lastBridgeRef !== null, '开启时检索器应持有语义桥引用')
+    assert.ok(ret._vecCache.size > 0, '开启时检索器应缓存向量')
+    bridgeEnabled = false
+    assert.deepEqual(rt.syncConfigState(), { released: true })
+    assert.equal(ret._lastBridgeRef, null, 'syncConfigState 必须即时清掉检索器 _lastBridgeRef')
+    assert.equal(ret._vecCache.size, 0, 'syncConfigState 必须即时清空检索器 _vecCache')
+    assert.equal(ret._projCache.stats().size, 0, 'syncConfigState 必须即时清空检索器 _projCache')
+
+    // P2-2: 失败/回滚的 insert 与 supersede 不得令 activeRevision 产生假阳性变化
+    const revBeforeFail = store.activeRevision()
+    store.db.exec(`
+      CREATE TRIGGER fail_insert_detail BEFORE INSERT ON memory_detail
+      WHEN NEW.quote = 'TRIGGER_FAIL'
+      BEGIN
+        SELECT RAISE(ABORT, 'injected rollback failure');
+      END;
+    `)
+    assert.throws(() => {
+      store.insert({
+        subject: 'user',
+        predicate: 'note',
+        object: 'will rollback',
+        type: 'fact',
+        source_ref: 't/fail',
+        quote: 'TRIGGER_FAIL',
+      }, now + 1000)
+    }, /injected rollback failure/)
+    assert.equal(store.activeRevision(), revBeforeFail, '回滚的 insert 不得改变 activeRevision')
+
+    assert.throws(() => {
+      store.supersede(id1, {
+        subject: 'user',
+        predicate: 'likes',
+        object: 'new value rollback',
+        type: 'fact',
+        source_ref: 't/fail2',
+        quote: 'TRIGGER_FAIL',
+      }, now + 2000)
+    }, /injected rollback failure/)
+    assert.equal(store.activeRevision(), revBeforeFail, '回滚的 supersede 不得改变 activeRevision')
+
+    // P2-3: 单调时钟意外倒退（elapsed < 0）不得永久钉死读租约
+    const m0 = rt.getSeedManifold()
+    writeFileSync(join(vaultDir, '03-RELATIONSHIP', 'seed.md'), '## 笔记\n- 新种子项 gammaxxx deltaxxx\n', 'utf8')
+    monoClock = 5_000 // 小于 lastVaultScanMono (10_000)
+    const mAfterBack = rt.refreshVault()
+    assert.notEqual(mAfterBack, m0, '时钟倒退时 elapsed < 0 不得永久钉死 Vault 读租约')
+  } finally {
+    try { store?.close() } catch { /* ignore */ }
+    cleanup(tmp)
+  }
+})
+
 test('M3.5: 1,200 文档规模编译耗时与有界词表护栏', () => {
   const docs = []
   for (let i = 0; i < 1000; i++) {

@@ -1,8 +1,8 @@
-![Arupa V2.2 — Nova](docs/arupa-banner.svg)
+![Arupa V2.3 — Pulsar](docs/arupa-banner.svg)
 
 # Arupa · 无相
 
-[中文](README.md) · English · `v2.2.0` · MIT · [GitHub](https://github.com/ddt2501/dsh-arupa) · [Gitee](https://gitee.com/hamapiface/dsh-arupa)
+[中文](README.md) · English · `v2.3.0` · MIT · [GitHub](https://github.com/ddt2501/dsh-arupa) · [Gitee](https://gitee.com/hamapiface/dsh-arupa)
 
 > "All phenomena are beyond verbalized nature." (*Yogācārabhūmi-śāstra*)  
 > Replaces 3,000-word roleplay prompts with a **1024D model-free latent manifold (0 VRAM)** so persona emerges from lived memory, not scripted adjectives.
@@ -34,14 +34,18 @@ dsh plugin --profile web add github:ddt2501/dsh-arupa
 
 ## Core Idea
 
-![Arupa V2.2 Architecture Overview](docs/arupa-architecture.png)
+![Arupa V2.3 Architecture Overview](docs/arupa-architecture.png)
 
-| Dimension | Traditional Roleplay Prompts | Arupa V2.2 · Nova |
+<p align="center">
+  <img src="docs/arupa-v23-pulsar-card.png" alt="Arupa V2.3 Pulsar Poetic Card" width="680"/>
+</p>
+
+| Dimension | Traditional Roleplay Prompts | Arupa V2.3 · Pulsar |
 |---|---|---|
 | **Static Prefix** | 2,500–4,000 chars per turn | **~130-char `CORE.md` anchor (`-95.9%`)** |
-| **State Representation** | Prose mood instructions | **1024D model-free manifold (`6h / 5d / 60d` · 0 VRAM)** |
-| **Sampling Influence** | Rewrites system prompt | **4 objective channels** (retrieval gravity / tail priming / self-utterance slices / outreach resonance) |
-| **Proactive Outreach** | Random dice rolls / blind background stashing | **Dual-track latent gravity (decoherence impulse + 4-state obsession well, spoiler-sealed)** |
+| **State Representation** | Prose mood instructions | **1024D manifold + double-well hysteresis + Log-Euclidean Rank-8 metric (0 VRAM)** |
+| **Memory Association** | Flat keywords / external vector DB | **SQLite v4 128B 1-bit TCM reinstatement + in-memory `IDF²` Term-RI bridge** |
+| **Proactive Outreach** | Random dice rolls / blind background stashing | **Polling-invariant NHPP Cox + dual-kernel Hawkes + decayed effective-mass harmonics + obsession well** |
 | **Boundaries & Privacy** | Opaque scoring | **Local SQLite + readable Markdown, zero scoring on presence, instant `/dev` mute** |
 
 Full architecture, verified metrics & rollback guide → [`docs/ARUPA-2.0-GUIDE.md`](docs/ARUPA-2.0-GUIDE.md) (ZH)

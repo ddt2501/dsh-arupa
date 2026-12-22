@@ -402,8 +402,8 @@ test('Step 2.5: client UI 零新增 Hook 且支持保存 promptMode / selfUttera
       if (Array.isArray(n.children)) n.children.forEach(walk)
     }
     walk(tree)
-    assert.ok(heroText.includes('无相 · Arupa 2.2'), '设置页顶部应渲染 Arupa 2.2 Nova Hero 版头')
-    assert.ok(heroText.includes('新星 / Nova'), 'Hero 版头应标注新星 / Nova 代号')
+    assert.ok(heroText.includes('无相 · Arupa 2.3'), '设置页顶部应渲染 Arupa 2.3 Pulsar Hero 版头')
+    assert.ok(heroText.includes('脉冲星 / Pulsar'), 'Hero 版头应标注脉冲星 / Pulsar 代号')
     assert.ok(svgs.some((s) => String(s.props?.['aria-label'] ?? '').includes('星环')), 'Hero 版头应包含星环 SVG')
     assert.ok(states[12] === null || typeof states[12] === 'object', 'states[12] presenceView 槽位不得漂移')
 

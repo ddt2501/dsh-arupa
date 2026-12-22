@@ -873,4 +873,15 @@ test('P2-B & P2-C: 异常未来时间戳 3 次回退自愈 + 极短 1–4 字用
   }
   terse = stepTopologyOnUserTurn(terse, { nowMs: t0 + 20 * 120_000, textLength: 1, tzOffsetMinutes: 480 })
   assert.ok(terse.lastWithdrawZ < 1.2, `1–4 字常态用户骤降至 1 字不应误触退缩门: z=${terse.lastWithdrawZ}`)
+
+  // P2-8: 不传 tzOffsetMinutes 时精确边界 8.64e15 亦不得污染 harmonic.mass / coeffs
+  let matureH = createInitialTopologyState()
+  for (let d = 0; d < 25; d++) {
+    matureH = stepTopologyOnUserTurn(matureH, { nowMs: t0 + d * 86_400_000, textLength: 16, tzOffsetMinutes: 480 })
+  }
+  const hMassBefore = matureH.harmonic.mass
+  const hCoeffsBefore = [...matureH.harmonic.coeffs]
+  const afterEdgeNoTz = stepTopologyOnUserTurn(matureH, { nowMs: 8.64e15, textLength: 16 })
+  assert.equal(afterEdgeNoTz.harmonic.mass, hMassBefore, '精确边界 8.64e15（无 tz）不得重置 harmonic.mass')
+  assert.deepEqual(afterEdgeNoTz.harmonic.coeffs, hCoeffsBefore, '精确边界 8.64e15（无 tz）不得篡改谐波系数')
 })
