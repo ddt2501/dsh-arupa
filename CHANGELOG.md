@@ -2,6 +2,22 @@
 
 本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [2.3.0-beta.9] - 2026-12-22 · 无相 · Arupa V2.3 Beta 9（文献驱动 6 项结构性收口）
+
+### 优化与加固（预发行版，默认开关维持关闭，零 SQLite Schema 变更）
+- **M4 Log-Euclidean SPD 李代数度规与正/负独立测地线球 (`lib/latent/metric.js` / `lib/latent-runtime.js` / `lib/latent/index.js`)**：依据 Arsigny et al. (*SIMAX* 2007)，以切空间对数参数 `η_k` 参数化主轴并派生 `w_k = expm1(η_k)`（主轴与 `latent-metric.json` 同步存储 `{ eta, w, lastDay, vec }` 及 `rollbackStreak`）。正/负切空间各自限秩 `<= 4`（总秩 `<= 8`），独立投影至测地线 L2 球 `B_2(R_+ = ln 3 ≈ 1.0986)` 与 `B_2(R_- = ln 10 ≈ 2.3026)`，从定理上保证 `λ_min(G) >= 0.10` 且彻底消除跨极性预算饥饿（4 条满额禁忌轴存在时正向轴仍可正常晋升）；**显式旧版有损迁移**：同符号轴数 `> 4` 时按 `|η|` 降序（稳定保序）保留前 4 条并丢弃多余弱轴，再经双遍 MGS 与测地线球投影；**晋升后验核验**：仅当新晋升轴真实通过正交化与球投影存活才递增 `revision` 并返回 `promoted: true`；遥测追加 `posGeoNorm` / `negGeoNorm`；保留 `MAX_TOTAL_CURVATURE` 为旧版兼容别名。
+- **M3 O(1) 抗 FTS5 触发器 `activeRevision()` (`lib/memory/store.js`)**：以 `PRAGMA data_version`（跨连接/跨进程写入）+ 显式 `contentRevision`（`insert` / `supersede` / 活跃态→归档 `archiveById` / 归档→活跃 `setPinnedById` / 产生归档跃迁的 `decayBatch`）+ `total_changes() - nonContentDelta`（绕过 store 的原生 SQL 写入）取代全表 SHA-256 扫描。`reinforceById` / 活跃行 `setPinnedById` / 0 归档 `decayBatch` / `setContextSig` / `deleteContextSig` 通过实测 `total_changes()` 差值精确抵消 SQLite FTS5 `AFTER UPDATE` 触发器放大写入（实测 `+9` / `+1`），重复召回签名严格不变；对齐 `listActiveGistTexts()` 的 `COALESCE(status, 'active') != 'archived'`。
+- **统一物理墙钟清洗与 3 次回退仲裁 (`lib/latent/clock.js` / `topology.js` / `double-well.js` / `metric.js`)**：零 `node:*`。自然日键与昼夜浮点小时始终由原始物理墙钟派生（绝不由逻辑计数器修改日期）；受单调时钟守卫（Kulkarni et al., *OPODIS* 2014）启发的连续 3 次回退仲裁统一接入 `topology.js`、`double-well.js` 与 `metric.js`（`metric.lastDay` 连续 3 次回退自愈并清理异常未来 `axis.lastDay` 与 `candidate.days`）。
+- **M1 衰减有效质量圆谐波核 (`lib/latent/topology.js` / `lib/latent/index.js`)**：依据 Eckner (2017) 与 Mardia & Jupp (2000)，引入有效质量 `mass`、`CIRCADIAN_SLOT_MS = 30 min`、`CIRCADIAN_MIN_MASS = 1.5` 与 `α = m_add / W_next`。20 秒连发 20 条仍保持未成熟（`mass < 1.5`）；14 天白天历史后单小时 180 条凌晨刷屏新增质量 `<= 2.0` 且不翻转白天峰；30 天静默单条冲击权重严格随既有 `W` 缩放（重度成熟 `W ≈ 75` 约 `3.5%`、稳态每天 1 条 `W ≈ 17` 约 `13–16%`、稀疏 2 天 `W ≈ 2` 约 `> 50%`）。**显式旧版迁移**：缺失 `mass` 的旧状态按跨度与样本数确定性推算。
+- **M3 Max-Min Fair Water-Filling 词元预算与去 `sourcePage` (`lib/latent/semantic-bridge.js`)**：依据 Bertsekas & Gallager (1992)，按清洗去重后的实际入队汉字 bigram 数 `|H|` 动态让渡空闲槽位（纯英文 `48/48`、纯中文 `48/48`、50 英文 + 单停用汉字仍 `48/48`、双侧充足 `24 + 24`）；移除 `normalizeDocInput` 对 `sourcePage` 的拼接避免无关文档虚连。
+- **M3 Vault 2 秒单调读租约、设置即时释放与 M4 v1 联想对齐 (`lib/latent-runtime.js` / `lib/index.js` / `lib/latent/actuators.js`)**：`refreshVault()` 基于 `performance.now()` 实施 2 秒单调读租约（`force: true` 可绕过）；新增 `syncConfigState()` 并接入 `settings/document-updated`（切 `off` 或关闭 `semanticBridge` 时先失效元数据再立即释放内存，并在 `getSemanticBridge` 编译返回前复核防在途竞态）；`selectAssociativePriming` (v1) 启用度规时对齐 `positiveOnly: true` + `av.scale`，未启用时与 v2.2 平直余弦逐位一致。
+- **元数据 (`package.json`)**：版本升至 `2.3.0-beta.9`。
+
+### 验证
+- 定向与契约测试（9 文件）：`57/57 PASS`；全量基线 `npm run test:baseline`：`EXIT 0`（`tests=712, pass=711, fail=1` 已知红，0 新增失败）；
+- `npm pack --dry-run`：`2.3.0-beta.9 / 198 files / 1.3 MB`（已含 `lib/latent/clock.js`，零 `archive/` 或 `scripts/`），隐私扫描 `PRIVACY_HITS=0`；
+- 内部零人设只读 L3 Diff 审计（`arupa_v23_beta9_auditor`）：`PASS (0 P0 / 0 P1)`。
+
 ## [2.3.0-beta.8] - 2026-12-22 · 无相 · Arupa V2.3 Beta 8（M4 尖点突变双势阱滞后与 Rank-8 正定黎曼度规）
 
 ### 新增与加固（默认关闭 `latent.nonlinearDynamics: false`，零 GPU、零 LLM、零 SQLite Schema 变更）

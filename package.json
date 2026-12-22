@@ -1,6 +1,6 @@
 {
   "name": "dsh-doubao-memory",
-  "version": "2.3.0-beta.8",
+  "version": "2.3.0-beta.9",
   "description": "无相 · Arupa 2.3（代号 脉冲星 / Pulsar）：双层记忆（SQLite v4 + Wiki）× 无模型 1024 维潜态住相（0 显存 / 星云环可视化 / 尾部瞬态注入）× 时空交互拓扑 NHPP 主动搭讪 + 128B 1-bit TCM 情境复现 + 纯内存 IDF² Term-RI 语义桥 + 双势阱滞后与 Rank-8 黎曼度规 + 工具式按需召回 + Wiki 四相 + 末那识。",
   "type": "module",
   "main": "lib/index.js",

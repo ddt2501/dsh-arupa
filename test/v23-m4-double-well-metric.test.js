@@ -18,7 +18,10 @@ import { join } from 'node:path'
 import {
   LATENT_DIM,
   MAX_METRIC_RANK,
-  MAX_TOTAL_CURVATURE,
+  METRIC_MAX_POS_RANK,
+  METRIC_MAX_NEG_RANK,
+  METRIC_POS_RADIUS,
+  METRIC_NEG_RADIUS,
   DW_A_INIT,
   createInitialLatentState,
   createInitialDoubleWellState,
@@ -302,12 +305,16 @@ test('M4.3: 低秩正定黎曼度规三项守恒律与三道客观过滤门（0%
     }
   }
 
-  // 三项代数守恒律严格核验
+  // Log-Euclidean SPD 正/负独立测地线球守恒律严格核验
   assert.ok(metric.axes.length > 0 && metric.axes.length <= MAX_METRIC_RANK, `秩须 <= 8，实得 ${metric.axes.length}`)
-  let sumAbs = 0
+  const initPosAxes = metric.axes.filter((a) => a.eta > 0)
+  const initNegAxes = metric.axes.filter((a) => a.eta < 0)
+  assert.ok(initPosAxes.length <= METRIC_MAX_POS_RANK, `正向秩须 <= 4，实得 ${initPosAxes.length}`)
+  assert.ok(initNegAxes.length <= METRIC_MAX_NEG_RANK, `负向秩须 <= 4，实得 ${initNegAxes.length}`)
   for (let i = 0; i < metric.axes.length; i++) {
     const ax = metric.axes[i]
-    sumAbs += Math.abs(ax.w)
+    assert.ok(Number.isFinite(ax.eta), '主轴必须携带有限李代数参数 eta')
+    assert.ok(Math.abs(ax.w - Math.expm1(ax.eta)) < 1e-4, `派生权重 w=${ax.w} 必须严格等于 expm1(eta)=${Math.expm1(ax.eta)}`)
     assert.ok(ax.w >= -0.90 && ax.w <= 2.0)
     assert.ok(Math.abs(dot(ax.vec, eId)) < 1e-12, `身份正交泄露过大: ${Math.abs(dot(ax.vec, eId))}`)
     assert.ok(Math.abs(dot(ax.vec, ax.vec) - 1) < 1e-12, '主轴必须为单位向量')
@@ -315,7 +322,9 @@ test('M4.3: 低秩正定黎曼度规三项守恒律与三道客观过滤门（0%
       assert.ok(Math.abs(dot(ax.vec, metric.axes[j].vec)) < 1e-12, '主轴间必须严格正交')
     }
   }
-  assert.ok(sumAbs <= MAX_TOTAL_CURVATURE + 1e-9, `总曲率范数须 <= 4.0，实得 ${sumAbs}`)
+  const telCheck = getMetricTelemetry(metric, { enabled: true, active: true })
+  assert.ok(telCheck.posGeoNorm <= METRIC_POS_RADIUS + 1e-3, `posGeoNorm 须 <= ln 3，实得 ${telCheck.posGeoNorm}`)
+  assert.ok(telCheck.negGeoNorm <= METRIC_NEG_RADIUS + 1e-3, `negGeoNorm 须 <= ln 10，实得 ${telCheck.negGeoNorm}`)
   assert.ok(computeMinEigenvalue(metric) >= 0.10, `λ_min(G) 须 >= 0.10，实得 ${computeMinEigenvalue(metric)}`)
 
   // 完全平行于身份锚的输入必须被拒绝，不生成主轴
@@ -332,34 +341,70 @@ test('M4.3: 低秩正定黎曼度规三项守恒律与三道客观过滤门（0%
 
   const mNegZero = getMetricTelemetry({ axes: [], candidates: [] }, { enabled: false, active: false })
   assert.equal(Object.is(mNegZero.totalCurvature, 0), true)
+  assert.equal(Object.is(mNegZero.posGeoNorm, 0), true)
+  assert.equal(Object.is(mNegZero.negGeoNorm, 0), true)
   assert.equal(mNegZero.minEigenvalue, 1)
 
-  // P1-1: 6 条正向高权重轴（sumPos = 12.0）叠加 1 条负曲率禁忌轴（w = -0.90）时，禁忌轴绝不被稀释至 |-0.30| 以下
-  const protectedMetric = sanitizeMetricState({
+  // 正/负独立测地线球：4 条满负曲率轴存在时，正向轴仍能自由晋升且禁忌轴零稀释
+  let negFull = sanitizeMetricState({
     version: 1,
     dim,
     revision: 1,
+    axes: Array.from({ length: 4 }, (_, i) => ({ w: -0.90, vec: makeUnitBasis(dim, 20 + i), lastDay: '2026-06-01' })),
+    candidates: [],
+  })
+  assert.equal(negFull.axes.length, 4)
+  assert.ok(computeMinEigenvalue(negFull) >= 0.10)
+  for (const ax of negFull.axes) {
+    assert.ok(ax.w <= -0.68, `4 条满额禁忌轴投影后单轴仍须 <= -0.68，实得 ${ax.w}`)
+  }
+  let posPromRes = null
+  const posOrthVec = makeUnitBasis(dim, 30)
+  for (let d = 0; d < 4; d++) {
+    posPromRes = stepMetricOnTurn(negFull, {
+      dim,
+      turnVector: posOrthVec,
+      polarityOverride: 'pos',
+      nowMs: T0 + (5 + d) * DAY_MS,
+      tzOffsetMinutes: 0,
+    })
+    negFull = posPromRes.metric
+  }
+  assert.equal(posPromRes.promoted, true, '满额负曲率下新增正向轴仍须真实晋升（无跨极性预算饥饿）')
+  assert.equal(posPromRes.reason, 'axis-promoted')
+  assert.equal(negFull.axes.filter((a) => a.eta > 0).length, 1)
+  assert.equal(negFull.axes.filter((a) => a.eta < 0).length, 4)
+
+  // 显式旧版有损迁移回归：5 条 -0.8 负轴 -> 按 |η| 稳定保序保留前 4 条并投影至 B_2(ln 10)
+  const legacy5Neg = sanitizeMetricState({
+    version: 1,
+    dim,
+    revision: 3,
     axes: [
-      ...Array.from({ length: 6 }, (_, i) => ({ w: 2.0, vec: makeUnitBasis(dim, 1 + i), lastDay: '2026-06-01' })),
-      { w: -0.90, vec: makeUnitBasis(dim, 20), lastDay: '2026-06-02' },
+      { w: -0.80, vec: makeUnitBasis(dim, 1), lastDay: '2026-06-01' },
+      { w: -0.80, vec: makeUnitBasis(dim, 2), lastDay: '2026-06-01' },
+      { w: -0.80, vec: makeUnitBasis(dim, 3), lastDay: '2026-06-01' },
+      { w: -0.80, vec: makeUnitBasis(dim, 4), lastDay: '2026-06-01' },
+      { w: -0.80, vec: makeUnitBasis(dim, 5), lastDay: '2026-06-01' },
     ],
     candidates: [],
   })
-  const negAx = protectedMetric.axes.find((a) => a.w < 0)
-  assert.ok(negAx && negAx.w <= -0.89, `负曲率禁忌轴不得被正向强化稀释，实得 ${negAx?.w}`)
-  assert.equal(computeTabooAvoidance(makeUnitBasis(dim, 20), protectedMetric).suppressed, true)
-  let protSum = 0
-  for (const ax of protectedMetric.axes) protSum += Math.abs(ax.w)
-  assert.ok(protSum <= MAX_TOTAL_CURVATURE + 1e-9)
+  assert.equal(legacy5Neg.axes.length, 4, '旧版 5 条负轴迁移后须确定性裁剪为 4 条')
+  assert.equal(legacy5Neg.axes[3].vec[4], 1, '同权重稳定保序保留前 4 条（idx 0..3）')
+  assert.ok(computeMinEigenvalue(legacy5Neg) >= 0.10)
+  assert.ok(legacy5Neg.axes.every((a) => a.w <= -0.68))
 
-  // P1-3: 位于既有 6 条正交主轴张成子空间内的候选向量不得驱逐有效弱轴或虚报 promoted: true
+  // P1-3: 4 正 + 4 负正交主轴张成子空间内的候选向量不得驱逐有效弱轴或虚报 promoted: true
   const spanVec = new Array(dim).fill(0)
   for (let i = 0; i < 6; i++) spanVec[1 + i] = 1 / Math.sqrt(6)
   let fullSpan = sanitizeMetricState({
     version: 1,
     dim,
     revision: 10,
-    axes: Array.from({ length: 8 }, (_, i) => ({ w: 0.4, vec: makeUnitBasis(dim, 1 + i), lastDay: '2026-06-01' })),
+    axes: [
+      ...Array.from({ length: 4 }, (_, i) => ({ w: 0.4, vec: makeUnitBasis(dim, 1 + i), lastDay: '2026-06-01' })),
+      ...Array.from({ length: 4 }, (_, i) => ({ w: -0.4, vec: makeUnitBasis(dim, 5 + i), lastDay: '2026-06-01' })),
+    ],
     candidates: [],
   })
   let lastSpanRes = null
@@ -380,23 +425,40 @@ test('M4.3: 低秩正定黎曼度规三项守恒律与三道客观过滤门（0%
 
   // P1-4: 非单位向量 SPD 保证与 NaN 投影防护
   const nonUnit = makeUnitBasis(dim, 20).map((x) => x * 2)
-  const spdVal = riemannianInnerProduct(nonUnit, nonUnit, protectedMetric)
+  const spdVal = riemannianInnerProduct(nonUnit, nonUnit, negFull)
   assert.ok(spdVal >= 0.09, `非单位向量自内积仍须满足正定下界 >= 0.10，实得 ${spdVal}`)
-  const nanProj = new Float32Array(protectedMetric.axes.length)
+  const nanProj = new Float32Array(negFull.axes.length)
   nanProj[0] = NaN
   assert.equal(
-    computeTabooAvoidance(makeUnitBasis(dim, 20), protectedMetric, { proj: nanProj }).suppressed,
+    computeTabooAvoidance(makeUnitBasis(dim, 20), negFull, { proj: nanProj }).suppressed,
     true,
     '含 NaN 的调用方投影必须回退重算，不得绕过禁忌压制',
   )
 
-  // P1-6: 时钟回退自然日必须被拒绝，防交替日期线伪造跨日晋升
-  let rbMetric = createInitialMetricState({ dim })
-  const rbVec = makeUnitBasis(dim, 40)
-  rbMetric = stepMetricOnTurn(rbMetric, { dim, turnVector: rbVec, polarityOverride: 'neg', nowMs: T0 + 5 * DAY_MS, tzOffsetMinutes: 0 }).metric
-  const rbRes = stepMetricOnTurn(rbMetric, { dim, turnVector: rbVec, polarityOverride: 'neg', nowMs: T0 + 4 * DAY_MS, tzOffsetMinutes: 0 })
-  assert.equal(rbRes.changed, false)
-  assert.equal(rbRes.reason, 'clock-rollback')
+  // 连续 3 次回退自愈：前 2 次拒绝并累计 rollbackStreak，第 3 次自愈并清理异常未来锚点
+  let rbMetric = sanitizeMetricState({
+    version: 1,
+    dim,
+    revision: 2,
+    lastDay: '2099-12-31',
+    axes: [{ w: -0.6, vec: makeUnitBasis(dim, 40), lastDay: '2099-12-31' }],
+    candidates: [{ polarity: 'neg', vec: makeUnitBasis(dim, 41), count: 2, days: ['2099-12-30', '2099-12-31'] }],
+  })
+  const rbVec = makeUnitBasis(dim, 42)
+  const rb1 = stepMetricOnTurn(rbMetric, { dim, turnVector: rbVec, polarityOverride: 'neg', nowMs: T0 + 1 * DAY_MS, tzOffsetMinutes: 0 })
+  assert.equal(rb1.changed, false)
+  assert.equal(rb1.reason, 'clock-rollback')
+  assert.equal(rb1.metric.rollbackStreak, 1)
+  const rb2 = stepMetricOnTurn(rb1.metric, { dim, turnVector: rbVec, polarityOverride: 'neg', nowMs: T0 + 2 * DAY_MS, tzOffsetMinutes: 0 })
+  assert.equal(rb2.changed, false)
+  assert.equal(rb2.reason, 'clock-rollback')
+  assert.equal(rb2.metric.rollbackStreak, 2)
+  const rb3 = stepMetricOnTurn(rb2.metric, { dim, turnVector: rbVec, polarityOverride: 'neg', nowMs: T0 + 3 * DAY_MS, tzOffsetMinutes: 0 })
+  assert.equal(rb3.changed, true)
+  assert.equal(rb3.metric.rollbackStreak, 0)
+  assert.equal(rb3.metric.lastDay, '2026-06-04')
+  assert.equal(rb3.metric.axes[0].lastDay, '', '自愈后被污染的未来轴日期必须清空')
+  assert.equal(rb3.metric.candidates[0].days.length, 0, '自愈后被污染的未来候选日期必须清空')
 })
 
 test('M4.4: 读写分离（禁忌避让 100% / recall_memory 零压制）与预缓存 Rank-8 性能', () => {
@@ -463,11 +525,15 @@ test('M4.4: 读写分离（禁忌避让 100% / recall_memory 零压制）与预�
   const negOnlyRet = new LatentMemoryRetriever(() => state, { getMetric: () => negOnlyMetric })
   assert.deepEqual(negOnlyRet.retrieve('zzzz', docs, { now: T0 }), baseVague, '纯负曲率度规不得影响 recall_memory 任何得分')
 
-  // P1-2: v1 无声联想亦须避让禁忌轴，且投影缓存对同 revision 替换对象立即失效（P1-5）
-  const primedV1 = selectAssociativePriming(state, '旧日争执创伤', [
+  // P1-2: v1 无声联想在未传 metric 时与平直基线逐位一致，启用 metric 时避让禁忌并正向增强
+  const candsV1 = [
     { id: 'taboo', kind: 'fact', text: tabooText },
     { id: 'ok', kind: 'fact', text: posText },
-  ], { metric, threshold: 0.01, minQueryAnchor: 0.01 })
+  ]
+  const primedV1Flat = selectAssociativePriming(state, '星夜胶片暗房', candsV1, { threshold: 0.01, minQueryAnchor: 0.01 })
+  const primedV1EmptyMetric = selectAssociativePriming(state, '星夜胶片暗房', candsV1, { metric: createInitialMetricState({ dim: LATENT_DIM }), threshold: 0.01, minQueryAnchor: 0.01 })
+  assert.deepEqual(primedV1EmptyMetric, primedV1Flat, '关闭/空度规时 v1 无声联想必须逐位一致')
+  const primedV1 = selectAssociativePriming(state, '旧日争执创伤', candsV1, { metric, threshold: 0.01, minQueryAnchor: 0.01 })
   assert.equal(primedV1.some((p) => p.id === 'taboo'), false, 'v1 无声联想亦必须 100% 避让禁忌候选')
 
   // P1-2: 反号投影不得让负曲率轴抬升近禁忌候选（seedResonance <= 基线）
@@ -543,6 +609,32 @@ test('M4.5: Runtime 持久化、旧状态无缝升级、隐私零泄露与默认
     assert.equal(shadowOff.doubleWell.enabled, false)
     assert.equal(shadowOff.metric.enabled, false)
     assert.equal(shadowOff.controlSurface.afterglowDampingScale, undefined, '默认关闭不得改变控制面返回形状')
+
+    // mode='shadow' + nonlinearDynamics=true：行为面必须严格保持零变更（不改变 retriever / seedResonance）
+    const rtShadowOn = createLatentRuntime({
+      stateDir,
+      getMode: () => 'shadow',
+      isNonlinearDynamicsEnabled: () => true,
+      isSemanticBridgeEnabled: () => true,
+      getActiveFactDocs: () => ['alphaaa betabb', 'betabb gammacc'],
+      getActiveFactRevision: () => 'r1',
+    })
+    const sampleDocs = [
+      { id: 1, subject: '测试', predicate: '条目', object: 'alphaaa deltaone' },
+      { id: 2, subject: '测试', predicate: '条目', object: 'gammacc deltatwo' },
+    ]
+    const shadowRet = rtShadowOn.createRetriever()
+    const baseFlatRet = new LatentMemoryRetriever(() => rtShadowOn.getState())
+    assert.deepEqual(
+      shadowRet.retrieve('无关词', sampleDocs, { now: T0 }),
+      baseFlatRet.retrieve('无关词', sampleDocs, { now: T0 }),
+      'shadow 模式下即便开启 nonlinearDynamics 亦不得改变 retriever 得分',
+    )
+    assert.equal(
+      rtShadowOn.resonateSeed('测试种子文本'),
+      seedResonance(rtShadowOn.getState(), '测试种子文本'),
+      'shadow 模式下 resonateSeed 不得注入度规弯曲',
+    )
 
     // 开启 nonlinearDynamics=true：跨日演化、落盘无原话 metric、重开可无损恢复
     const rtOn = createLatentRuntime({

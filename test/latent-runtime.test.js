@@ -780,12 +780,12 @@ test('Beta 1 止血: .v1.bak 防静默清空、cycleSamples 拆分迁移、refre
     rtMigrated.stepTurn('补充第二条样本', { now: Date.parse('2026-12-19T09:00:00Z') })
     assert.equal(JSON.parse(readFileSync(samplesPath, 'utf8')).cycleSamples.length, 2, '旧版内嵌 cycleSamples 必须无缝迁移')
 
-    // 5. refreshVault mtime 指纹缓存：未变更返回同一对象引用，变更后自动重编
+    // 5. refreshVault 2s 单调读租约 + force 绕过：未变更返回同一对象引用，变更后 force 立即重编
     const m1 = rtMigrated.getSeedManifold()
     assert.equal(rtMigrated.refreshVault(), m1, 'Vault 未变更时 refreshVault 不得重读重编')
     writeFileSync(seedFile, '---\n断言:\n  - 喜欢安静喝桂花乌龙茶\n  - 晚上喜欢听爵士唱片\n---\n', 'utf8')
-    const m2 = rtMigrated.refreshVault()
-    assert.notEqual(m2, m1, 'Vault 文件变更后 refreshVault 必须重新编译')
+    const m2 = rtMigrated.refreshVault({ force: true })
+    assert.notEqual(m2, m1, 'Vault 文件变更后 refreshVault({ force: true }) 必须重新编译')
     assert.ok(m2.seedCount >= 2)
 
     // 6. mountLatentRuntime 不再注册 agent/request 监听（方案 A 已下线）
