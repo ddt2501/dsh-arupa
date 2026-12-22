@@ -2,16 +2,18 @@
 
 本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
-## [2.3.3] - 2026-12-22 · 主动搭讪投递范围（targetScope）与 Tier 2 边界设置区
+## [2.3.3] - 2026-12-22 · 主动搭讪群聊/私聊边界与 Tier 2 设置区（开源解耦）
 
 ### 新增与优化
-- **投递范围策略 (`proactive.targetScope`, volatile，默认 `no-group`)**：
-  - 新增纯分类器 `lib/proactive/target-scope.js`，支持四档：`no-group`（排除群聊与未确认 IM 会话，自动顺延最近私聊/桌面会话，推荐默认）、`dm-only`（仅 IM 私聊）、`desktop-only`（仅桌面/Web 端且禁用飞书直发旁路）、`all`（全部顶层会话含群聊）；权威依据读取 `dsh-im-connect/sessions.json` 的真实 `kind`（mtime 缓存，避免将共享 `agentPreset: "im-group"` 的真实飞书私聊误判为群聊），无绑定或无标记 IM 会话归为 `im-unknown` 并 fail-closed 拦截；运行期群聊线索使用 `WeakSet` 记录（兼容冻结 agent 对象）。
-  - `lib/proactive/index.js` 在宽限期、全局串行锁、LLM 生成后投递前与 `maybeGather` 四处刷新 `sessionKind` 与 `liveScope`；`maybeGather`（囤料与执念筹备 notice）在所有策略下均强制跳过群聊及 `im-unknown` 会话；`trySendToFeishu` 返回 `target-scope-blocked` 时直接中止、不回落 `agent.followup`。
-  - `lib/proactive/feishu.js` 结合 `dsh-im-connect/sessions.json` 解析无标记真实 `feishu-plugin/state.json` thread；`findLatestUserThread` 默认 `allowGroup: false` 且 `trySendToFeishu` 默认 `targetScope: 'no-group'`（fail-closed：仅放行已确认 DM，跳过群聊及未知类型）。
+- **纯开源群聊/私聊边界 (`proactive.allowGroupChat` & `proactive.excludeSessions`, volatile)**：
+  - 新增纯策略模块 `lib/proactive/group-policy.js`（零私有接力/桥接协议硬编码，不介入宿主机或 IM 渠道选择）：
+    - `allowGroupChat`（默认 `false`）：仅控制是否允许在群聊中主动搭讪；仅认标准字段（`header.chatType/isGroup`、`source.chatType/isGroup`）及可选 `dsh-im-connect/sessions.json` 的 `kind`（`WeakSet` 记录运行期标记，兼容冻结 agent 对象）；
+    - `excludeSessions`（默认 `[]`）：通用排除规则列表，支持会话 ID/前缀、`agentPreset` 或标题关键词。
+  - `lib/proactive/index.js` 统一单一真源 `dshHome`（显式传入优先于 `DSH_HOME` / `profileDir`），在宽限期前、拿锁后、`maybeGather` 内与 LLM 生成后投递前四处重判边界；后台囤料与执念筹备 notice 始终跳过群聊与被排除会话；`trySendToFeishu` 返回 `via: 'group-chat-blocked'` 时直接中止、不回落 `agent.followup`。
+  - `lib/proactive/feishu.js` 的 `findLatestUserThread` 与 `trySendToFeishu` 默认 `allowGroupChat: false`，识别到群聊时跳过/拦截，且对标准无标记飞书私聊保持开箱即用。
 - **UI 设置页分层优化 (`lib/client.js`，零新增 React Hook、零破坏 Tier 1 索引 `0..7`)**：
-  - 在 Tier 2「事实记忆」下方新增轻量区块「主动搭讪 · 投递与静音」，包含 `投递范围` 四选一下拉与 `暂时静音主动搭讪`（复用既有 `proactive.paused`）开关及独立保存按钮。
-- **元数据 (`package.json`)**：版本升至 `2.3.3`。
+  - 在 Tier 2「事实记忆」下方新增轻量区块「主动搭讪 · 边界与静音」，包含 `允许在群聊中主动搭讪`、`暂时静音主动搭讪`（复用既有 `proactive.paused`）与 `排除会话 / 预设（可选）` 多行规则框及独立保存按钮；`dirty.proactive` 纳入 `anyDirty` 防外部刷新覆盖。
+- **元数据 (`package.json`)**：版本升至 `2.3.3`，`testBaseline` 更新为 `718 / 717`。
 
 ## [2.3.2] - 2026-12-22 · 修复 #39 / #40 / #41 与设置页旧版本号清理
 
