@@ -449,9 +449,10 @@ test('M3.4: Real SQLite 零落盘与零残留遗忘（archive / supersede 后自
     assert.equal(retriever._cacheMisses - missesBefore, gistsNow.length, '切换为 null 后必须重新计算全部字面向量')
     assert.ok(activeCount >= 1)
 
-    // P1-3 + mode -> 'off' 释放：shadow 遥测在脏态下绝不同步触发全量重编
+    // P1-3 + mode -> 'off' 释放 + 2s 单调读租约：shadow 遥测在脏态下绝不同步触发全量重编
     let modeNow = 'shadow'
     let docsCalls = 0
+    let monoClock = 10_000
     const vaultDir = join(tmp, 'vault')
     mkdirSync(join(vaultDir, '03-RELATIONSHIP'), { recursive: true })
     writeFileSync(
@@ -462,6 +463,7 @@ test('M3.4: Real SQLite 零落盘与零残留遗忘（archive / supersede 后自
     const rtLazy = createLatentRuntime({
       stateDir,
       vaultDir,
+      nowMonotonic: () => monoClock,
       getMode: () => modeNow,
       isSemanticBridgeEnabled: () => true,
       getActiveFactDocs: () => { docsCalls++; return [] },
@@ -474,23 +476,142 @@ test('M3.4: Real SQLite 零落盘与零残留遗忘（archive / supersede 后自
     // P2-4: 不得将同文件 sourcePage 文件名注入词表造成无关条目虚连
     assert.equal(bVault._terms.has('a:sharedfilename'), false, 'seedDocs 不得混入 sourcePage 文件名')
     assert.equal(isZeroVector(encodeContextVector(bVault, 'sharedfilename')), true)
-    // Vault 文件变更 -> 自动重编失效
+    // Vault 文件变更：2s 租约窗口内跳过重扫；force:true 立即绕过租约；>=2s 自动重扫失效
     writeFileSync(
       join(vaultDir, '03-RELATIONSHIP', 'sharedfilename.md'),
       '## 笔记\n- 独立条目丙 epsiloncc zetacc\n',
       'utf8',
     )
+    monoClock += 500
+    assert.equal(rtLazy.getSemanticBridge(), bVault, '2s 租约窗口内不应重扫 Vault')
+    monoClock += 1600 // 总计 +2100ms >= 2000ms
     const bVault2 = rtLazy.getSemanticBridge()
     assert.notEqual(bVault2, bVault)
     assert.equal(isZeroVector(encodeContextVector(bVault2, 'alphaaa')), true, 'Vault 删改后旧种子词元必须消失')
     assert.equal(isZeroVector(encodeContextVector(bVault2, 'epsiloncc')), false)
-    // mode -> 'off' 立即释放内存引用
+    // force:true 立即绕过租约
+    writeFileSync(
+      join(vaultDir, '03-RELATIONSHIP', 'sharedfilename.md'),
+      '## 笔记\n- 独立条目丁 etadd thetadd\n',
+      'utf8',
+    )
+    const bVaultForce = rtLazy.getSemanticBridge({ force: true })
+    assert.notEqual(bVaultForce, bVault2)
+    assert.equal(isZeroVector(encodeContextVector(bVaultForce, 'etadd')), false)
+    // syncConfigState() 在 mode -> 'off' 时立即失效并释放内存引用
     modeNow = 'off'
+    assert.deepEqual(rtLazy.syncConfigState(), { released: true })
     assert.equal(rtLazy.getSemanticBridge(), null)
     const offTel = rtLazy.getSemanticBridgeTelemetry()
     assert.deepEqual(offTel, { enabled: true, active: false, docCount: 0, vocabSize: 0, coocCount: 0, lambda: 0 })
   } finally {
     try { store?.close() } catch { /* ignore */ }
+    cleanup(tmp)
+  }
+})
+
+test('M3.4b: O(1) activeRevision 抗 FTS5 触发器放大 + 跨连接写入检测 + 水位线公平分配', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'dsh-arupa-m3-beta9-'))
+  const dbPath = join(tmp, 'mem.sqlite')
+  let conn1 = null
+  let conn2 = null
+  try {
+    const now = Date.parse('2026-12-22T08:00:00Z')
+    conn1 = openMemoryStore(dbPath)
+    const idA = conn1.insert({
+      subject: 'user',
+      predicate: 'likes',
+      object: 'pour over coffee',
+      type: 'fact',
+      source_ref: 't/1',
+      quote: 'pour over coffee',
+      pinned: 0,
+    }, now)
+    const idB = conn1.insert({
+      subject: 'user',
+      predicate: 'reads',
+      object: 'geometric mechanics',
+      type: 'fact',
+      source_ref: 't/2',
+      quote: 'geometric mechanics',
+      pinned: 0,
+    }, now + 1000)
+
+    // 1. 反复 reinforceById（FTS5 AFTER UPDATE 每次触发 total_changes +9）不得污染 activeRevision
+    const revBase = conn1.activeRevision()
+    for (let i = 0; i < 10; i++) {
+      conn1.reinforceById(idA, now + 2000 + i * 100)
+    }
+    assert.equal(conn1.activeRevision(), revBase, '反复 reinforceById 必须精确抵消 FTS5 +9 增量')
+
+    // 2. 已活跃行切换 pinned 不得改变 activeRevision
+    conn1.setPinnedById(idA, true)
+    assert.equal(conn1.activeRevision(), revBase, '活跃行 pin=true 不得改变 activeRevision')
+    conn1.setPinnedById(idA, false)
+    assert.equal(conn1.activeRevision(), revBase, '活跃行 pin=false 不得改变 activeRevision')
+
+    // 3. setContextSig / deleteContextSig 不得改变 activeRevision
+    const sig = new Uint8Array(128).fill(0x55)
+    conn1.setContextSig(idA, sig)
+    assert.equal(conn1.activeRevision(), revBase, 'setContextSig 不得改变 activeRevision')
+    conn1.deleteContextSig(idA)
+    assert.equal(conn1.activeRevision(), revBase, 'deleteContextSig 不得改变 activeRevision')
+
+    // 4. decayBatch 在 0 行归档时不改变 activeRevision
+    conn1.decayBatch(now + 3000)
+    assert.equal(conn1.activeRevision(), revBase, '0 行归档的 decayBatch 不得改变 activeRevision')
+
+    // 5. archiveById 改变 activeRevision；对已归档行重复 archiveById 不改变
+    conn1.archiveById(idB, now + 4000)
+    const revAfterArch = conn1.activeRevision()
+    assert.notEqual(revAfterArch, revBase, 'archiveById 必须改变 activeRevision')
+    conn1.archiveById(idB, now + 5000)
+    assert.equal(conn1.activeRevision(), revAfterArch, '重复归档已归档行不得改变 activeRevision')
+
+    // 6. setPinnedById(archivedId, true) 恢复活跃态必须改变 activeRevision
+    conn1.setPinnedById(idB, true)
+    const revAfterRestore = conn1.activeRevision()
+    assert.notEqual(revAfterRestore, revAfterArch, '从归档恢复活跃必须改变 activeRevision')
+
+    // 7. 跨连接（conn2）写入必须通过 PRAGMA data_version 立即反映在 conn1.activeRevision()
+    conn2 = openMemoryStore(dbPath)
+    conn2.insert({
+      subject: 'user',
+      predicate: 'notes',
+      object: 'cross connection update',
+      type: 'fact',
+      source_ref: 't/3',
+      quote: 'cross connection update',
+    }, now + 6000)
+    assert.notEqual(conn1.activeRevision(), revAfterRestore, '跨连接写入必须立即改变 conn1.activeRevision()')
+
+    // 8. Max-Min Fair Water-Filling 词元预算分配（零浪费 + 互不饿死）
+    const en50 = Array.from({ length: 50 }, (_, i) => `tok${String(i).padStart(2, '0')}`).join(' ')
+    const zh50 = Array.from({ length: 52 }, (_, i) => String.fromCharCode(0x5b57 + i)).join('')
+    assert.equal(extractBridgeTokens(en50).length, 48, '纯英文应拿满 48/48')
+    assert.equal(extractBridgeTokens(zh50).length, 48, '纯中文应拿满 48/48')
+    assert.equal(extractBridgeTokens(`${en50} 的`).length, 48, '50 英文 + 单停用汉字（|H|=0）应拿满 48/48')
+    const mixed = extractBridgeTokens(`${en50} ${zh50}`)
+    assert.equal(mixed.length, 48)
+    assert.equal(mixed.filter((t) => t.startsWith('a:')).length, 24, '双侧充足时 ASCII 应占 24')
+    assert.equal(mixed.filter((t) => t.startsWith('g2:')).length, 24, '双侧充足时 Han bigram 应占 24')
+
+    // 9. normalizeDocInput 忽略 sourcePage 字段，避免无关文档因同源文件名桥接
+    const noPageBridge = compileTermRiBridge([
+      { sourcePage: 'samefile', text: 'uniqueonealpha' },
+      { sourcePage: 'samefile', text: 'uniquetwobeta' },
+    ], { dim: LATENT_DIM })
+    assert.equal(
+      cosineSimilarity(
+        encodeContextVector(noPageBridge, 'uniqueonealpha'),
+        encodeContextVector(noPageBridge, 'uniquetwobeta'),
+      ),
+      0,
+      'sourcePage 不得参与桥接词元提取',
+    )
+  } finally {
+    try { conn2?.close() } catch { /* ignore */ }
+    try { conn1?.close() } catch { /* ignore */ }
     cleanup(tmp)
   }
 })

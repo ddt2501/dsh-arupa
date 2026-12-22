@@ -238,8 +238,9 @@ test('topology: 4 浮点本地墙钟圆谐波预热期归零，成熟期有界�
   for (let k = 1; k < 50; k++) {
     topo = stepTopologyOnUserTurn(topo, { nowMs: tBurst0 + k * 30_000, textLength: 12, tzOffsetMinutes: 480 })
   }
+  // 连续 49 条 30s（约 24.5 分钟 ≈ 0.82 个 30min 有效槽）对 30 天每天 1 条基线（W ≈ 19）仅微调 ~4%（分量漂移 < 0.10）
   const maxDrift = Math.max(...topo.harmonic.coeffs.map((c, i) => Math.abs(c - beforeBurst[i])))
-  assert.ok(maxDrift < 0.01, `连续 49 条 30s 夜间连聊不应覆写 30 天基线: maxDrift=${maxDrift}`)
+  assert.ok(maxDrift < 0.10, `连续 49 条 30s 夜间连聊不应覆写 30 天基线: maxDrift=${maxDrift}`)
 
   // P2-A：强饱和圆谐波截断后开放窗均值仍严格逼近 0（< 0.002）
   const satHarmonic = { coeffs: [1.2, 0.8, 0.5, -0.4], n: 40, firstMs: base - 20 * 86_400_000, lastMs: base }
@@ -725,34 +726,104 @@ test('P1-4: markTopologyProactiveSent 与运行时 markProactiveSent 正确归�
   }
 })
 
-test('P1-5: 20 秒内连发 20 条不提前成熟谐波；30 天静默精确按 τ=30d 权重无 0.25 封顶', () => {
+test('P1-5: 衰减有效质量核（Eckner 2017）：防刷屏 + 30d 静默权重严格随既有 W 缩放 + 旧版迁移', () => {
   const t0 = Date.parse('2026-12-01T10:00:00+08:00')
   let rapid = createInitialTopologyState()
   for (let i = 0; i < 20; i++) {
     rapid = stepTopologyOnUserTurn(rapid, { nowMs: t0 + i * 1000, textLength: 20, tzOffsetMinutes: 480 })
   }
-  assert.equal(getTopologySignals(rapid).harmonicReady, false, '20s 连发 20 条不得提前解锁谐波')
+  const rapidSig = getTopologySignals(rapid)
+  assert.equal(rapidSig.harmonicReady, false, '20s 连发 20 条不得提前解锁谐波')
+  assert.ok(rapidSig.harmonicMass < 1.5, `20s 连发 20 条有效质量应 < 1.5: mass=${rapidSig.harmonicMass}`)
   assert.equal(evaluateCircadianDelta(rapid.harmonic, t0 + 30_000, { tzOffsetMinutes: 480 }), 0)
 
-  // 跨度达到 3 天且样本 >= 20 后激活
+  // 跨度达到 3 天且有效质量 >= 1.5 后激活
   const mature = stepTopologyOnUserTurn(rapid, { nowMs: t0 + 3 * 86_400_000 + 5_000, textLength: 20, tzOffsetMinutes: 480 })
   assert.equal(getTopologySignals(mature).harmonicReady, true)
+  assert.ok(getTopologySignals(mature).harmonicMass >= 1.5)
 
-  // 30 天静默后在相反时刻（22:00）发言，无 0.25 封顶，cos(a1) 从 +cos(10h) 显著向 +cos(22h) 移动（权重 > 0.60）
-  let longBase = createInitialTopologyState()
+  // 14 天白天聊天后凌晨 03:00 单小时 180 条刷屏：新增质量 <= 2.0 且不翻转白天峰值
+  let daytime = createInitialTopologyState()
+  for (let d = 0; d < 14; d++) {
+    for (let s = 0; s < 4; s++) {
+      daytime = stepTopologyOnUserTurn(daytime, {
+        nowMs: t0 + d * 86_400_000 + s * 3_600_000,
+        textLength: 20,
+        tzOffsetMinutes: 480,
+      })
+    }
+  }
+  const massBeforeBurst = daytime.harmonic.mass
+  const tNight = t0 + 14 * 86_400_000 + 17 * 3_600_000 // 次日凌晨 03:00
+  for (let i = 0; i < 180; i++) {
+    daytime = stepTopologyOnUserTurn(daytime, {
+      nowMs: tNight + i * 20_000, // 1 小时内 180 条
+      textLength: 10,
+      tzOffsetMinutes: 480,
+    })
+  }
+  const massDeltaBurst = daytime.harmonic.mass - massBeforeBurst
+  assert.ok(massDeltaBurst <= 2.05, `单小时 180 条刷屏新增有效质量须 <= 2.0: delta=${massDeltaBurst}`)
+  const deltaDay = evaluateCircadianDelta(daytime.harmonic, t0 + 15 * 86_400_000, { tzOffsetMinutes: 480 })
+  const deltaNight = evaluateCircadianDelta(daytime.harmonic, tNight + 4_000_000, { tzOffsetMinutes: 480 })
+  assert.ok(deltaDay > deltaNight, `凌晨 180 条刷屏不得翻转白天峰: day=${deltaDay}, night=${deltaNight}`)
+
+  // 30 天静默后单条消息权重必须严格随既有有效质量 W 缩放
+  const measure30dAlpha = (state) => {
+    const c0Before = state.harmonic.coeffs[0]
+    const last = state.harmonic.lastMs
+    const dt30d = last + 30 * 86_400_000 + 12 * 3_600_000 // 相位接近反转
+    const hr = ((dt30d + 480 * 60_000) / 3_600_000) % 24
+    const targetC0 = Math.cos((2 * Math.PI * hr) / 24)
+    const after = stepTopologyOnUserTurn(state, { nowMs: dt30d, textLength: 20, tzOffsetMinutes: 480 })
+    return (after.harmonic.coeffs[0] - c0Before) / (targetC0 - c0Before)
+  }
+
+  // (a) 重度成熟用户（W ≈ 75）：30 天后单条冲击极轻（~3.5%，< 0.05）
+  let heavyBase = createInitialTopologyState()
   for (let d = 0; d < 25; d++) {
-    longBase = stepTopologyOnUserTurn(longBase, {
+    for (let s = 0; s < 5; s++) {
+      heavyBase = stepTopologyOnUserTurn(heavyBase, {
+        nowMs: t0 + d * 86_400_000 + s * 3_600_000,
+        textLength: 20,
+        tzOffsetMinutes: 480,
+      })
+    }
+  }
+  const alphaHeavy = measure30dAlpha(heavyBase)
+  assert.ok(heavyBase.harmonic.mass > 60 && alphaHeavy > 0.02 && alphaHeavy < 0.06, `重度用户 W=${heavyBase.harmonic.mass} 应温和更新: effAlpha=${alphaHeavy}`)
+
+  // (b) 稳态每天 1 条（25 天，W ≈ 17）：约 10–20%
+  let steadyBase = createInitialTopologyState()
+  for (let d = 0; d < 25; d++) {
+    steadyBase = stepTopologyOnUserTurn(steadyBase, {
       nowMs: t0 + d * 86_400_000,
       textLength: 20,
       tzOffsetMinutes: 480,
     })
   }
-  const c0Before = longBase.harmonic.coeffs[0]
-  const tAfter30d = t0 + (24 + 30) * 86_400_000 + 12 * 3_600_000 // 22:00（相位反转）
-  const targetC0 = Math.cos((2 * Math.PI * 22) / 24)
-  const afterGap = stepTopologyOnUserTurn(longBase, { nowMs: tAfter30d, textLength: 20, tzOffsetMinutes: 480 })
-  const effAlpha = (afterGap.harmonic.coeffs[0] - c0Before) / (targetC0 - c0Before)
-  assert.ok(effAlpha > 0.60, `30 天静默后的连续时间衰减权重应 > 0.60（无 0.25 封顶）: effAlpha=${effAlpha}`)
+  const alphaSteady = measure30dAlpha(steadyBase)
+  assert.ok(alphaSteady > 0.10 && alphaSteady < 0.22, `稳态每天 1 条用户 30d 单条权重应在 0.10..0.22: effAlpha=${alphaSteady}`)
+
+  // (c) 稀疏 2 天历史（W ≈ 2）：快速适应（> 0.50）
+  let sparseBase = createInitialTopologyState()
+  sparseBase = stepTopologyOnUserTurn(sparseBase, { nowMs: t0, textLength: 20, tzOffsetMinutes: 480 })
+  sparseBase = stepTopologyOnUserTurn(sparseBase, { nowMs: t0 + 86_400_000, textLength: 20, tzOffsetMinutes: 480 })
+  const alphaSparse = measure30dAlpha(sparseBase)
+  assert.ok(alphaSparse > 0.50, `稀疏 2 天历史用户 30d 单条权重应 > 0.50: effAlpha=${alphaSparse}`)
+  assert.ok(alphaHeavy < alphaSteady && alphaSteady < alphaSparse, '30d 权重必须严格随 W 增大而单调减小')
+
+  // 旧版无 mass 字段的持久化谐波状态平滑迁移
+  const legacyTopo = sanitizeTopologyState({
+    harmonic: {
+      coeffs: [0.5, 0.2, 0.1, -0.1],
+      n: 30,
+      firstMs: t0,
+      lastMs: t0 + 10 * 86_400_000,
+    },
+  })
+  assert.equal(legacyTopo.harmonic.mass, 11)
+  assert.equal(getTopologySignals(legacyTopo).harmonicReady, true)
 })
 
 test('P1-6: vector.js 正确区分版本/型号/单字符标签，绝不坍缩为 cos=1.0', () => {
