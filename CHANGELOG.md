@@ -17,6 +17,10 @@
 - **通用只读更新检查方案（`RUNTIME/scripts/check-update.mjs` + `docs/UPDATE.md`）**：
   - 零外部依赖、纯只读、GitHub Releases → Gitee Releases 自动回退，输出 Agent 友好的 `--json` 结构化结果与可选 `--exit-code`（`10` 表示有新版本），不硬编码本地代理、不修改任何用户数据。
   - `package.json` 新增 `npm run check:update`，`README.md` / `README.en.md` 补充检查更新说明并链接至 `docs/UPDATE.md`。
+- **V2.3 实测期只读止血（零磁盘目录变更，向后完全兼容）**：
+  - `lib/latent/seeds.js`：`compileSeedManifold` 改为双层配额分配（核心域 `identity / relationship / insights / user / other` 公平轮转防大目录饥饿；`projects` 仅保留受限对比槽位，核心存在时最多 `max(16, floor(maxSeeds/8))`），并将 `priorField` 改为核心类质心加权（`identity:1.0, relationship:1.0, insights:0.8, user:0.6, other:0.4`），彻底排除 `05-PROJECTS` 对静息人格先验的拉偏（仅纯项目库兜底）。
+  - `lib/latent-runtime.js`：`getSemanticBridge()` 编译 Term-RI 语义桥时跳过 `projects` 种子，避免与 SQLite `memory_gist` 双倍虚增共现计数及扭曲 IDF / `N_cooc`。
+  - `lib/proactive/material.js` / `themes.js`：移除私人硬编码文件名，新增防符号链接的 `listVaultAssertionFiles` 动态通扫 `02-USER/`（排除 `梗.md`）与 `03-RELATIONSHIP/`，保留 `02-USER/梗.md` 兼容读取。
 
 ## [2.3.3] - 2026-12-22 · 主动搭讪群聊/私聊边界与移除内置飞书直发（开源解耦）
 
