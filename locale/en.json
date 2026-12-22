@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Arupa 2.3 · Pulsar",
+    "title": "Arupa",
     "description": "Near-zero-context persona emergence with a 1024D model-free manifold, NHPP outreach, 128B TCM reinstatement, in-memory Term-RI bridge & Log-Euclidean metric (0 VRAM).",
     "detail": "docs/DETAIL.md"
   }

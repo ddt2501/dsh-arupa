@@ -1,6 +1,6 @@
-![Arupa 2.3 — Pulsar](arupa-banner.svg)
+![Arupa](arupa-banner.svg)
 
-## Arupa 2.3 · Pulsar
+## Arupa
 
 A near-zero-context persona emergence engine. It decouples presence and state from multi-thousand-word prompts, evolving a 1024D model-free latent manifold, spatiotemporal interaction topology, and white-box memory on pure CPU (0 VRAM).
 

@@ -820,19 +820,44 @@ test('M3.6: Config schema 默认关闭且拒绝非法类型 + UI 零新增 Hook 
     const totalHooks = hookIdx
     assert.equal(states[5] === null || Array.isArray(states[5]), true, 'states[5] 不得漂移')
 
-    const checkboxes = []
+    const labels = []
     const buttons = []
     const walk = (n) => {
       if (!n || typeof n !== 'object') return
       if (Array.isArray(n)) { n.forEach(walk); return }
       if (typeof n.type === 'function') { walk(n.type({ ...(n.props ?? {}), children: n.children })); return }
-      if (n.type === 'input' && n.props?.type === 'checkbox') checkboxes.push(n)
+      if (n.type === 'label') labels.push(n)
       if (n.type === 'button') buttons.push(n)
       if (Array.isArray(n.children)) n.children.forEach(walk)
     }
+    const textOf = (node) => {
+      let s = ''
+      const rec = (x) => {
+        if (typeof x === 'string') { s += x; return }
+        if (!x || typeof x !== 'object') return
+        if (Array.isArray(x)) { x.forEach(rec); return }
+        if (Array.isArray(x.children)) x.children.forEach(rec)
+      }
+      rec(node)
+      return s
+    }
     walk(tree)
-    assert.equal(checkboxes.length >= 7, true, '应在既有 6 个潜态开关后追加第 7 个语义桥复选框')
-    checkboxes[6].props.onChange({ target: { checked: true } })
+    assert.equal(labels.some((l) => textOf(l).includes('间接共现语义桥')), false, '语义桥默认应折叠于高级配置中')
+    const advBtn = buttons.find((b) => JSON.stringify(b.children ?? '').includes('高级配置与运维'))
+    assert.ok(advBtn, '应有高级配置与运维折叠开关')
+    advBtn.props.onClick()
+
+    hookIdx = 0
+    const treeAdv = el.type(el.props)
+    assert.equal(hookIdx, totalHooks, '展开高级配置后 Hook 数量必须严格恒等')
+    labels.length = 0
+    buttons.length = 0
+    walk(treeAdv)
+    const bridgeLabel = labels.find((l) => textOf(l).includes('间接共现语义桥'))
+    assert.ok(bridgeLabel, '高级配置中应渲染间接共现语义桥开关')
+    const bridgeBox = bridgeLabel.children.find((c) => c?.type === 'input' && c.props?.type === 'checkbox')
+    assert.ok(bridgeBox)
+    bridgeBox.props.onChange({ target: { checked: true } })
 
     hookIdx = 0
     const tree2 = el.type(el.props)

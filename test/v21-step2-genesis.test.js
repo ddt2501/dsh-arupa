@@ -402,17 +402,51 @@ test('Step 2.5: client UI 零新增 Hook 且支持保存 promptMode / selfUttera
       if (Array.isArray(n.children)) n.children.forEach(walk)
     }
     walk(tree)
-    assert.ok(heroText.includes('无相 · Arupa 2.3'), '设置页顶部应渲染 Arupa 2.3 Pulsar Hero 版头')
-    assert.ok(heroText.includes('脉冲星 / Pulsar'), 'Hero 版头应标注脉冲星 / Pulsar 代号')
+    assert.ok(heroText.includes('无相 · Arupa'), '设置页顶部应渲染无版本号的常青 Arupa Hero 版头')
+    assert.ok(!heroText.includes('2.3') && !heroText.includes('脉冲星'), 'Hero 版头不应硬编码版本号或发行代号')
     assert.ok(svgs.some((s) => String(s.props?.['aria-label'] ?? '').includes('星环')), 'Hero 版头应包含星环 SVG')
     assert.ok(states[12] === null || typeof states[12] === 'object', 'states[12] presenceView 槽位不得漂移')
 
     const modeSelect = selects.find((s) => s.props?.value === 'full')
     assert.ok(modeSelect, '首屏运行控制区应渲染 persona.promptMode 下拉')
     modeSelect.props.onChange({ target: { value: 'core' } })
-    assert.ok(checkboxes.length >= 5)
-    checkboxes[2].props.onChange({ target: { checked: true } })
-    checkboxes[3].props.onChange({ target: { checked: true } })
+    assert.equal(checkboxes.length, 3, '首屏应精简为 3 个高频开关（专注/Dev + 群聊开关 + 静音）')
+    checkboxes[0].props.onChange({ target: { checked: true } })
+
+    const advBtnInit = buttons.find((b) => JSON.stringify(b.children ?? '').includes('高级配置与运维'))
+    assert.ok(advBtnInit, '应有高级配置与运维折叠开关')
+    advBtnInit.props.onClick()
+
+    hookIdx = 0
+    const treeAdv = el.type(el.props)
+    assert.equal(hookIdx, totalHooks, '展开高级配置后 Hook 数量仍须严格恒等')
+    const labels = []
+    const walkAdv = (n) => {
+      if (!n || typeof n !== 'object') return
+      if (Array.isArray(n)) { n.forEach(walkAdv); return }
+      if (typeof n.type === 'function') { walkAdv(n.type({ ...(n.props ?? {}), children: n.children })); return }
+      if (n.type === 'label') labels.push(n)
+      if (Array.isArray(n.children)) n.children.forEach(walkAdv)
+    }
+    buttons.length = 0
+    walk(treeAdv)
+    walkAdv(treeAdv)
+    const labelText = (node) => {
+      let s = ''
+      const rec = (x) => {
+        if (typeof x === 'string') { s += x; return }
+        if (!x || typeof x !== 'object') return
+        if (Array.isArray(x)) { x.forEach(rec); return }
+        if (Array.isArray(x.children)) x.children.forEach(rec)
+      }
+      rec(node)
+      return s
+    }
+    const seedLabel = labels.find((l) => labelText(l).includes('历史自言种子'))
+    assert.ok(seedLabel, '高级配置中应包含「历史自言种子」开关')
+    const seedBox = seedLabel.children.find((c) => c?.type === 'input' && c.props?.type === 'checkbox')
+    assert.ok(seedBox)
+    seedBox.props.onChange({ target: { checked: true } })
 
     hookIdx = 0
     const tree2 = el.type(el.props)
@@ -426,16 +460,6 @@ test('Step 2.5: client UI 零新增 Hook 且支持保存 promptMode / selfUttera
     assert.deepEqual(mutations[0].find((o) => o.path?.[1] === 'selfUtteranceSeeds'), { op: 'set', path: ['latent', 'selfUtteranceSeeds'], value: true })
     assert.deepEqual(mutations[0].find((o) => o.path?.[1] === 'devMode'), { op: 'set', path: ['latent', 'devMode'], value: true })
     assert.deepEqual(mutations[0].find((o) => o.path?.[0] === 'devMode' && o.path?.[1] === 'enabled'), { op: 'set', path: ['devMode', 'enabled'], value: true })
-
-    // 确认展开「高级配置与运维」后不再出现重复的 dev 协调模式保存按钮
-    const advBtn = buttons.find((b) => JSON.stringify(b.children ?? '').includes('高级配置与运维'))
-    assert.ok(advBtn, '应有高级配置与运维折叠开关')
-    advBtn.props.onClick()
-    hookIdx = 0
-    const treeAdv = el.type(el.props)
-    assert.equal(hookIdx, totalHooks, '展开高级配置后 Hook 数量仍须严格恒等')
-    buttons.length = 0
-    walk(treeAdv)
     assert.equal(buttons.find((b) => b.children?.[0] === '保存 dev 协调模式'), undefined, '高级配置中不得再存在重复的 dev 协调模式开关')
   } finally {
     if (prevWindow === undefined) delete globalThis.window
