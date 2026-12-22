@@ -915,6 +915,7 @@ test('Issues #39 / #40 / #41: DSH JSON Schema 严格合规 + 单工具故障隔�
     }, () => store, dbPath, toolLog, {
       getContextSig: () => rt.getContextSignature(),
       canReinstatementObserve: () => rt.canObserveReinstatement(),
+      canBackfillContextSig: () => rt.canBackfillContextSig(),
       onRecallHits: (hits, meta) => rt.applyContextReinstatement(hits, { ...(meta ?? {}), nowMs: tLater }),
     })
     assert.deepEqual([...registered.keys()].sort(), ['memory_get', 'memory_remember', 'memory_revise', 'recall_memory'])
@@ -970,7 +971,10 @@ test('Issues #39 / #40 / #41: DSH JSON Schema 严格合规 + 单工具故障隔�
       type: 'fact',
       source_ref: 'legacy/2',
       quote: '喜欢桂花乌龙',
-    }], tLater, { getContextSig: () => rt.getContextSignature() })
+    }], tLater, {
+      getContextSig: () => rt.getContextSignature(),
+      canBackfillContextSig: () => rt.canBackfillContextSig(),
+    })
     assert.deepEqual(upRes, { inserted: 0, superseded: 0, skipped: 1, rejected: [] })
     assert.equal(store.getContextSig(legacyId2)?.byteLength, CONTEXT_SIG_BYTES)
 
@@ -1057,6 +1061,98 @@ test('Issues #39 / #40 / #41: DSH JSON Schema 严格合规 + 单工具故障隔�
     assert.equal(v3Rt.getReinstatementTelemetry().blockedByInvalidSig, 1)
     assert.equal(v3Rt.getReinstatementTelemetry().hitsObserved, 2)
     assert.doesNotThrow(() => v3Rt.applyContextReinstatement([], null))
+
+    // PR #42 P2 闭环：canBackfillContextSig 统一门控三条惰性回填路径
+    const isoDir = join(dir, 'iso-backfill')
+    mkdirSync(isoDir, { recursive: true })
+    const isoDbPath = join(isoDir, 'memory.db')
+    let isoStore = null
+    try {
+      isoStore = openMemoryStore(isoDbPath)
+      const isoId = isoStore.insert({
+        subject: '用户',
+        predicate: '运动偏好',
+        object: '晨跑五公里',
+        type: 'fact',
+        source_ref: 'legacy/iso',
+        quote: '我喜欢晨跑五公里',
+      }, t0)
+      let isoMode = 'shadow'
+      let isoEnabled = false
+      const isoRt = createLatentRuntime({
+        stateDir: isoDir,
+        getMode: () => isoMode,
+        isContextReinstatementEnabled: () => isoEnabled,
+        getContextSigStats: () => isoStore.getContextSigStats(),
+      })
+      isoRt.stepTurn('早晨去河边慢跑吹风', { now: tLater - 10_000 })
+      const isoTools = new Map()
+      mountFactMemoryTools({
+        tools: { register: (def) => isoTools.set(def.name, def) },
+        systemPrompt: { section: () => {} },
+      }, () => isoStore, isoDbPath, join(isoDir, 'iso.log'), {
+        getContextSig: () => isoRt.getContextSignature(),
+        canReinstatementObserve: () => isoRt.canObserveReinstatement(),
+        canBackfillContextSig: () => isoRt.canBackfillContextSig(),
+        onRecallHits: (hits, meta) => isoRt.applyContextReinstatement(hits, { ...(meta ?? {}), nowMs: tLater }),
+      })
+
+      // 1) shadow + contextReinstatement=false：可观测但严禁补写 ctx_sig
+      assert.equal(isoRt.canObserveReinstatement(), true)
+      assert.equal(isoRt.canBackfillContextSig(), false)
+      const shRecall = await isoTools.get('recall_memory').execute({ query: '晨跑五公里' })
+      assert.ok(shRecall.count >= 1)
+      const shTel = isoRt.getReinstatementTelemetry()
+      assert.equal(shTel.calls, 1)
+      assert.equal(shTel.blockedByNoSig, 1)
+      assert.equal(shTel.backfilledSigs, 0)
+      assert.equal(isoStore.getContextSig(isoId), null)
+      const shRem = await isoTools.get('memory_remember').execute({
+        subject: '用户', predicate: '运动偏好', object: '晨跑五公里', type: 'fact', quote: '我喜欢晨跑五公里',
+      })
+      assert.equal(shRem.action, 'skipped')
+      const shUp = upsertMemories(isoStore, [{
+        subject: '用户', predicate: '运动偏好', object: '晨跑五公里', type: 'fact', source_ref: 'legacy/iso', quote: '我喜欢晨跑五公里',
+      }], tLater, {
+        getContextSig: () => isoRt.getContextSignature(),
+        canBackfillContextSig: () => isoRt.canBackfillContextSig(),
+      })
+      assert.equal(shUp.skipped, 1)
+      assert.deepEqual(isoStore.getContextSigStats(), { activeFactCount: 1, contextSigCount: 0 })
+
+      // 2) active + contextReinstatement=false：三条路径（含 pin 改钉）均零补写
+      isoMode = 'active'
+      assert.equal(isoRt.canObserveReinstatement(), false)
+      assert.equal(isoRt.canBackfillContextSig(), false)
+      await isoTools.get('recall_memory').execute({ query: '晨跑五公里' })
+      const actRemSkip = await isoTools.get('memory_remember').execute({
+        subject: '用户', predicate: '运动偏好', object: '晨跑五公里', type: 'fact', quote: '我喜欢晨跑五公里',
+      })
+      assert.equal(actRemSkip.action, 'skipped')
+      const actRemPin = await isoTools.get('memory_remember').execute({
+        subject: '用户', predicate: '运动偏好', object: '晨跑五公里', type: 'fact', quote: '我喜欢晨跑五公里', pinned: false,
+      })
+      assert.equal(actRemPin.action, 'updated')
+      const actUp = upsertMemories(isoStore, [{
+        subject: '用户', predicate: '运动偏好', object: '晨跑五公里', type: 'fact', source_ref: 'legacy/iso', quote: '我喜欢晨跑五公里',
+      }], tLater, {
+        getContextSig: () => isoRt.getContextSignature(),
+        canBackfillContextSig: () => isoRt.canBackfillContextSig(),
+      })
+      assert.equal(actUp.skipped, 1)
+      assert.deepEqual(isoStore.getContextSigStats(), { activeFactCount: 1, contextSigCount: 0 })
+
+      // 3) shadow + contextReinstatement=true：允许补写 128B 指纹但不改 state.field
+      isoMode = 'shadow'
+      isoEnabled = true
+      assert.equal(isoRt.canBackfillContextSig(), true)
+      const fieldBefore = [...isoRt.getState().field]
+      await isoTools.get('recall_memory').execute({ query: '晨跑五公里' })
+      assert.equal(isoStore.getContextSig(isoId)?.byteLength, CONTEXT_SIG_BYTES)
+      assert.deepEqual(isoRt.getState().field, fieldBefore)
+    } finally {
+      try { isoStore?.close?.() } catch { /* ignore */ }
+    }
   } finally {
     try { store?.close?.() } catch { /* ignore */ }
     rmSync(dir, { recursive: true, force: true })

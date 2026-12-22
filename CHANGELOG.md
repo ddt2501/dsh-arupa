@@ -6,7 +6,7 @@
 
 ### 修复与增强
 - **Issue #39（`fact-memory-tools` 全部静默未注册）**：修复 `lib/memory/tools.js` 中 `memory_remember` 与 `memory_revise` 输出 schema 的 `id: { type: ['number', 'null'] }`（DSH `0.3` 强校验 JSON Schema 子集拒绝 `type` 数组，抛出的 `JsonSchemaError` 令整个 Cordis fiber 退出并连带丢失 `recall_memory` / `memory_get`），改为标准 `oneOf: [{ type: 'number' }, { type: 'null' }]`；为每个工具注册与引导段挂载增加独立 `try/catch` 隔离与 `fact-memory-tools-mounted` 审计日志，并在 `lib/index.js` 的 `fact-memory-tools` 异步注入回调内补齐异常捕获。
-- **Issue #40（M2 存量事实缺失 `ctx_sig`）**：`store.js` 新增 `getContextSigStats()`（零 Schema 变更，v3 无表安全返回 `0`）；`recall_memory`（按「记忆再巩固」语义，当轮不误回弹、跳过 `archived` 行且仅在 `setContextSig(...) === true` 时计数）、`memory_remember` 同值跳过/改钉分支以及 `upsertMemories` 同值跳过分支对缺失指纹的存量活跃记忆惰性补写 128B `ctx_sig`（`setContextSig` 保持 `activeRevision()` 严格不变）。
+- **Issue #40（M2 存量事实缺失 `ctx_sig`）**：`store.js` 新增 `getContextSigStats()`（零 Schema 变更，v3 无表安全返回 `0`）；`recall_memory`（按「记忆再巩固」语义，当轮不误回弹、跳过 `archived` 行且仅在 `setContextSig(...) === true` 时计数）、`memory_remember` 同值跳过/改钉分支以及 `upsertMemories` 同值跳过分支对缺失指纹的存量活跃记忆惰性补写 128B `ctx_sig`（`setContextSig` 保持 `activeRevision()` 严格不变）；三条惰性回填入口统一受 `canBackfillContextSig` 门控（`contextReinstatement=false` 时，`shadow` 与 `active` 模式均零 DB 补写副作用）。
 - **Issue #41（M2 / M3 / M4 遥测可观测性）**：纯数值/布尔字段（零原话、零评分）：
   - `semanticBridge` 新增 `built`、`dirty`、`lastCompiledAt`（ISO 时间校验）；
   - `reinstatement` 新增 `{ enabled, active, calls, hitsObserved, eligible, applied, blockedByNoSig, blockedBySim, blockedByAge, blockedByCooldown, blockedByInvalidSig, backfilledSigs, activeFactCount, contextSigCount }`（`computeReinstatementStep` 返回 `diagnostics` 计数）；
