@@ -53,7 +53,7 @@ node RUNTIME/scripts/check-update.mjs --json
 
 - Zero external dependencies, strictly read-only, never modifies persona data or executes remote code.
 - Queries GitHub Releases (`ddt2501/dsh-arupa`) first and automatically falls back to Gitee (`hamapiface/dsh-arupa`).
-- Pass `--exit-code` for automation (`10` = update available, `0` = up-to-date, `1` = error).
+- Pass `--exit-code` for automation (`10` = update available, `0` = up-to-date, `2` = invalid args, `1` = error).
 
 ### Copy-paste Prompt for Any AI Agent
 

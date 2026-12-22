@@ -134,7 +134,7 @@ function sanitizeReleaseUrl(rawUrl, sourceName, fallbackUrl) {
   try {
     const u = new URL(rawUrl.trim())
     const expectedHost = sourceName === 'gitee' ? 'gitee.com' : 'github.com'
-    if (u.protocol !== 'https:' || u.username || u.password || u.hostname !== expectedHost) {
+    if (u.protocol !== 'https:' || u.username || u.password || u.port || u.hostname !== expectedHost) {
       return fallbackUrl
     }
     return u.toString()
@@ -170,19 +170,50 @@ export function parseReleasePayload(payload, sourceName) {
 }
 
 function makeTimeoutSignal(timeoutMs) {
-  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-    return { signal: AbortSignal.timeout(timeoutMs), cleanup: () => {} }
-  }
   const ac = new AbortController()
   const t = setTimeout(() => ac.abort(), timeoutMs)
   t?.unref?.()
   return { signal: ac.signal, cleanup: () => clearTimeout(t) }
 }
 
+async function cancelBodyQuietly(res) {
+  try { await res?.body?.cancel?.() } catch { /* ignore */ }
+}
+
 async function readJsonBounded(res, maxBytes = MAX_RESPONSE_BYTES) {
   const ctype = res.headers?.get?.('content-type')
   if (ctype && !/json/i.test(ctype)) {
+    await cancelBodyQuietly(res)
     throw new Error(`unexpected content-type: ${ctype}`)
+  }
+  const contentLengthRaw = res.headers?.get?.('content-length')
+  if (contentLengthRaw && Number(contentLengthRaw) > maxBytes) {
+    await cancelBodyQuietly(res)
+    throw new Error(`response exceeded ${maxBytes} bytes`)
+  }
+  if (res.body && typeof res.body.getReader === 'function') {
+    const reader = res.body.getReader()
+    const chunks = []
+    let total = 0
+    try {
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        const buf = value instanceof Uint8Array ? value : new Uint8Array(value)
+        total += buf.byteLength
+        if (total > maxBytes) {
+          try { await reader.cancel() } catch { /* ignore */ }
+          throw new Error(`response exceeded ${maxBytes} bytes`)
+        }
+        chunks.push(buf)
+      }
+    } finally {
+      try { reader.releaseLock?.() } catch { /* ignore */ }
+    }
+    const merged = new Uint8Array(total)
+    let offset = 0
+    for (const c of chunks) { merged.set(c, offset); offset += c.byteLength }
+    return JSON.parse(new TextDecoder('utf-8').decode(merged))
   }
   if (typeof res.text === 'function') {
     const raw = await res.text()
@@ -201,7 +232,7 @@ function isAllowedResponseUrl(resUrl, expectedHost) {
   if (!resUrl) return true
   try {
     const u = new URL(resUrl)
-    return u.protocol === 'https:' && !u.username && !u.password && u.hostname === expectedHost
+    return u.protocol === 'https:' && !u.username && !u.password && !u.port && u.hostname === expectedHost
   } catch {
     return false
   }
@@ -251,19 +282,29 @@ export async function checkForUpdate({
     try {
       const res = await fetchImpl(src.url, {
         method: 'GET',
+        redirect: 'manual',
         headers: {
           'User-Agent': `dsh-arupa-update-check/${current || 'unknown'}`,
           ...(src.headers ?? {}),
         },
         signal,
       })
-      if (!res || !res.ok) {
-        try { await res?.body?.cancel?.() } catch { /* ignore */ }
-        errors.push(`${name}: HTTP ${res?.status ?? 'unknown'}`)
+      if (!res) {
+        errors.push(`${name}: empty response`)
+        continue
+      }
+      if (res.status >= 300 && res.status < 400) {
+        await cancelBodyQuietly(res)
+        errors.push(`${name}: unexpected redirect HTTP ${res.status}`)
+        continue
+      }
+      if (!res.ok) {
+        await cancelBodyQuietly(res)
+        errors.push(`${name}: HTTP ${res.status ?? 'unknown'}`)
         continue
       }
       if (!isAllowedResponseUrl(res.url, expectedHost)) {
-        try { await res?.body?.cancel?.() } catch { /* ignore */ }
+        await cancelBodyQuietly(res)
         errors.push(`${name}: unexpected redirect host`)
         continue
       }
@@ -384,11 +425,13 @@ async function main() {
     } else {
       console.error(`[check-update] ${err.message}\n\n${USAGE}`)
     }
-    process.exit(2)
+    process.exitCode = 2
+    return
   }
   if (opts.help) {
     console.log(USAGE)
-    process.exit(0)
+    process.exitCode = 0
+    return
   }
   let currentVersion = null
   try {
@@ -401,7 +444,8 @@ async function main() {
     const fail = buildFailureResult(null, [`failed to read package.json: ${err?.message ?? err}`])
     if (opts.json) console.log(JSON.stringify(fail, null, 2))
     else console.error(`[check-update] 无法读取 package.json: ${err?.message ?? err}`)
-    process.exit(1)
+    process.exitCode = 1
+    return
   }
 
   const result = await checkForUpdate({
@@ -422,9 +466,16 @@ async function main() {
     console.log(`[check-update] 已是最新稳定版：${result.current}（远端 ${result.latest}，来源：${result.source}）`)
   }
 
-  if (!result.ok) process.exit(1)
-  if (opts.exitCode && result.updateAvailable) process.exit(10)
-  process.exit(0)
+  // 使用 process.exitCode 而非 process.exit()，避免 Windows Node 24 在 undici 异步句柄关闭前触发 libuv UV_HANDLE_CLOSING 断言
+  if (!result.ok) {
+    process.exitCode = 1
+    return
+  }
+  if (opts.exitCode && result.updateAvailable) {
+    process.exitCode = 10
+    return
+  }
+  process.exitCode = 0
 }
 
 if (isMainModule()) {

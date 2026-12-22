@@ -3,8 +3,9 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { spawn, spawnSync } from 'node:child_process'
+import http from 'node:http'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import {
   parseSemver,
@@ -48,6 +49,7 @@ test('parseReleasePayload：忽略 draft / prerelease / 非稳定 tag，拒绝�
     'http://evil.example/x',
     'https://evil.example/fake',
     'https://github.com@evil.example/fake',
+    'https://github.com:8443/fake',
   ]) {
     const ok = parseReleasePayload({
       tag_name: 'v2.4.0',
@@ -102,11 +104,25 @@ test('checkForUpdate：GitHub 新版本、已最新、非法 source、回退 Git
   assert.equal(badSrc.ok, false)
   assert.ok(badSrc.errors[0].includes('invalid source'))
 
-  // 4) GitHub 返回 503 / HTML / 重定向劫持 -> 自动回退 Gitee
+  // 4) GitHub 返回 503 / 302 重定向 / HTML / 超大流式响应体 -> 取消流并自动回退 Gitee
+  let cancels = 0
+  const makeOversizedStream = () => {
+    let sent = 0
+    return new ReadableStream({
+      pull(controller) {
+        if (sent >= 5) { controller.close(); return }
+        sent++
+        controller.enqueue(new Uint8Array(600 * 1024))
+      },
+      cancel() { cancels++ },
+    })
+  }
   for (const ghRes of [
-    { ok: false, status: 503, body: { cancel: async () => {} } },
-    { ok: true, status: 200, url: 'https://evil.example/api', body: { cancel: async () => {} } },
-    { ok: true, status: 200, headers: new Headers({ 'content-type': 'text/html' }), text: async () => '<html>login</html>' },
+    { ok: false, status: 503, body: { cancel: async () => { cancels++ } } },
+    { ok: false, status: 302, body: { cancel: async () => { cancels++ } } },
+    { ok: true, status: 200, url: 'https://evil.example/api', body: { cancel: async () => { cancels++ } } },
+    { ok: true, status: 200, headers: new Headers({ 'content-type': 'text/html' }), body: { cancel: async () => { cancels++ } }, text: async () => '<html>login</html>' },
+    { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), body: makeOversizedStream() },
   ]) {
     const calls = []
     const fb = await checkForUpdate({
@@ -134,6 +150,7 @@ test('checkForUpdate：GitHub 新版本、已最新、非法 source、回退 Git
     assert.equal(fb.latest, '2.3.5')
     assert.equal(fb.errors.length, 1)
   }
+  assert.equal(cancels, 5, '异常响应、重定向、非 JSON 与超大流必须显式 cancel body')
 
   // 5) 全源失败 -> 不抛错，返回 ok=false + 错误详情
   const failAll = await checkForUpdate({
@@ -170,4 +187,52 @@ test('check-update CLI：--help 与严格参数校验（含 --json 错误形状�
   const parsed = JSON.parse(badJson.stdout)
   assert.equal(parsed.ok, false)
   assert.ok(Array.isArray(parsed.errors) && parsed.errors.length === 1)
+})
+
+test('check-update 真实 undici 子进程回归：无 UV_HANDLE_CLOSING / 0xC0000409 崩溃且退出码准确', async () => {
+  const server = http.createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({
+      tag_name: 'v2.9.0',
+      html_url: 'https://github.com/ddt2501/dsh-arupa/releases/tag/v2.9.0',
+      name: 'v2.9.0',
+      published_at: '2026-12-22T00:00:00Z',
+    }))
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const { port } = server.address()
+  try {
+    const scriptUrl = pathToFileURL(SCRIPT).href
+    const code = [
+      `import { checkForUpdate } from ${JSON.stringify(scriptUrl)};`,
+      `const r = await checkForUpdate({`,
+      `  currentVersion: '2.3.4',`,
+      `  source: 'github',`,
+      `  timeoutMs: 5000,`,
+      `  sources: { github: { name: 'github', host: '127.0.0.1', url: 'http://127.0.0.1:${port}/latest' } },`,
+      `});`,
+      `console.log(JSON.stringify(r));`,
+      `process.exitCode = r.ok ? (r.updateAvailable ? 10 : 0) : 1;`,
+    ].join('\n')
+    const runChild = () => new Promise((resolveChild, rejectChild) => {
+      const child = spawn(process.execPath, ['--input-type=module', '-e', code], {
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      let stdout = ''
+      let stderr = ''
+      child.stdout.on('data', (d) => { stdout += d })
+      child.stderr.on('data', (d) => { stderr += d })
+      child.on('error', rejectChild)
+      child.on('close', (status) => resolveChild({ status, stdout, stderr }))
+    })
+    const res = await runChild()
+    assert.equal(res.stderr, '', `stderr 必须为空（不得触发 libuv 断言）：${res.stderr}`)
+    assert.equal(res.status, 1, '本地 http 应被严格 https 白名单拦截且退出 1 而非 libuv 崩溃')
+    const parsed = JSON.parse(res.stdout)
+    assert.equal(parsed.ok, false)
+    assert.ok(parsed.errors[0].includes('unexpected redirect host'), `unexpected error: ${parsed.errors[0]}`)
+  } finally {
+    await new Promise((r) => server.close(r))
+  }
 })
