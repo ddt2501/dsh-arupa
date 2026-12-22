@@ -490,7 +490,7 @@ test('plugin + client 端到端：apply 实时刷新 presence/shadow，设置页
       buttons.length = 0
       walk(renderedAdv2)
       await buttons.find((b) => b.children?.[0] === '保存事实记忆设置').props.onClick()
-      assert.deepEqual(mutations[1][1], { op: 'set', path: ['factMemory', 'retriever'], value: 'latent' })
+      assert.deepEqual(mutations[1], [{ op: 'set', path: ['factMemory', 'retriever'], value: 'latent' }])
     } finally {
       if (prevWindow === undefined) delete globalThis.window
       else globalThis.window = prevWindow

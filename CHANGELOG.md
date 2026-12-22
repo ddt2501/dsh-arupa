@@ -2,6 +2,26 @@
 
 本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [2.3.4] - 2026-12-22 · 脉冲星版头回归、设置页去重收折与通用更新检查
+
+### 新增与优化
+- **保留独立天体代号版头（不含版本号）**：`lib/client.js` Hero 版头与 `docs/arupa-banner.svg` 恢复「**脉冲星 / Pulsar**」定制视觉标注，同时继续保持不硬编码 `2.3` 版本号；`README.md` / `README.en.md` 顶栏改为动态 `Latest Release` 链接。
+- **消除双重 `shadow / active` 混淆与首屏进一步精简（`lib/client.js`，零新增 React Hook）**：
+  - 完整将「事实记忆（SQLite）」看板（温度分桶、淡出摘要与最近 15 条记忆）收折进 Tier 3「高级配置与运维」并与启停开关、检索策略合并；首屏仅留版头、共在显影与运行控制、人格选择、主动搭讪边界与静音。
+  - Tier 3「搭讪触发方式」改用清晰中文选项（`传统能量曲线` / `引力伴跑对照` / `引力引擎接管`），不再复用易混的 `shadow / active` 字样，也移除 `proactive.*` / `factMemory.*` 原始配置键标签；处于默认「传统能量曲线」时自动隐藏 `时间脉冲节律`、`性格热力学先验`、`启用执念势阱` 三项子控件。
+  - 区分保存按钮文案（首屏 `保存潜态设置` vs 进阶 `保存进阶潜态设置`），清理未使用的 `saveJitrl` / `saveDevMode` / `setJitrl` 死代码。
+- **内置「白盒记忆库」（无需 Obsidian）并移除冗余事实记忆启停开关**：
+  - Host 新增只读、防符号链接穿越、自动脱敏与严格预算截断的白盒视图 `<stateDir>/views/wiki.json`（`IDENTITY/CORE.md` + `VAULT/` Markdown，按元数据指纹增量刷新）；
+  - `lib/client.js` 在首屏下方新增默认折叠的「**白盒记忆库（LLM Wiki · 事实记忆）**」双标签页（极简底线 tab + 双栏编辑感 Markdown 阅读器 + 分类筛选 + 复制全文 + 统一收容 SQLite 事实记忆温度带与近期记忆，仅追加 1 个末尾 Hook，保持 `states[0..15]` 严格无漂移，纯 `React.createElement` 渲染零 HTML 注入）；
+  - 事实记忆作为系统基石不再暴露 UI 关闭开关（`lib/config.js` 保持向后兼容默认 `true`），Tier 3 仅留「非 Active 时的检索回退策略」。
+- **通用只读更新检查方案（`RUNTIME/scripts/check-update.mjs` + `docs/UPDATE.md`）**：
+  - 零外部依赖、纯只读、GitHub Releases → Gitee Releases 自动回退，输出 Agent 友好的 `--json` 结构化结果与可选 `--exit-code`（`10` 表示有新版本），不硬编码本地代理、不修改任何用户数据。
+  - `package.json` 新增 `npm run check:update`，`README.md` / `README.en.md` 补充检查更新说明并链接至 `docs/UPDATE.md`。
+- **V2.3 实测期只读止血（零磁盘目录变更，向后完全兼容）**：
+  - `lib/latent/seeds.js`：`compileSeedManifold` 改为双层配额分配（核心域 `identity / relationship / insights / user / other` 公平轮转防大目录饥饿；`projects` 仅保留受限对比槽位，核心存在时最多 `max(16, floor(maxSeeds/8))`），并将 `priorField` 改为核心类质心加权（`identity:1.0, relationship:1.0, insights:0.8, user:0.6, other:0.4`），彻底排除 `05-PROJECTS` 对静息人格先验的拉偏（仅纯项目库兜底）。
+  - `lib/latent-runtime.js`：`getSemanticBridge()` 编译 Term-RI 语义桥时跳过 `projects` 种子，避免与 SQLite `memory_gist` 双倍虚增共现计数及扭曲 IDF / `N_cooc`。
+  - `lib/proactive/material.js` / `themes.js`：移除私人硬编码文件名，新增防符号链接的 `listVaultAssertionFiles` 动态通扫 `02-USER/`（排除 `梗.md`）与 `03-RELATIONSHIP/`，保留 `02-USER/梗.md` 兼容读取。
+
 ## [2.3.3] - 2026-12-22 · 主动搭讪群聊/私聊边界与移除内置飞书直发（开源解耦）
 
 ### 新增与优化

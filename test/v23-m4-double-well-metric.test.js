@@ -850,7 +850,9 @@ test('M4.6: Config schema 默认关闭且拒绝非法类型 + UI 零新增 Hook 
     assert.equal(hookIdx, totalHooks, '重渲染 Hook 数量必须严格恒等')
     buttons.length = 0
     walk(tree2)
-    await buttons.find((b) => b.children?.[0] === '保存潜态设置').props.onClick()
+    const saveAdvBtn = buttons.find((b) => b.children?.[0] === '保存进阶潜态设置')
+    assert.ok(saveAdvBtn, '高级配置中应渲染「保存进阶潜态设置」按钮')
+    await saveAdvBtn.props.onClick()
     assert.deepEqual(
       mutations[0].find((o) => o.path?.[0] === 'latent' && o.path?.[1] === 'nonlinearDynamics'),
       { op: 'set', path: ['latent', 'nonlinearDynamics'], value: true },
