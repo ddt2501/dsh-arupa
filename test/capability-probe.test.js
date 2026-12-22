@@ -37,7 +37,7 @@ function baseCfg(dir) {
     dataRoot: dir, stateDir: dir,
     persona: { assistantName: '探测' },
     devMode: { enabled: true },
-    proactive: { enabled: true, pollIntervalMs: 600_000, feishu: { enabled: false } },
+    proactive: { enabled: true, pollIntervalMs: 600_000 },
     snapshot: { enabled: true },
     memory: { enabled: false },
     factMemory: { enabled: true, dailySafetyNet: false, extractOnIdle: true },

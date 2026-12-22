@@ -138,6 +138,25 @@ test('group-policy 纯策略：标准群信号 / 冲突优先 / 冻结 agent / �
   assert.equal(matchesExcludeRule(titledRoom, {}, ['weekend club']).matched, true)
   assert.equal(matchesExcludeRule(plainAgent, {}, ['unrelated']).matched, false)
 
+  // 未注入 chatType/isGroup 的旧版 IM 网关：共享 agentPreset='im-group' 时不硬编码误杀 DM，
+  // 而是经 excludeSessions 按会话 ID / 前缀 / 标题精确屏蔽群聊；网关注入标准 chatType 后零配置自动区分
+  const unmarkedGrp = { id: 'dsh-im-session-grp-1', session: { id: 'dsh-im-session-grp-1', header: { agentPreset: 'im-group', title: 'Ops Group' } } }
+  const unmarkedDm = { id: 'dsh-im-session-dm-1', session: { id: 'dsh-im-session-dm-1', header: { agentPreset: 'im-group', title: 'Private DM' } } }
+  assert.deepEqual(evaluateProactiveBoundary(unmarkedGrp, { allowGroupChat: false, excludeSessions: ['dsh-im-session-grp-'] }), {
+    allowed: false, reason: 'session-excluded', isGroup: false,
+  })
+  assert.deepEqual(evaluateProactiveBoundary(unmarkedDm, { allowGroupChat: false, excludeSessions: ['dsh-im-session-grp-'] }), {
+    allowed: true, reason: null, isGroup: false,
+  })
+  const taggedGrp = { id: 'dsh-im-session-grp-2', session: { id: 'dsh-im-session-grp-2', header: { agentPreset: 'im-group', chatType: 'group' } } }
+  const taggedDm = { id: 'dsh-im-session-dm-2', session: { id: 'dsh-im-session-dm-2', header: { agentPreset: 'im-group', chatType: 'dm' } } }
+  assert.deepEqual(evaluateProactiveBoundary(taggedGrp, { allowGroupChat: false }), {
+    allowed: false, reason: 'group-chat-blocked', isGroup: true,
+  })
+  assert.deepEqual(evaluateProactiveBoundary(taggedDm, { allowGroupChat: false }), {
+    allowed: true, reason: null, isGroup: false,
+  })
+
   assert.deepEqual(evaluateProactiveBoundary(stdGroup, { allowGroupChat: false }), {
     allowed: false, reason: 'group-chat-blocked', isGroup: true,
   })
@@ -309,26 +328,24 @@ test('旧 proactive.feishu 配置平滑迁移：Schemastery 容忍、enabled=tru
   let fetchCalls = 0
   globalThis.fetch = async () => { fetchCalls++; throw new Error('must not call fetch') }
   try {
-    // 1) Schemastery 解析旧配置不抛错
-    assert.doesNotThrow(() => Config({
+    // 1) Schemastery 解析旧配置不抛错，并保留未知键直通 plugin()
+    const parsedLegacy = Config({
       proactive: {
+        enabled: true,
+        pollIntervalMs: 60_000,
+        idleGraceMs: { min: 0, max: 0 },
         feishu: { enabled: true, appId: 'cli_legacy', appSecret: 'secret-val', chatId: 'oc_1', dshHome: '/old' },
       },
-    }))
+    })
 
-    // 2) enabled=true：记一次 deprecated-config-ignored（不含 appId/appSecret），零 fetch，正常走 agent.followup
+    // 2) enabled=true：将真实 Config(...) 输出传入 plugin()，记一次 deprecated-config-ignored（不含 appId/appSecret），零 fetch，正常走 agent.followup
     const fixOn = makeFixture({ energy: 0.8 })
     const hostOn = makeHostCtx({ agents: { roots: () => [], list: () => [] }, llm: makeMockLlm().llm })
     try {
       plugin(hostOn.ctx, {
         dataRoot: fixOn.dir,
         stateDir: fixOn.dir,
-        proactive: {
-          enabled: true,
-          pollIntervalMs: 60_000,
-          idleGraceMs: { min: 0, max: 0 },
-          feishu: { enabled: true, appId: 'cli_legacy', appSecret: 'secret-val' },
-        },
+        proactive: parsedLegacy.proactive,
         snapshot: { enabled: false },
         memory: { enabled: false },
         factMemory: { enabled: false },
@@ -346,6 +363,11 @@ test('旧 proactive.feishu 配置平滑迁移：Schemastery 容忍、enabled=tru
       await new Promise((r) => setTimeout(r, 60))
       assert.equal(dm.followups.length, 1)
       assert.equal(dm.followups[0].source.kind, 'manas-proactive')
+      if (existsSync(fixOn.logPath)) {
+        const proactiveLogText = readFileSync(fixOn.logPath, 'utf8')
+        assert.equal(proactiveLogText.includes('cli_legacy'), false, 'proactive.log 不得包含 appId')
+        assert.equal(proactiveLogText.includes('secret-val'), false, 'proactive.log 不得包含 appSecret')
+      }
       assert.equal(fetchCalls, 0)
     } finally {
       await hostOn.dispose()
