@@ -1,12 +1,12 @@
 /**
- * 主动搭讪群聊/私聊边界与通用排除规则测试套件（纯开源设计）：
- *   1. 纯策略：标准 header.chatType/isGroup、冻结 agent 运行期标准标记、可选外部 sessions.json kind、
- *      通用 excludeSessions（会话 ID/前缀、agentPreset、标题关键词），零私有协议硬编码；
- *   2. mountProactive 集成 + 环境变量污染回归（DSH_HOME / DSH_PROFILE_DIR 指向假目录时显式 dshHome 必须胜出）：
- *      默认 allowGroupChat=false 拦群聊且放行私聊/桌面、excludeSessions 拦截、allowGroupChat=true 时后台囤料仍跳过群聊、
- *      LLM 生成期间热切换 allowGroupChat=true→false 立即中止投递；
- *   3. Feishu 直发旁路：标准无标记 state.json 默认兼容私聊（不误杀普通开源用户）；有 sessions.json 标群时精确跳群取私聊，
- *      拦截群 sessionId / 群 replyTo / 不在 state.json 的群 sessionId（via: 'group-chat-blocked'，零 fetch）；
+ * 主动搭讪群聊/私聊边界、通用排除规则与旧配置平滑迁移测试套件（纯开源设计）：
+ *   1. 纯策略：标准 header.chatType/chat_type/isGroup（含冲突信号）、冻结 agent 运行期标准标记、
+ *      通用 excludeSessions（会话 ID/前缀、agentPreset、标题关键词），零私有协议或外部 IM 文件耦合；
+ *   2. mountProactive 集成：默认 allowGroupChat=false 拦截 header 群聊与运行期 source.chatType='group' 群聊及排除规则、
+ *      放行普通会话走 agent.followup；allowGroupChat=true 允许群聊但后台 manas-gather 仍跳过群聊/排除会话；
+ *      LLM 生成期间热切换 allowGroupChat: true → false 立即中止投递；
+ *   3. 旧 proactive.feishu 配置平滑迁移：Schemastery 不抛错、enabled=true 时仅记一次 deprecated-config-ignored
+ *      且不泄露 appId/appSecret、零 fetch 调用、正常经 agent.followup 投递；enabled=false 时静默忽略；
  *   4. Config schema + client.js Tier 2「主动搭讪 · 边界与静音」：零新增 Hook、Tier 1 索引 0..7 保全、
  *      dirty.proactive 防外部覆盖、精确保存 3 项 ops。
  */
@@ -29,13 +29,6 @@ import {
   isGroupChatSession,
   evaluateProactiveBoundary,
 } from '../lib/proactive/group-policy.js'
-import {
-  findChatForSession,
-  findImBinding,
-  findLatestUserThread,
-  clearImSessionsCache,
-  trySendToFeishu,
-} from '../lib/proactive/feishu.js'
 import { makeHostCtx } from './support/host-doubles.js'
 
 function localToday() {
@@ -65,6 +58,7 @@ function makeFixture({ energy = 0.8 } = {}) {
   ].join('\n'), 'utf8')
   const statePath = join(dir, 'proactive.json')
   const logPath = join(dir, 'proactive.log')
+  const mainLogPath = join(dir, 'doubao-memory.log')
   saveState(statePath, {
     ...DEFAULT_STATE,
     energy,
@@ -75,20 +69,7 @@ function makeFixture({ energy = 0.8 } = {}) {
     lastUserMessageAt: '2026-11-30T10:00:00+08:00',
     lastProactiveAt: null,
   })
-  return { dir, statePath, logPath }
-}
-
-function writeSessionsJson(dir, table) {
-  const imDir = join(dir, 'dsh-im-connect')
-  mkdirSync(imDir, { recursive: true })
-  writeFileSync(join(imDir, 'sessions.json'), JSON.stringify(table, null, 2), 'utf8')
-  clearImSessionsCache()
-}
-
-function writeFeishuState(dir, state) {
-  const fsDir = join(dir, 'feishu-plugin')
-  mkdirSync(fsDir, { recursive: true })
-  writeFileSync(join(fsDir, 'state.json'), JSON.stringify(state, null, 2), 'utf8')
+  return { dir, statePath, logPath, mainLogPath }
 }
 
 function makeMockLlm() {
@@ -117,25 +98,24 @@ function makeAgent(id, headerExtra = {}) {
   }
 }
 
-test('group-policy 纯策略：标准群信号 / 冻结 agent / 可选 sessions.json / 通用排除规则', () => {
+test('group-policy 纯策略：标准群信号 / 冲突优先 / 冻结 agent / 通用排除规则', () => {
   resetObservedGroupSignals()
-  clearImSessionsCache()
 
   assert.deepEqual(normalizeExcludePatterns(['  Foo  ', '', 'foo', 'bar-prefix']), ['foo', 'bar-prefix'])
 
   const stdGroup = { id: 'g1', session: { id: 's-g1', header: { chatType: 'group' } } }
-  const dmAgent = { id: 'd1', session: { id: 's-d1', header: { agentPreset: 'shared-channel-preset' } } }
+  const snakeGroup = { id: 'g2', session: { id: 's-g2', header: { chat_type: 'GROUP' } } }
+  const boolGroup = { id: 'g3', session: { id: 's-g3', header: { isGroup: true } } }
   const plainAgent = { id: 'p1', session: { id: 'desk-1', header: { id: 'desk-1' } } }
   const customPreset = { id: 'c1', session: { id: 's-c1', header: { agentPreset: 'readonly-relay' } } }
   const titledRoom = { id: 't1', session: { id: 's-t1', header: { title: 'Weekend Club Chat' } } }
   const frozenStdGroup = Object.freeze({ id: 'fg', session: Object.freeze({ id: 's-fg', header: Object.freeze({ id: 's-fg' }) }) })
 
   assert.equal(isGroupChatSession(stdGroup), true)
-  assert.equal(isGroupChatSession(dmAgent, { imBinding: { kind: 'dm' } }), false, '共享 preset 的 DM 不得误判为群聊')
-  assert.equal(isGroupChatSession(dmAgent, { imBinding: { kind: 'group' } }), true)
+  assert.equal(isGroupChatSession(snakeGroup), true)
+  assert.equal(isGroupChatSession(boolGroup), true)
   assert.equal(isGroupChatSession(plainAgent), false)
-  // 冲突信号：sessions.json 标 dm 但存在显式群信号，或 chatType/chat_type 冲突时，群信号优先
-  assert.equal(isGroupChatSession(dmAgent, { imBinding: { kind: 'dm' }, feishuChat: { isGroup: true } }), true)
+  // 冲突信号：chatType 与 chat_type 不一致时群信号优先
   assert.equal(isGroupChatSession({ id: 'cf', session: { id: 'cf', header: { chatType: 'p2p', chat_type: 'group' } } }), true)
 
   // 运行期标准群标记（冻结对象零突变）
@@ -172,86 +152,67 @@ test('group-policy 纯策略：标准群信号 / 冻结 agent / 可选 sessions.
   assert.equal(hasObservedGroupSignal(frozenStdGroup), false)
 })
 
-test('mountProactive 集成：DSH_HOME/DSH_PROFILE_DIR 污染下显式 dshHome 胜出 + 群聊开关与排除规则 + 囤料禁入群', async () => {
+test('mountProactive 集成：默认拦 header/运行期群聊与排除规则 + 热切换竞态 + 囤料禁入群/排除会话', async () => {
   const { dir, logPath } = makeFixture()
-  const poisonedHome = mkdtempSync(join(tmpdir(), 'poisoned-dsh-home-'))
-  writeSessionsJson(poisonedHome, {
-    'feishu_other:dm:oc_wrong': {
-      sessionId: 'sess-real-grp', channel: 'feishu_other', kind: 'dm', chatId: 'oc_wrong', updatedAt: 999,
-    },
-  })
-  writeSessionsJson(dir, {
-    'feishu_test:group:oc_grp1': {
-      sessionId: 'sess-real-grp', channel: 'feishu_test', kind: 'group', chatId: 'oc_grp1', agentPreset: 'shared', updatedAt: 200,
-    },
-    'feishu_test:dm:oc_dm1': {
-      sessionId: 'sess-real-dm', channel: 'feishu_test', kind: 'dm', chatId: 'oc_dm1', agentPreset: 'shared', updatedAt: 100,
-    },
-  })
-
-  const origDshHome = process.env.DSH_HOME
-  const origProfileDir = process.env.DSH_PROFILE_DIR
-  process.env.DSH_HOME = poisonedHome
-  process.env.DSH_PROFILE_DIR = join(poisonedHome, 'profiles', 'desktop')
-
   const { llm } = makeMockLlm()
-  let allowGroup = false
-  let excludeList = ['custom-readonly']
   const host = makeHostCtx({ agents: { roots: () => [], list: () => [] }, llm })
-  const cfgObj = {
-    dataRoot: dir,
-    stateDir: dir,
-    proactive: {
-      enabled: true,
-      dshHome: dir,
-      pollIntervalMs: 60_000,
-      idleGraceMs: { min: 0, max: 0 },
-      allowGroupChat: allowGroup,
-      excludeSessions: excludeList,
-    },
-    snapshot: { enabled: false },
-    memory: { enabled: false },
-    factMemory: { enabled: false },
-  }
-  Object.defineProperty(cfgObj.proactive, 'allowGroupChat', { enumerable: true, get: () => allowGroup })
-  Object.defineProperty(cfgObj.proactive, 'excludeSessions', { enumerable: true, get: () => excludeList })
   try {
-    plugin(host.ctx, cfgObj)
-    const groupAgent = makeAgent('sess-real-grp', { agentPreset: 'shared' })
-    const dmAgent = makeAgent('sess-real-dm', { agentPreset: 'shared' })
+    plugin(host.ctx, {
+      dataRoot: dir,
+      stateDir: dir,
+      proactive: {
+        enabled: true,
+        pollIntervalMs: 60_000,
+        idleGraceMs: { min: 0, max: 0 },
+        allowGroupChat: false,
+        excludeSessions: ['custom-readonly'],
+      },
+      snapshot: { enabled: false },
+      memory: { enabled: false },
+      factMemory: { enabled: false },
+    })
+    const headerGroup = makeAgent('sess-grp-header', { chatType: 'group' })
+    const runtimeGroup = makeAgent('sess-grp-runtime', { agentPreset: 'shared' })
     const excludedAgent = makeAgent('sess-excl', { agentPreset: 'custom-readonly' })
+    const privateAgent = makeAgent('sess-dm', { agentPreset: 'shared' })
 
-    await host.emit('agent/created', { agent: groupAgent })
-    await host.emit('agent/created', { agent: dmAgent })
+    await host.emit('agent/created', { agent: headerGroup })
+    await host.emit('agent/created', { agent: runtimeGroup })
     await host.emit('agent/created', { agent: excludedAgent })
+    await host.emit('agent/created', { agent: privateAgent })
 
-    // 1) 即使 env 被污染，显式 dshHome 仍须胜出并正确识别 sess-real-grp 为 group
-    await host.emit('agent/status', { agent: groupAgent, status: 'idle' })
+    // 运行期通过 pre-step 观测到标准群信号 source.chatType='group'
+    await host.emit('agent/pre-step', {
+      agent: runtimeGroup,
+      messages: [{ role: 'user', source: { kind: 'im', chatType: 'group' }, content: [{ type: 'text', text: 'hi' }] }],
+      step: 1,
+    }, () => Promise.resolve('next'))
+
+    await host.emit('agent/status', { agent: headerGroup, status: 'idle' })
+    await host.emit('agent/status', { agent: runtimeGroup, status: 'idle' })
     await host.emit('agent/status', { agent: excludedAgent, status: 'idle' })
     await new Promise((r) => setTimeout(r, 40))
-    assert.equal(groupAgent.followups.length, 0, '环境变量污染下仍应按显式 dshHome 拦下群聊')
-    assert.equal(excludedAgent.followups.length, 0, '命中 excludeSessions 应拦截')
-    const logs = readLog(logPath)
-    assert.ok(logs.some((e) => e.event === 'skip' && e.reason === 'group-chat-blocked' && e.isGroup === true))
-    assert.ok(logs.some((e) => e.event === 'skip' && e.reason === 'session-excluded'))
 
-    // 私聊（共享 preset）正常放行
-    await host.emit('agent/status', { agent: dmAgent, status: 'idle' })
+    assert.equal(headerGroup.followups.length, 0, 'header.chatType=group 默认须拦截')
+    assert.equal(runtimeGroup.followups.length, 0, '运行期 source.chatType=group 默认须拦截')
+    assert.equal(excludedAgent.followups.length, 0, '命中 excludeSessions 须拦截')
+
+    const logs = readLog(logPath)
+    assert.ok(logs.some((e) => e.event === 'skip' && e.reason === 'group-chat-blocked' && e.agent === 'sess-grp-header'))
+    assert.ok(logs.some((e) => e.event === 'skip' && e.reason === 'group-chat-blocked' && e.agent === 'sess-grp-runtime'))
+    assert.ok(logs.some((e) => e.event === 'skip' && e.reason === 'session-excluded' && e.agent === 'sess-excl'))
+
+    // 普通私聊会话放行，经 agent.followup 投递
+    await host.emit('agent/status', { agent: privateAgent, status: 'idle' })
     await new Promise((r) => setTimeout(r, 60))
-    assert.equal(dmAgent.followups.length, 1)
-    assert.equal(dmAgent.followups[0].source.kind, 'manas-proactive')
+    assert.equal(privateAgent.followups.length, 1)
+    assert.equal(privateAgent.followups[0].source.kind, 'manas-proactive')
   } finally {
-    if (origDshHome === undefined) delete process.env.DSH_HOME
-    else process.env.DSH_HOME = origDshHome
-    if (origProfileDir === undefined) delete process.env.DSH_PROFILE_DIR
-    else process.env.DSH_PROFILE_DIR = origProfileDir
-    clearImSessionsCache()
     await host.dispose()
-    rmSync(poisonedHome, { recursive: true, force: true })
     rmSync(dir, { recursive: true, force: true })
   }
 
-  // 2) 开启 allowGroupChat=true 后，群聊允许主动搭讪（独立夹具避开刚说完的冷却/主题消费）
+  // 2) allowGroupChat=true 时群聊允许主动搭讪
   const aFix = makeFixture({ energy: 0.8 })
   const aHost = makeHostCtx({ agents: { roots: () => [], list: () => [] }, llm: makeMockLlm().llm })
   try {
@@ -308,7 +269,7 @@ test('mountProactive 集成：DSH_HOME/DSH_PROFILE_DIR 污染下显式 dshHome �
     rmSync(rFix.dir, { recursive: true, force: true })
   }
 
-  // 4) allowGroupChat=true 且低能量：后台 manas-gather 囤料指令仍始终跳过群聊
+  // 4) allowGroupChat=true 且低能量：后台 manas-gather 囤料指令仍始终跳过群聊与被排除会话
   const gFix = makeFixture({ energy: 0.1 })
   const gHost = makeHostCtx({ agents: { roots: () => [], list: () => [] }, llm: makeMockLlm().llm })
   try {
@@ -319,6 +280,7 @@ test('mountProactive 集成：DSH_HOME/DSH_PROFILE_DIR 污染下显式 dshHome �
         enabled: true,
         pipeline: 'three-layer',
         allowGroupChat: true,
+        excludeSessions: ['skip-gather'],
         pollIntervalMs: 60_000,
         idleGraceMs: { min: 0, max: 0 },
         gather: { enabled: true, lowEnergyMax: 0.5, cooldownHours: 0 },
@@ -328,87 +290,93 @@ test('mountProactive 集成：DSH_HOME/DSH_PROFILE_DIR 污染下显式 dshHome �
       factMemory: { enabled: false },
     })
     const grp = makeAgent('sess-grp-gather', { chatType: 'group' })
+    const excl = makeAgent('sess-excl-gather', { agentPreset: 'skip-gather' })
     await gHost.emit('agent/created', { agent: grp })
+    await gHost.emit('agent/created', { agent: excl })
     await gHost.emit('agent/status', { agent: grp, status: 'idle' })
+    await gHost.emit('agent/status', { agent: excl, status: 'idle' })
     await new Promise((r) => setTimeout(r, 60))
     assert.equal(grp.followups.some((m) => m?.source?.kind === 'manas-gather'), false, '群聊严禁收到后台囤料指令')
+    assert.equal(excl.followups.some((m) => m?.source?.kind === 'manas-gather'), false, '排除会话严禁收到后台囤料指令')
   } finally {
     await gHost.dispose()
     rmSync(gFix.dir, { recursive: true, force: true })
   }
 })
 
-test('feishu.js 旁路：标准无标记私聊开箱即用，识别到群聊时默认拦截且零 fetch', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'feishu-group-policy-'))
+test('旧 proactive.feishu 配置平滑迁移：Schemastery 容忍、enabled=true 记单次脱敏弃用提示、零 fetch 且走宿主投递', async () => {
   const origFetch = globalThis.fetch
   let fetchCalls = 0
   globalThis.fetch = async () => { fetchCalls++; throw new Error('must not call fetch') }
   try {
-    writeFeishuState(dir, {
-      roots: { om_dm_1: 'th_dm', om_grp_2: 'th_grp' },
-      sessionThreads: { 'sess-dm': ['th_dm'], 'sess-grp': ['th_grp'] },
-      threads: {
-        th_dm: { sessionId: 'sess-dm', chatId: 'oc_dm', openId: 'ou_1', anchorMessageId: 'om_dm_1', createdAt: 100 },
-        th_grp: { sessionId: 'sess-grp', chatId: 'oc_grp', openId: 'ou_2', anchorMessageId: 'om_grp_2', createdAt: 200 },
+    // 1) Schemastery 解析旧配置不抛错
+    assert.doesNotThrow(() => Config({
+      proactive: {
+        feishu: { enabled: true, appId: 'cli_legacy', appSecret: 'secret-val', chatId: 'oc_1', dshHome: '/old' },
       },
-    })
+    }))
 
-    // 无 sessions.json 的标准开源用户：无群标记 thread 不被误杀
-    clearImSessionsCache()
-    assert.equal(findChatForSession(dir, 'sess-dm')?.isGroup, false)
-    assert.equal(findLatestUserThread(dir)?.chatId, 'oc_grp')
+    // 2) enabled=true：记一次 deprecated-config-ignored（不含 appId/appSecret），零 fetch，正常走 agent.followup
+    const fixOn = makeFixture({ energy: 0.8 })
+    const hostOn = makeHostCtx({ agents: { roots: () => [], list: () => [] }, llm: makeMockLlm().llm })
+    try {
+      plugin(hostOn.ctx, {
+        dataRoot: fixOn.dir,
+        stateDir: fixOn.dir,
+        proactive: {
+          enabled: true,
+          pollIntervalMs: 60_000,
+          idleGraceMs: { min: 0, max: 0 },
+          feishu: { enabled: true, appId: 'cli_legacy', appSecret: 'secret-val' },
+        },
+        snapshot: { enabled: false },
+        memory: { enabled: false },
+        factMemory: { enabled: false },
+      })
+      const mainLogs = readLog(fixOn.mainLogPath)
+      const depLogs = mainLogs.filter((e) => e.event === 'deprecated-config-ignored' && e.key === 'proactive.feishu')
+      assert.equal(depLogs.length, 1, '旧 feishu.enabled=true 应记一次 deprecated-config-ignored')
+      const rawLogText = readFileSync(fixOn.mainLogPath, 'utf8')
+      assert.equal(rawLogText.includes('cli_legacy'), false, '弃用日志不得包含 appId')
+      assert.equal(rawLogText.includes('secret-val'), false, '弃用日志不得包含 appSecret')
 
-    // 有 sessions.json 标明群聊时：默认 allowGroupChat=false 精准跳群选私聊，并拦截群 sessionId / 群 replyTo / 缺失于 state.json 的群会话
-    writeSessionsJson(dir, {
-      'feishu_test:dm:oc_dm': { sessionId: 'sess-dm', channel: 'feishu_test', kind: 'dm', chatId: 'oc_dm', updatedAt: 100 },
-      'feishu_test:group:oc_grp': { sessionId: 'sess-grp', channel: 'feishu_test', kind: 'group', chatId: 'oc_grp', updatedAt: 200 },
-      'feishu_test:group:oc_grp_missing': { sessionId: 'sess-grp-missing', channel: 'feishu_test', kind: 'group', chatId: 'oc_grp_missing', updatedAt: 250 },
-    })
-    assert.equal(findImBinding(dir, { sessionId: 'sess-grp' })?.kind, 'group')
-    assert.equal(findLatestUserThread(dir)?.chatId, 'oc_dm')
-    assert.equal(findLatestUserThread(dir, { allowGroupChat: true })?.chatId, 'oc_grp')
+      const dm = makeAgent('sess-legacy-ok')
+      await hostOn.emit('agent/created', { agent: dm })
+      await hostOn.emit('agent/status', { agent: dm, status: 'idle' })
+      await new Promise((r) => setTimeout(r, 60))
+      assert.equal(dm.followups.length, 1)
+      assert.equal(dm.followups[0].source.kind, 'manas-proactive')
+      assert.equal(fetchCalls, 0)
+    } finally {
+      await hostOn.dispose()
+      rmSync(fixOn.dir, { recursive: true, force: true })
+    }
 
-    const grpBlocked = await trySendToFeishu({
-      text: 'hi', sessionId: 'sess-grp', appId: 'cli_x', appSecret: 'sec', dshHome: dir,
-    })
-    assert.equal(grpBlocked.ok, false)
-    assert.equal(grpBlocked.via, 'group-chat-blocked')
-
-    const replyBlocked = await trySendToFeishu({
-      text: 'hi', replyTo: 'om_grp_2', appId: 'cli_x', appSecret: 'sec', dshHome: dir,
-    })
-    assert.equal(replyBlocked.ok, false)
-    assert.equal(replyBlocked.via, 'group-chat-blocked')
-
-    const missingBlocked = await trySendToFeishu({
-      text: 'hi', sessionId: 'sess-grp-missing', appId: 'cli_x', appSecret: 'sec', dshHome: dir,
-    })
-    assert.equal(missingBlocked.ok, false)
-    assert.equal(missingBlocked.via, 'group-chat-blocked')
-
-    // R3 P1-1：replyTo 未收录于 state.json 但携带群 sessionId / chatId 时仍须拦截
-    const replyUnlistedSidBlocked = await trySendToFeishu({
-      text: 'hi', replyTo: 'om_unlisted', sessionId: 'sess-grp', appId: 'cli_x', appSecret: 'sec', dshHome: dir,
-    })
-    assert.equal(replyUnlistedSidBlocked.ok, false)
-    assert.equal(replyUnlistedSidBlocked.via, 'group-chat-blocked')
-    const replyUnlistedCidBlocked = await trySendToFeishu({
-      text: 'hi', replyTo: 'om_unlisted', chatId: 'oc_grp', appId: 'cli_x', appSecret: 'sec', dshHome: dir,
-    })
-    assert.equal(replyUnlistedCidBlocked.ok, false)
-    assert.equal(replyUnlistedCidBlocked.via, 'group-chat-blocked')
-
-    // R3 P1-2：sessions.json 同级冲突 / bySessionId vs byChatId / :group: 键冲突均由 group 胜出
-    writeSessionsJson(dir, {
-      'feishu_test:group:oc_conflict': { sessionId: 'sess-conflict', channel: 'feishu_test', kind: 'dm', chatId: 'oc_conflict', updatedAt: 100 },
-      'feishu_test:dm:oc_conflict_2': { sessionId: 'sess-conflict', channel: 'feishu_test', kind: 'dm', chatId: 'oc_conflict_2', updatedAt: 999 },
-    })
-    assert.equal(findImBinding(dir, { sessionId: 'sess-conflict', chatId: 'oc_conflict' })?.kind, 'group')
-    assert.equal(fetchCalls, 0)
+    // 3) enabled=false：静默忽略，不记 deprecated-config-ignored
+    const fixOff = makeFixture({ energy: 0.8 })
+    const hostOff = makeHostCtx({ agents: { roots: () => [], list: () => [] }, llm: makeMockLlm().llm })
+    try {
+      plugin(hostOff.ctx, {
+        dataRoot: fixOff.dir,
+        stateDir: fixOff.dir,
+        proactive: {
+          enabled: true,
+          pollIntervalMs: 60_000,
+          idleGraceMs: { min: 0, max: 0 },
+          feishu: { enabled: false },
+        },
+        snapshot: { enabled: false },
+        memory: { enabled: false },
+        factMemory: { enabled: false },
+      })
+      const mainLogs = readLog(fixOff.mainLogPath)
+      assert.equal(mainLogs.some((e) => e.event === 'deprecated-config-ignored'), false, '旧 feishu.enabled=false 应静默忽略')
+    } finally {
+      await hostOff.dispose()
+      rmSync(fixOff.dir, { recursive: true, force: true })
+    }
   } finally {
     globalThis.fetch = origFetch
-    clearImSessionsCache()
-    rmSync(dir, { recursive: true, force: true })
   }
 })
 
@@ -418,6 +386,7 @@ test('Config schema + client.js Tier 2「主动搭讪 · 边界与静音」：�
   assert.deepEqual(unwrap(parsed.proactive.excludeSessions), [])
   assert.equal(unwrap(Config({ proactive: { allowGroupChat: true, excludeSessions: ['r1'] } }).proactive.allowGroupChat), true)
   assert.throws(() => Config({ proactive: { allowGroupChat: 'yes' } }))
+  assert.doesNotThrow(() => Config({ proactive: { feishu: { enabled: true } } }))
 
   const states = []
   let hookIdx = 0

@@ -2,18 +2,23 @@
 
 本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
-## [2.3.3] - 2026-12-22 · 主动搭讪群聊/私聊边界与 Tier 2 设置区（开源解耦）
+## [2.3.3] - 2026-12-22 · 主动搭讪群聊/私聊边界与移除内置飞书直发（开源解耦）
 
 ### 新增与优化
 - **纯开源群聊/私聊边界 (`proactive.allowGroupChat` & `proactive.excludeSessions`, volatile)**：
-  - 新增纯策略模块 `lib/proactive/group-policy.js`（零私有接力/桥接协议硬编码，不介入宿主机或 IM 渠道选择）：
-    - `allowGroupChat`（默认 `false`）：仅控制是否允许在群聊中主动搭讪；仅认标准字段（`header.chatType/isGroup`、`source.chatType/isGroup`）及可选 `dsh-im-connect/sessions.json` 的 `kind`（`WeakSet` 记录运行期标记，兼容冻结 agent 对象）；
+  - 新增纯策略模块 `lib/proactive/group-policy.js`（零私有接力/桥接协议硬编码、零外部 IM 插件文件读取，不介入宿主机或 IM 渠道选择）：
+    - `allowGroupChat`（默认 `false`）：仅控制是否允许在群聊中主动搭讪；仅认标准字段（`header.chatType/chat_type/isGroup`）与运行期标准标记（`source.chatType/chat_type/isGroup`，`WeakSet` 记录，兼容冻结 agent 对象）；
     - `excludeSessions`（默认 `[]`）：通用排除规则列表，支持会话 ID/前缀、`agentPreset` 或标题关键词。
-  - `lib/proactive/index.js` 统一单一真源 `dshHome`（显式传入优先于 `DSH_HOME` / `profileDir`），在宽限期前、拿锁后、`maybeGather` 内与 LLM 生成后投递前四处重判边界；后台囤料与执念筹备 notice 始终跳过群聊与被排除会话；`trySendToFeishu` 返回 `via: 'group-chat-blocked'` 时直接中止、不回落 `agent.followup`。
-  - `lib/proactive/feishu.js` 的 `findLatestUserThread` 与 `trySendToFeishu` 默认 `allowGroupChat: false`，识别到群聊时跳过/拦截，且对标准无标记飞书私聊保持开箱即用。
+  - `lib/proactive/index.js` 在宽限期前、拿锁后、`maybeGather` 内与 LLM 生成后投递前四处重判边界；后台囤料与执念筹备 notice 始终跳过群聊与被排除会话；主动搭讪投递统一只走宿主会话（`agent.followup`），由所属 IM 渠道插件自行转发。
 - **UI 设置页分层优化 (`lib/client.js`，零新增 React Hook、零破坏 Tier 1 索引 `0..7`)**：
   - 在 Tier 2「事实记忆」下方新增轻量区块「主动搭讪 · 边界与静音」，包含 `允许在群聊中主动搭讪`、`暂时静音主动搭讪`（复用既有 `proactive.paused`）与 `排除会话 / 预设（可选）` 多行规则框及独立保存按钮；`dirty.proactive` 纳入 `anyDirty` 防外部刷新覆盖。
-- **元数据 (`package.json`)**：版本升至 `2.3.3`，`testBaseline` 更新为 `718 / 717`。
+
+### 移除与平滑迁移
+- **移除历史飞书直发旁路与外部 IM 插件耦合**：
+  - 删除 `lib/proactive/feishu.js`、`test/feishu-token-cache.test.js`、`RUNTIME/scripts/test-proactive-feishu-route.mjs` 与 `RUNTIME/scripts/test-proactive-feishu.mjs`；
+  - 移除 `proactive.feishu` 配置段、`resolveFeishuCredentials`、`readAppSecret`、`tokenCache`、`feishu-selftest.flag`、`credential-fingerprint` 及对外部 `feishu-plugin/state.json` / `dsh-im-connect/sessions.json` 的读取；
+  - **旧配置平滑迁移**：Schemastery 默认静默容忍旧 `cordis.patch.yml` 中的未知 `proactive.feishu` 字段；运行期若检测到 `proactive.feishu.enabled === true`，仅记录一次不含敏感信息的 `deprecated-config-ignored` 提示日志并继续经宿主会话 `agent.followup` 投递，`enabled === false` 静默忽略。
+- **元数据 (`package.json`)**：版本升至 `2.3.3`，`testBaseline` 更新为 `714 / 713`。
 
 ## [2.3.2] - 2026-12-22 · 修复 #39 / #40 / #41 与设置页旧版本号清理
 

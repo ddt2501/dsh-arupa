@@ -13,7 +13,6 @@
  * 覆盖的跨挂载单例（任务点名）：
  *   - memory/store.js currentStore（身份守卫复位）
  *   - proactive/index.js inFlight / seenHumanMessageIds / deliveryChain
- *   - proactive/feishu.js tokenCache
  *   - proactive/material.js + themes.js + snapshot/inputs.js mtime 缓存
  *   - devmode.js enabled / lastToggleRecord、phase-detect.js phaseTitlePrefix
  *   - memory-system.js pendingCleanup（remount disarm，不跨挂载累积）
@@ -32,7 +31,6 @@ import { getFactMemoryStore } from '../lib/memory/store.js'
 import { isDevMode, resetDevMode } from '../lib/devmode.js'
 import { getPhaseTitlePrefix, resetPhaseTitlePrefix } from '../lib/phase-detect.js'
 import { proactiveRuntimeStats, resetProactiveRuntime } from '../lib/proactive/index.js'
-import { tokenCacheSize, invalidateToken } from '../lib/proactive/feishu.js'
 import { materialCacheSize, clearMaterialCache } from '../lib/proactive/material.js'
 import { themesCacheSize, clearThemesCache } from '../lib/proactive/themes.js'
 import { inputsCacheSize, clearInputsCache } from '../lib/snapshot/inputs.js'
@@ -87,7 +85,7 @@ function cfg(dir, assistant = '豆包') {
     stateDir: dir,
     persona: { assistantName: assistant },
     devMode: { enabled: true },
-    proactive: { enabled: true, pollIntervalMs: 600_000, feishu: { enabled: false } },
+    proactive: { enabled: true, pollIntervalMs: 600_000 },
     snapshot: { enabled: true },
     memory: { enabled: false },
     factMemory: { enabled: true, dailySafetyNet: false, extractOnIdle: true },
@@ -148,7 +146,6 @@ test('P2.6 核心：连续 mount→dispose 3 次，单例复位/监听摘/store 
       const stats = proactiveRuntimeStats()
       assert.equal(stats.inFlight, 0, `第 ${cycle} 次 dispose 后 inFlight 应清空`)
       assert.equal(stats.seenHumanMessages, 0, `第 ${cycle} 次 dispose 后 seenHumanMessageIds 应清空`)
-      assert.equal(stats.tokenCache, 0, `第 ${cycle} 次 dispose 后 tokenCache 应清空`)
       assert.equal(inputsCacheSize(), 0, `第 ${cycle} 次 dispose 后住相输入缓存应清空`)
       assert.equal(materialCacheSize(), 0, '素材缓存应清空')
       assert.equal(themesCacheSize(), 0, '主题缓存应清空')
@@ -299,9 +296,6 @@ test('P2.6 pendingCleanup：dispose 装一个、remount 自动 disarm、不跨�
 }))
 
 test('P2.6 缓存/单例复位函数本身有效（直接单元断言）', () => {
-  // tokenCache：invalidateToken 清空
-  invalidateToken()
-  assert.equal(tokenCacheSize(), 0)
   // 素材/主题/住相输入缓存：clear 后为 0（幂等）
   clearMaterialCache(); clearThemesCache(); clearInputsCache()
   assert.equal(materialCacheSize(), 0)
@@ -312,5 +306,4 @@ test('P2.6 缓存/单例复位函数本身有效（直接单元断言）', () =>
   const s = proactiveRuntimeStats()
   assert.equal(s.inFlight, 0)
   assert.equal(s.seenHumanMessages, 0)
-  assert.equal(s.tokenCache, 0)
 })

@@ -176,7 +176,7 @@ test('入口导出形状不变：index.js 恰导出 {apply, Config, resolvePaths
 
 test('各域 facade 公开入口齐全（wiring 与跨域调用只经 facade）', async () => {
   const expect = {
-    'proactive/index.js': ['mount', 'resolveFeishuCredentials', 'readAppSecret'],
+    'proactive/index.js': ['mount', 'resetProactiveRuntime', 'proactiveRuntimeStats', 'createProactiveStore'],
     'snapshot/index.js': ['mount'],
     'jitrl/index.js': ['selectWithAdvantage', 'settleOnSend', 'settleOnReply', 'loadMemory', 'saveMemory', 'stateSignature', 'scoreCandidates'],
     'memory/index.js': ['openMemoryStore', 'setFactMemoryStore', 'getFactMemoryStore', 'buildFactView', 'mountFactMemoryTools', 'mountFactExtract', 'mountDailySafetyNet'],
