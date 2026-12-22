@@ -2,6 +2,16 @@
 
 本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [2.3.1] - 2026-12-22 · 视觉资产与元数据同步（Pulsar 图标 / 架构图 / Locale / 契约护栏）
+
+### 变更
+- **插件图标 (`assets/icon.svg`)**：升级为 V2.3 Pulsar 脉冲星造型（黑曜石圆角底 + `-24°` 双倾角灯塔光束 + 24 刻度天体钟环与活跃窗青弧 + 黄铜磁偶极环 + 中子星内核，`aria-label` 更新至 `Arupa 2.3 脉冲星 Pulsar`）。
+- **架构全景图 (`docs/arupa-architecture.png`)**：重渲染为 V2.3 Pulsar 全景图（`PULSAR` 徽章、`SQLite v4` 128B TCM 与 O(1) 修订指纹、时空交互拓扑、NHPP Cox × 双核 Hawkes × 圆谐波、Term-RI 与 Log-Euclidean Rank-8 度规）。
+- **插件商店多语言元数据 (`locale/zh.json` / `locale/en.json`)**：标题与简介同步至 **Arupa 2.3（脉冲星 / Pulsar）**。
+- **前端设置页 (`lib/client.js`)**：Hero 内联 SVG 同步为脉冲星造型，保存提示文案由 `2.1 / 2.2` 更新为 `2.3`（零新增 React Hook、零控件索引变动）。
+- **自动化防漏护栏（本地契约测试 `test/docs-contract.test.js`）**：新增主次版本号在 `assets/icon.svg`、`docs/arupa-banner.svg`、`locale/*.json`、`docs/DETAIL*.md`、`README*.md` 的一致性断言。
+- **元数据 (`package.json`)**：版本升至 `2.3.1`。
+
 ## [2.3.0] - 2026-12-22 · 无相 · Arupa V2.3（脉冲星 / Pulsar）
 
 ### 里程碑总览（双轨交叉审计 `0 P0 / 0 P1` 收口 · 默认开关维持关闭 · 零 GPU / 零额外 LLM）
