@@ -4,9 +4,9 @@
 
 ## 摘要
 
-在依赖冻结权重云端大语言模型（LLM）的长周期交互系统中，如何维持连续的个体倾向、自然的时间节律与渐进的关系深度，是一个尚未被充分解决的问题。目前主流做法是在系统提示词中维护大段人物设定，并借助周期性文本摘要覆写“自我状态”。这种方案容易将流动的交互关系固化为静态形容词标签，反复改动前缀亦会破坏推理引擎的 KV 缓存，多轮文本自举还可能导致表述向平庸化收敛。针对上述问题，本文探讨一种不修改静态提示词、不依赖本地预训练模型权重、亦不引入额外 LLM 调用的纯几何动力学框架。该框架将交互状态表示为高维单位超球面上的多时间尺度潜态向量，并在五个正交维度上对其进行扩展：用连续时间非齐次泊松过程（NHPP Cox）与双核 Hawkes（短尺度自激余温与中尺度自抑不应期）配合 4 浮点本地墙钟二阶圆谐波刻画内生主动发起节律；用 128 字节 1-bit 符号量化与时间情境模型（TCM/CMR）的有界球面回弹实现历史情境重现；用纯内存派生的 `IDF²` 加权一跳随机索引（Term-RI）在零新增黑盒文件的条件下桥接间接共现语义；用尖点突变双势阱与带正交守恒的低秩黎曼度规刻画不可逆的关系相变、敏感点放大与边界回避；用纯时间戳与长度构成的二元轮转时空拓扑（对话簇切分、Goh–Barabási 阵发性指数与 Huber 截断在线 EWMA Welford 呼吸突变检验）为上述演化层提供不依赖词面语义的行为驱动信号。我们在开源参考实现 `dsh-arupa`（无相 · Arupa）所提供的纯 CPU 数学内核上完成了 14 组隔离合成消融实验（含特征清洗与实验 A–L）。结果表明，点过程节律可将 8 倍轮询频率变化下的日均触发漂移从 +47.5% 降至 0.012–0.062 次/天（加入短尺度自激核后为 0.003–0.040 次/天且 0 违规）；128 字节符号量化重建余弦为 0.7986（接近理论值 √(2/π) ≈ 0.7979），将同簇 Recall@5 由 77.5% 提升至 100.0%；内存 Term-RI 在 1,200 文档规模下的编译耗时为 14.91 ms（堆内存净增 3.00 MB），零词面重合间接链 Hit@10 由 15.0% 提升至 50.0% 且字面 MRR 保持 1.000；双势阱模型在 30 天静默期后保留 88.8% 的稳态偏移（单势阱 Ornstein-Uhlenbeck 基线为 0.0%），而在强负向冲击下仍可逆转退相；低秩黎曼度规经三道无监督过滤门后取得 0.0% 误报率，模糊线索 Top-1 由 43.0% 提升至 100.0%，禁忌主动避让率与精确检索保真度均为 100.0%；在新增纯时空拓扑消融中，个体化 Huber-Welford 检测器将简短型用户的误报率从固定阈值（`len < 18`）的 56.1% 降至 0.6%（TPR 99.2%），对话簇切分将重逢次轮的宏观间隔保留率从单时间戳的 0.01% 提升至 100.0% 并仅凭时间戳实现 96.7% 的三类交互形态分类准确率，跨日时空门控将单日刷屏造成的双势阱误分岔率从 100% 降至 0%（真实轨迹 30 天静默保留率 79.5%，OU 为 0.4%）。本文同时报告并分析了若干负结果——包括致密 softmax 现代 Hopfield 读出在高维哈希空间下的显著退化（单噪 Top-1 从 94.0% 降至 0.5%）——以界定方法适用边界。
+在依赖冻结权重云端大语言模型（LLM）的长周期交互系统中，如何维持连续的个体倾向、自然的时间节律与渐进的关系深度，是一个尚未被充分解决的问题。目前主流做法是在系统提示词中维护大段人物设定，并借助周期性文本摘要覆写“自我状态”。这种方案容易将流动的交互关系固化为静态形容词标签，反复改动前缀亦会破坏推理引擎的 KV 缓存，多轮文本自举还可能导致表述向平庸化收敛。针对上述问题，本文探讨一种不修改静态提示词、不依赖本地预训练模型权重、亦不引入额外 LLM 调用的纯几何动力学框架。该框架将交互状态表示为高维单位超球面上的多时间尺度潜态向量，并在五个正交维度上对其进行扩展：用连续时间非齐次泊松过程（NHPP Cox）与双核 Hawkes（短尺度自激余温与中尺度自抑不应期）配合 4 浮点本地墙钟二阶圆谐波刻画内生主动发起节律；用 128 字节 1-bit 符号量化与时间情境模型（TCM/CMR）的有界球面回弹实现历史情境重现；用纯内存派生的 `IDF²` 加权一跳随机索引（Term-RI）在零新增黑盒文件的条件下桥接间接共现语义；用尖点突变双势阱与带正交守恒的低秩黎曼度规刻画不可逆的关系相变、敏感点放大与边界回避；用纯时间戳与长度构成的二元轮转时空拓扑（对话簇切分、Goh–Barabási 阵发性指数与 Huber 截断在线 EWMA Welford 呼吸突变检验）为上述演化层提供不依赖词面语义的行为驱动信号。我们在开源参考实现 `dsh-arupa`（无相 · Arupa）所提供的纯 CPU 数学内核上完成了 14 组隔离合成消融实验（含特征清洗与实验 A–L），并补充了 2 组审稿复核消融（实验 C-sparse 与 I-large）。结果表明，点过程节律可将 8 倍轮询频率变化下的日均触发漂移从 +47.5% 降至 0.012–0.062 次/天（加入短尺度自激核后为 0.003–0.040 次/天且 0 违规）；128 字节符号量化重建余弦为 0.7986（接近理论值 √(2/π) ≈ 0.7979），将同簇 Recall@5 由 77.5% 提升至 100.0%；内存 Term-RI 在 1,200 文档规模下的编译耗时为 14.91 ms（堆内存净增 3.00 MB），在 5 条直接字面文档占位条件下零词面重合间接链 Hit@3 为 0.0%、Hit@10 由 15.0% 提升至 50.0%（字面 MRR 保持 1.000），在零/稀疏直接文档补充消融（`d = 2 / 1 / 0`）中 Hit@3 分别升至 25.0% / 35.0% / 45.0%（`d = 0` 下 Hit@1 为 25.0%，纯字面基线均保持 0.0%）；双势阱模型在 30 天静默期后保留 88.8% 的稳态偏移（单势阱 Ornstein-Uhlenbeck 基线为 0.0%），而在强负向冲击下仍可逆转退相；低秩黎曼度规经三道无监督过滤门后，在初始 20 个合成负样本上为 0/20（单侧 95% Clopper-Pearson 置信上限 13.9%），扩增至 200 个规格内负样本为 0/200（单侧 95% 上限 1.5%），但在 100 个贴阈值边界压力样本上显式出现 8.0%（8/100，单侧 95% 上限 14.0%）越界误报；模糊线索 Top-1 由 43.0% 提升至 100.0%，禁忌主动避让率与精确检索保真度均为 100.0%；在新增纯时空拓扑消融中，**个体化在线 Welford 基线**本身已将简短型用户的误报率从固定阈值（`len < 18`）的 56.1% 降至 0.4%（TPR 98.9%），而 **Huber 截断（`k = 2.5`）**的独立收益是以微幅稳态误报代价（0.4% → 0.6%，TPR 99.2%）将连续 12 次极端退缩下详述型长度基线漂移降低约 16.4%（简短型由 0.915 降至 0.868）；对话簇切分将重逢次轮的宏观间隔保留率从单时间戳的 0.01% 提升至 100.0% 并仅凭时间戳实现 96.7% 的三类交互形态分类准确率，跨日时空门控将单日刷屏造成的双势阱误分岔率从 100% 降至 0%（真实轨迹 30 天静默保留率 79.5%，OU 为 0.4%）。本文同时报告并分析了若干负结果——包括致密 softmax 现代 Hopfield 读出在高维哈希空间下的显著退化（单噪 Top-1 从 94.0% 降至 0.5%）——以界定方法适用边界。
 
-**Abstract** — Maintaining coherent behavioral tendencies, natural timing, and gradual relational depth over long-horizon interactions with frozen-weight cloud LLMs remains an open systems problem. Standard approaches rely on verbose roleplay prompts and iterative self-rewriting summaries, which reify fluid relational states into static adjectives, disrupt KV prefix caches, and risk mode collapse under repeated text bootstrapping. This paper investigates a pure-geometry alternative operating without prompt rewriting, local neural weights, or extra LLM calls. Representing interactive state as a multi-timescale latent vector on a unit hypersphere, we combine five mechanisms: a continuous-time inhomogeneous Poisson (Cox) process with dual-kernel Hawkes dynamics (short-scale afterglow excitation plus medium-scale refractory inhibition) and four-float local wall-clock circular harmonics for polling-invariant pacing; 128-byte 1-bit sign-quantized traces with bounded TCM/CMR spherical reinstatement for episodic contiguity; disk-free in-memory `IDF²`-weighted 1-hop Random Indexing (Term-RI) for indirect co-occurrence semantics; a cusp-catastrophe double-well potential paired with an identity-orthogonal low-rank Riemannian metric for hysteresis and boundary-aware retrieval; and a text-free spatiotemporal interaction topology (~16 floats combining dyadic turn-taking latency, episode/burst segmentation, Goh–Barabási burstiness, and Huber-clamped online EWMA Welford cadence surprise). Using 14 isolated synthetic ablations (Experiments A–L and tokenizer SNR cleanup) built on the pure-CPU kernel of the open-source reference project `dsh-arupa` (Arupa), we measure polling drift of 0.012–0.062/day across an 8× polling change (0.003–0.040/day with dual-kernel Hawkes, versus +47.5% for naive Gaussian re-rolling), 1-bit reconstruction cosine of 0.7986 (versus theoretical √(2/π) ≈ 0.7979) raising temporal-contiguity Recall@5 from 77.5% to 100.0%, 14.91 ms Term-RI compilation over 1,200 documents raising zero-overlap indirect Hit@10 from 15.0% to 50.0% (literal MRR 1.000), 88.8% post-silence hysteresis retention (versus 0.0% for Ornstein-Uhlenbeck), and 0.0% false-positive metric extraction raising vague-cue Top-1 from 43.0% to 100.0%. On the text-free spatiotemporal channel, Huber-clamped EWMA Welford reduces false alarms on concise users from 56.1% (fixed `len < 18` threshold) to 0.6% (TPR 99.2%), episode segmentation raises turn-2 post-reunion macro-gap retention from 0.01% to 100.0% with 96.7% three-archetype classification accuracy from timestamps alone, and cross-day spatiotemporal gating reduces same-day spam false bifurcations from 100% to 0% (79.5% post-silence retention versus 0.4% for OU). Negative results—including dense-softmax Hopfield collapse (94.0% to 0.5%)—are documented to delimit the method's empirical scope.
+**Abstract** — Maintaining coherent behavioral tendencies, natural timing, and gradual relational depth over long-horizon interactions with frozen-weight cloud LLMs remains an open systems problem. Standard approaches rely on verbose roleplay prompts and iterative self-rewriting summaries, which reify fluid relational states into static adjectives, disrupt KV prefix caches, and risk mode collapse under repeated text bootstrapping. This paper investigates a pure-geometry alternative operating without prompt rewriting, local neural weights, or extra LLM calls. Representing interactive state as a multi-timescale latent vector on a unit hypersphere, we combine five mechanisms: a continuous-time inhomogeneous Poisson (Cox) process with dual-kernel Hawkes dynamics (short-scale afterglow excitation plus medium-scale refractory inhibition) and four-float local wall-clock circular harmonics for polling-invariant pacing; 128-byte 1-bit sign-quantized traces with bounded TCM/CMR spherical reinstatement for episodic contiguity; disk-free in-memory `IDF²`-weighted 1-hop Random Indexing (Term-RI) for indirect co-occurrence semantics; a cusp-catastrophe double-well potential paired with an identity-orthogonal low-rank Riemannian metric for hysteresis and boundary-aware retrieval; and a text-free spatiotemporal interaction topology (~16 floats combining dyadic turn-taking latency, episode/burst segmentation, Goh–Barabási burstiness, and Huber-clamped online EWMA Welford cadence surprise). Using 14 isolated synthetic ablations (Experiments A–L and tokenizer SNR cleanup) plus 2 peer-review follow-up ablations (Experiments C-sparse and I-large) built on the pure-CPU kernel of the open-source reference project `dsh-arupa` (Arupa), we measure polling drift of 0.012–0.062/day across an 8× polling change (0.003–0.040/day with dual-kernel Hawkes, versus +47.5% for naive Gaussian re-rolling), 1-bit reconstruction cosine of 0.7986 (versus theoretical √(2/π) ≈ 0.7979) raising temporal-contiguity Recall@5 from 77.5% to 100.0%, and 14.91 ms Term-RI compilation over 1,200 documents. Under 5 literal direct docs per query, zero-overlap indirect Hit@3 is 0.0% while Hit@10 rises from 15.0% to 50.0% (literal MRR 1.000); in sparse/zero-direct follow-up evaluation (`d = 2 / 1 / 0`), indirect Hit@3 reaches 25.0% / 35.0% / 45.0% (Hit@1 = 25.0% at `d = 0`, versus 0.0% for literal hashing). Double-well hysteresis achieves 88.8% post-silence retention (versus 0.0% for Ornstein-Uhlenbeck). For the low-rank Riemannian metric gates, the initial 20 synthetic negatives yield 0/20 false positives (one-sided 95% Clopper-Pearson upper bound 13.9%); expanding to 200 in-spec negatives yields 0/200 (one-sided 95% UB 1.5%), while 100 near-threshold boundary-crossing stress negatives expose an 8.0% false-positive rate (8/100, one-sided 95% UB 14.0%), and vague-cue Top-1 rises from 43.0% to 100.0%. On the text-free spatiotemporal channel, **individualized online Welford standardization** alone drives the primary false-alarm reduction on concise users from 56.1% (fixed `len < 18` threshold) to 0.4% (TPR 98.9%), whereas **Huber clamping (`k = 2.5`)** trades a small steady-state FPR increase (0.4% → 0.6%, TPR 99.2%) for reduced baseline drift under 12 consecutive extreme withdrawals (verbose length drift reduced by ~16.4%, concise from 0.915 to 0.868); episode segmentation raises turn-2 post-reunion macro-gap retention from 0.01% to 100.0% with 96.7% three-archetype classification accuracy from timestamps alone, and cross-day spatiotemporal gating reduces same-day spam false bifurcations from 100% to 0% (79.5% post-silence retention versus 0.4% for OU). Negative results—including dense-softmax Hopfield collapse (94.0% to 0.5%)—are documented to delimit the method's empirical scope.
 
 ---
 
@@ -245,6 +245,8 @@ $$
 
 间接目标的 Hit@3 为 0% 符合检索排序预期：包含字面查询词 $A$ 的直接文档占据了前 5 位，而与 $A$ 零词面重合的间接文档 $C$ 紧随其后进入第 6–10 位，同时常规精确查询的 MRR 保持 1.000。在 1,200 文档（1,000 事实 + 200 种子，1,447 个活跃词元）的实验 G 压测中，纯内存全量编译耗时 **14.91 ms**，堆内存净增 **3.00 MB**，磁盘新增文件为 0 字节。
 
+> **审稿补充说明**：在严格 Top-3 注入预算的产品约束下，若检索池中存在 5 条精确字面文档，间接语义桥无法在 Top-3 体现收益。关于零/稀疏直接文档（`d = 2 / 1 / 0`）条件下的 `Hit@1 / Hit@3 / Hit@10` 补充消融，见第 4.8 节（实验 C-sparse）。
+
 ### 4.4 双势阱滞后相变（实验 H）
 
 在 180 天四阶段合成关系轨迹中，尖点突变双势阱与单势阱 OU 基线的对比如下：
@@ -275,6 +277,8 @@ $$
 
 上述延迟测量未对记忆向量的轴投影 $\mathbf{v}_k^\top \mathbf{m}$ 做预缓存，工程实现中将每个候选记忆的 $r \le 8$ 维投影结果缓存后，可避免每轮重复计算 $D=1024$ 内积，将耗时进一步压缩至微秒量级。
 
+> **审稿统计说明**：初始实验 I 仅含 20 个合成负样本（`0/20`），在独立同分布假设下其单侧 95% Clopper-Pearson 置信上限约为 **13.9%**（双侧 95% 上限 16.8%），仅能作为对抗烟雾检验而不能外推为统计零误报。扩增至 `n = 200` 规格内负样本与 `n = 100` 贴阈值边界穿越压力样本的补充评估见第 4.8 节（实验 I-large）。
+
 ### 4.6 纯时空交互拓扑与特征清洗消融（实验 J、K、L）
 
 在实验 J 中，我们在 200 组随机种子、两种表达习惯截然不同的合成用户（简短型常态约 14 字 / 44 s；详述型常态约 180 字 / 60 s）上各运行 60 轮，于第 12 轮预热后随机注入 10 次退缩事件与 10 次敞开事件，同时另设 12 连次极端退缩压力测试观察基线漂移：
@@ -288,7 +292,7 @@ $$
 | 详述型 · 无截断 EWMA Welford | 0.9993 | 0.9972 | 99.6% | 0.4% | 1.702 / 1.045 |
 | 详述型 · Huber 截断（`k=2.5`） | 0.9996 | 0.9958 | 100.0% | 0.7% | 1.422 / 0.989 |
 
-固定阈值虽然在单一画像内部维持单调排序（AUC 接近 1），但在跨用户部署时彻底失效：简短型用户的正常发言有 **56.1%** 被误判为退缩。在线 Welford 基线将两类画像的误报率统一压制到 **0.4%–0.7%**（TPR 98.9%–100.0%）；加入 Huber 截断（`k = 2.5`）后，连续 12 次极端退缩引起的长度基线漂移进一步缓解（详述型由 1.702 降至 1.422，降低约 16.4%；简短型由 0.915 降至 0.868）。
+固定阈值虽然在单一画像内部维持单调排序（AUC 接近 1），但在跨用户部署时彻底失效：简短型用户的正常发言有 **56.1%** 被误判为退缩。**归因拆分（回应对照组批评）**：误报率由 **56.1% 降至 0.4%** 的主要收益完全来自**个体化在线 Welford 标准化基线**本身；在此之上引入 Huber 截断（`k = 2.5`）的独立作用并非降低稳态误报（稳态 FPR 反而小幅从 `0.4%` 升至 `0.6%` / `0.7%`，简短型 TPR 由 `98.9%` 升至 `99.2%`，详述型由 `99.6%` 升至 `100.0%`），而是在连续 12 次极端退缩压力下缓解长度基线漂移（详述型由 1.702 降至 1.422，降低约 16.4%；简短型由 0.915 降至 0.868）。
 
 在实验 K 中（100 次试验 × 30 天，`τ_ep = 45 min`，滑动窗口 `W = 64`），仅凭时间戳验证宏观间隔保持与三类交互形态区分能力：
 - **阔别重逢次轮保留率**（36 h 静默后第 2 句仅隔 15 s）：单时间戳 `silenceHours` 从 `36.00h` 骤降至 `0.0042h`（保留率 **0.01%**）；对话簇宏观间隔 $\Delta T_{\mathrm{return}}$ 完整保持 `36.00h`（保留率 **100.0%**）。
@@ -329,6 +333,45 @@ $$
 第四，**按消息条数衰减的圆谐波 EMA（实验 F）**。在实验 F 的双峰顺序压力测试中，180 条连续晚间样本以 $\alpha = 0.025$ 覆盖了此前的 140 条午间样本，使相关性降至 0.330。这一现象直接确定了正式实现必须采用墙钟连续时间衰减（$\tau = 30\text{ d}$）。
 
 第五，**单一时间戳与固定字符尺度的时空失效（实验 J、K、L1）**。单时间戳会在重逢第 2 句将宏观间隔洗白至 0.01%；固定长度阈值在简短型用户上产生 56.1% 误报；无跨日门控的轮次累加燃料在同日高频短问下出现 100% 误分岔。此外，在实验 J 的连续 12 次极端退缩压力测试中，Huber 截断虽降低了基线漂移（详述型降低约 16.4%），但仍存在渐进适应（1.422）；若业务上要求在长期风格切换时保留敏感度，需结合慢时间常数基线与人工重置边界权衡。
+
+---
+
+### 4.8 同行审稿补充消融（实验 C-sparse 与实验 I-large）
+
+针对外部评审提出的三项方法学意见，我们在 `v2.3.2` 基线（独立隔离脚本 `archive/benchmarks/bench_v23_review_followup.mjs`，确定性 Mulberry32 种子）上补充了两项可复现消融（第三项 Huber/Welford 归因拆分已在摘要与第 4.6 节订正）。
+
+#### （1）实验 C-sparse：零/稀疏直接文档下的间接 `Hit@1 / Hit@3 / Hit@10`
+
+在完整历史 280 文档语料上确定性编译 `IDF²` 加权 1-hop Term-RI（`λ = 0.45`）后，查询时分别保留当前链路 `d ∈ {5, 2, 1, 0}` 条直接字面文档（模拟直接提及被归档或稀疏分布，仅剩间接文档 `p{i}_bc_*` 在池中）：
+
+| 活跃直接文档数 `d` | 检索方法 | 间接 `Hit@1` | 间接 `Hit@3` | 间接 `Hit@10` |
+| --- | --- | ---: | ---: | ---: |
+| `d = 5` | 纯字面 Hash | 0.0% | 0.0% | 0.0% |
+| `d = 5` | `IDF² Term-RI (λ = 0.45)` | 0.0% | 0.0% | **50.0%** |
+| `d = 2` | 纯字面 Hash | 0.0% | 0.0% | 25.0% |
+| `d = 2` | `IDF² Term-RI (λ = 0.45)` | 0.0% | **25.0%** | **50.0%** |
+| `d = 1` | 纯字面 Hash | 0.0% | 0.0% | 25.0% |
+| `d = 1` | `IDF² Term-RI (λ = 0.45)` | 0.0% | **35.0%** | **50.0%** |
+| `d = 0` | 纯字面 Hash | 0.0% | 0.0% | 25.0% |
+| `d = 0` | `IDF² Term-RI (λ = 0.45)` | **25.0%** | **45.0%** | **50.0%** |
+
+常规字面精确查询保真度（40 条 `bg_n`）：Hash `MRR = 1.000`，`IDF² Term-RI` `MRR = 1.000`。
+
+> **版本复现注记**：本补充实验运行于已完成特征清洗修复的 `v2.3.2` `lib/latent/vector.js` 上，因此 `d = 5` 时纯字面 Hash 的 `Hit@10` 为 `0.0%`（原始 `v2.2.0` 第 4.3 节基线记录为 `15.0%`）；`IDF² Term-RI` 在全部 `d` 档位下 `Hit@10` 均稳定保持 `50.0%`。数据表明：当直接字面文档 ≥ 3 条时，精确字面命中仍占满 Top-3；而一旦进入低 Token 预算且直接提及稀疏/缺席的场景（`d ≤ 2`），间接语义桥开始产生真实的 `Hit@3` 增益（`25.0% → 45.0%`）。
+
+#### （2）实验 I-large：扩增负样本池与 Clopper-Pearson 95% 置信上限
+
+为消除 `n = 20` 样本量不足带来的统计盲区，我们在 **`MAX_RANK = 8` 截断之前**直接检验三道无监督门（`codeDensity > 0.25`、`resonant ≥ 4 天 & ≥ 4 次`、`deflected ≥ 3 天 & ≥ 3 次`），防止秩上限掩盖真实误报，并分为规格内两层与贴阈值压力层：
+
+| 样本分层 | `FP / n` | 实测 FPR | 单侧 95% 上限 | 双侧 95% 上限 |
+| --- | ---: | ---: | ---: | ---: |
+| 原始基线（M0 烟雾样本） | `0 / 20` | 0.0% | 13.9% | 16.8% |
+| Stratum A（事务代码，`codeDensity ∈ (0.26, 0.85]`） | `0 / 100` | 0.0% | 3.0% | 3.6% |
+| Stratum B（短时忙碌，`1–2` 天、`1–3` 次） | `0 / 100` | 0.0% | 3.0% | 3.6% |
+| **规格内扩增池（A + B 合计）** | **`0 / 200`** | **0.0%** | **1.5%** | **1.8%** |
+| **Stratum C（贴阈值边界压力，`codeDensity ~ N(0.28, 0.07)`、`1–5` 天、`2–8` 次）** | **`8 / 100`** | **8.0%** | **14.0%** | **15.2%** |
+
+在 Stratum C 压力样本中，有 `25/100` 条混杂工程主题的 `codeDensity ≤ 0.25` 穿透门 1，最终 `8/100`（`resonant = 4, deflected = 4`）同时跨过跨日与频次门成为真实误报。这一负结果直接量化了静态 `codeDensity = 0.25` 硬阈值的边界漏放风险，印证了第 5 节关于「真实对话须经 `shadow` 伴跑采样标定混合语料阈值」的必要前提。
 
 ---
 
