@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url'
 
 import { Config, CONFIG_SCHEMA_VERSION, migrateConfig, resolveDefaultLlmModel } from '../lib/config.js'
 import { projectManasSediment, POSTURE_AXES } from '../lib/latent/index.js'
-import { readLatentManasCycles, buildPresenceView } from '../lib/presence.js'
+import { readLatentManasCycles, buildPresenceView, renderPresenceJournalMarkdown } from '../lib/presence.js'
 import { collectSeeds } from '../lib/proactive/themes.js'
 import {
   buildObsessionPrepInstruction,
@@ -27,6 +27,10 @@ import {
   PREP_CLUE_TOOL,
 } from '../lib/proactive/obsession-prep.js'
 import { runLintPipeline } from '../lib/lint/pipeline.js'
+import { mount as mountMemorySystem, cleanupPhaseTasks, bindingPath, readRemovedPhases } from '../lib/memory-system.js'
+import { mountPhaseService } from '../lib/phases/service.js'
+import { apply as plugin } from '../lib/index.js'
+import { makeHostCtx } from './support/host-doubles.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
@@ -329,5 +333,239 @@ test('A1a: lint/pipeline.js 3 核心 phase (ingest/wiki/lint) 定义齐全时不
     assert.deepEqual(res.phaseStatus.missingDefined, [], '缺少 reflect 不得再视为缺失')
   } finally {
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('A1b P1-1: 默认 schedule 回退升级路径退役旧 Reflect 任务并收口 binding，且 cfg.list 过滤已退役 reflect', async () => {
+  // Case A: 4 个既有 target:'new' 任务 + 旧 4 标题 binding -> Reflect 被删除，binding 只留 3 个活跃标题
+  const dirA = mkTmp('arupa-p11-a-')
+  try {
+    const stateA = join(dirA, 'state')
+    mkdirSync(stateA, { recursive: true })
+    const pathsA = {
+      root: ROOT,
+      dataRoot: dirA,
+      state: stateA,
+      registry: join(ROOT, 'RUNTIME', 'manas-system', 'REGISTRY.json'),
+      log: join(stateA, 'doubao-memory.log'),
+    }
+    assert.ok(readRemovedPhases(pathsA.registry).some((r) => r.phase === 'reflect'), 'REGISTRY.removedPhases 应包含 reflect')
+    writeFileSync(bindingPath(pathsA), JSON.stringify({
+      dataRoot: dirA,
+      titles: ['助手·Daily Ingest', '助手·Weekly Wiki', '助手·Weekly Lint', '助手·5-day Reflect'],
+      mode: 'new',
+    }), 'utf8')
+
+    const items = [
+      { id: 't-ingest', title: '助手·Daily Ingest', target: { kind: 'new' } },
+      { id: 't-wiki', title: '助手·Weekly Wiki', target: { kind: 'new' } },
+      { id: 't-lint', title: '助手·Weekly Lint', target: { kind: 'new' } },
+      { id: 't-reflect', title: '助手·5-day Reflect', target: { kind: 'new' } },
+    ]
+    const deleted = []
+    const schedule = {
+      list: async () => ({ items: [...items] }),
+      create: async () => ({ id: 'unexpected' }),
+      edit: async ({ id, action }) => {
+        if (action === 'delete') {
+          deleted.push(id)
+          const idx = items.findIndex((x) => x.id === id)
+          if (idx >= 0) items.splice(idx, 1)
+        }
+      },
+    }
+    const stat = await mountMemorySystem({ schedule, agents: { roots: () => [] } }, { userName: '用户', assistantName: '助手' }, pathsA)
+    assert.equal(stat.retired, 1)
+    assert.equal(stat.created, 0)
+    assert.equal(stat.skipped, 3)
+    assert.deepEqual(deleted, ['t-reflect'])
+    assert.deepEqual(items.map((x) => x.id).sort(), ['t-ingest', 't-lint', 't-wiki'])
+    const afterBinding = JSON.parse(readFileSync(bindingPath(pathsA), 'utf8'))
+    assert.equal(afterBinding.titles.length, 3)
+    assert.equal(afterBinding.titles.includes('助手·5-day Reflect'), false)
+
+    // 切 phase 服务调用 cleanupPhaseTasks 后仅删剩余 3 个，Reflect 不复活
+    deleted.length = 0
+    const cleaned = await cleanupPhaseTasks(schedule, pathsA, pathsA.log)
+    assert.equal(cleaned.deleted, 3)
+    assert.deepEqual(deleted.sort(), ['t-ingest', 't-lint', 't-wiki'])
+  } finally {
+    rmSync(dirA, { recursive: true, force: true })
+  }
+
+  // Case B: 无 binding 文件时仍按已知退役标题删除自定义称呼 Reflect
+  const dirB = mkTmp('arupa-p11-b-')
+  try {
+    const stateB = join(dirB, 'state')
+    mkdirSync(stateB, { recursive: true })
+    const pathsB = {
+      root: ROOT,
+      dataRoot: dirB,
+      state: stateB,
+      registry: join(ROOT, 'RUNTIME', 'manas-system', 'REGISTRY.json'),
+      log: join(stateB, 'doubao-memory.log'),
+    }
+    const deletedB = []
+    const scheduleB = {
+      list: async () => ({
+        items: [{ id: 't-custom-reflect', title: '望舒·5-day Reflect', target: { kind: 'new' } }],
+      }),
+      create: async () => ({ id: 'created-id' }),
+      edit: async ({ id, action }) => { if (action === 'delete') deletedB.push(id) },
+    }
+    const statB = await mountMemorySystem({ schedule: scheduleB, agents: { roots: () => [] } }, { userName: '用户', assistantName: '望舒' }, pathsB)
+    assert.equal(statB.retired, 1)
+    assert.deepEqual(deletedB, ['t-custom-reflect'])
+  } finally {
+    rmSync(dirB, { recursive: true, force: true })
+  }
+
+  // Case C: 删除退役任务抛错时暂留 binding.titles，下次启动可重试
+  const dirC = mkTmp('arupa-p11-c-')
+  try {
+    const stateC = join(dirC, 'state')
+    mkdirSync(stateC, { recursive: true })
+    const pathsC = {
+      root: ROOT,
+      dataRoot: dirC,
+      state: stateC,
+      registry: join(ROOT, 'RUNTIME', 'manas-system', 'REGISTRY.json'),
+      log: join(stateC, 'doubao-memory.log'),
+    }
+    const scheduleC = {
+      list: async () => ({
+        items: [{ id: 't-reflect-fail', title: '助手·5-day Reflect', target: { kind: 'new' } }],
+      }),
+      create: async () => ({ id: 'created-id' }),
+      edit: async ({ action }) => { if (action === 'delete') throw new Error('schedule busy') },
+    }
+    const statC = await mountMemorySystem({ schedule: scheduleC, agents: { roots: () => [] } }, { userName: '用户', assistantName: '助手' }, pathsC)
+    assert.equal(statC.retired, 0)
+    const afterBindingC = JSON.parse(readFileSync(bindingPath(pathsC), 'utf8'))
+    assert.ok(afterBindingC.titles.includes('助手·5-day Reflect'), '删除失败的退役标题应保留在 binding 供下次重试')
+  } finally {
+    rmSync(dirC, { recursive: true, force: true })
+  }
+
+  // Case D: mountPhaseService 过滤 cfg.list 中已退役的 reflect
+  const dirD = mkTmp('arupa-p11-d-')
+  try {
+    const stateD = join(dirD, 'state')
+    mkdirSync(stateD, { recursive: true })
+    const logD = join(stateD, 'doubao-memory.log')
+    const dispose = mountPhaseService({}, {
+      statePath: stateD,
+      initialTickMs: 60_000,
+      list: [{ phase: 'reflect', cron: '* * * * *', task: 'legacy reflect task' }],
+    }, {
+      root: ROOT,
+      dataRoot: dirD,
+      registry: join(ROOT, 'RUNTIME', 'manas-system', 'REGISTRY.json'),
+    }, logD)
+    try {
+      const logText = readFileSync(logD, 'utf8')
+      assert.ok(logText.includes('phase-retired-skipped'), 'cfg.list 中的 reflect 应记录 phase-retired-skipped')
+      assert.equal(logText.includes('reflect@* * * * *'), false, 'reflect 不得进入已挂载 phase 列表')
+    } finally {
+      dispose()
+    }
+  } finally {
+    rmSync(dirD, { recursive: true, force: true })
+  }
+})
+
+test('A1b P1-2: active 模式默认停用 SNAPSHOT_LATEST.md 注入（即使 suppressProseSnapshot=false），且有潜态视图时 presence.current 为 null', async () => {
+  const tmp = mkTmp('arupa-p12-')
+  const osHomeKey = process.platform === 'win32' ? 'USERPROFILE' : 'HOME'
+  const oldHome = process.env[osHomeKey]
+  process.env[osHomeKey] = join(tmp, 'os-home')
+  try {
+    const osHome = join(tmp, 'os-home')
+    const dshHome = join(tmp, 'dsh-home')
+    const dataRoot = join(tmp, 'persona')
+    const stateDir = join(tmp, 'state')
+    const manasData = join(dataRoot, 'RUNTIME', 'manas-system', 'data')
+    const latentDir = join(manasData, 'manas-latent')
+    mkdirSync(osHome, { recursive: true })
+    mkdirSync(dshHome, { recursive: true })
+    mkdirSync(stateDir, { recursive: true })
+    mkdirSync(join(dataRoot, 'IDENTITY'), { recursive: true })
+    mkdirSync(latentDir, { recursive: true })
+    writeFileSync(join(dataRoot, 'IDENTITY', 'SOUL.md'), '# SOUL\n\n保持安静而真实。\n', 'utf8')
+    const snapFile = join(dataRoot, 'SNAPSHOT_LATEST.md')
+    writeFileSync(snapFile, [
+      '# 此刻',
+      '',
+      '## 住相',
+      '冻结旧住相句子_SENTINEL',
+      '',
+      '## 演化锚点',
+      '冻结旧演化锚点_SENTINEL',
+      '',
+      '## 六问摘要',
+      '- **Q1 本体**：旧本体_SENTINEL',
+    ].join('\n'), 'utf8')
+    writeFileSync(join(latentDir, '2026-12-20.json'), JSON.stringify({
+      cycleDate: '2026-12-20',
+      postureCentroid: [0.2, 0.3, 0.1, -0.1, 0.4, 0.0],
+      postureSpread: [0.25, 0.25, 0.25, 0.25, 0.25, 0.25],
+    }), 'utf8')
+
+    // 1) buildPresenceView 同时存在 snapshotLatest 与 manas-latent -> current 必为 null，cycles[0].source === 'latent'
+    const viewWithLatent = buildPresenceView({ snapshotLatest: snapFile, manasData }, { maxCycles: 5 })
+    assert.equal(viewWithLatent.current, null)
+    assert.equal(viewWithLatent.cycles[0]?.source, 'latent')
+
+    // 2) buildPresenceView 传入 opts.latent -> current 必为 null，Markdown 渲染无相流形显影而非旧快照
+    const viewWithOptsLatent = buildPresenceView(
+      { snapshotLatest: snapFile },
+      { latent: { dwellingText: '无相流形显影' } },
+    )
+    assert.equal(viewWithOptsLatent.current, null)
+    const md = renderPresenceJournalMarkdown(viewWithOptsLatent)
+    assert.ok(md.includes('无相流形显影'))
+    assert.equal(md.includes('冻结旧住相句子_SENTINEL'), false)
+
+    // 3) 仅存在 legacy snapshotLatest（无 manas-latent、无 opts.latent）-> 仍兼容回退填充 current
+    const legacyOnly = buildPresenceView({ snapshotLatest: snapFile }, {})
+    assert.ok(legacyOnly.current?.questions?.some((q) => q.text.includes('旧本体_SENTINEL')))
+
+    // 4) E2E: plugin() active + suppressProseSnapshot:false + persona.includeSnapshot:true
+    const registeredSections = []
+    const rootAgent = { id: 'p12-root', depth: 0 }
+    const host = makeHostCtx({
+      profileContext: { home: dshHome, dir: join(dshHome, 'profiles', 'test'), patchPath: join(dshHome, 'patch.yml'), name: 'test' },
+      tools: { guard: () => () => {}, register: () => () => {} },
+      systemPrompt: { section: (def) => { registeredSections.push(def); return () => {} } },
+      agents: { roots: () => [rootAgent] },
+      llm: { stream: () => (async function* () {})() },
+    })
+    plugin(host.ctx, {
+      persona: { assistantName: '无相', userName: '用户', includeSnapshot: true },
+      dataRoot,
+      stateDir,
+      factMemory: { enabled: false },
+      proactive: { enabled: false },
+      phases: { enabled: false, cleanup: false },
+      memory: { enabled: false },
+      latent: { mode: 'active', suppressProseSnapshot: false, sedimentEnabled: false },
+    })
+    try {
+      const personaSec = registeredSections.find((s) => s.name === 'doubao-persona')
+      assert.ok(personaSec)
+      const promptText = personaSec.text({ agent: rootAgent })
+      assert.equal(promptText.includes('冻结旧住相句子_SENTINEL'), false, 'active 模式下即使 suppressProseSnapshot=false 也不得注入旧住相')
+      assert.equal(promptText.includes('旧本体_SENTINEL'), false)
+      const pvPath = join(stateDir, 'views', 'presence.json')
+      assert.ok(existsSync(pvPath), '应写入 presence.json')
+      const pv = JSON.parse(readFileSync(pvPath, 'utf8'))
+      assert.equal(pv.current, null, 'active/latent 模式下 presence.json 不得再暴露冻结旧 current')
+    } finally {
+      host.dispose()
+    }
+  } finally {
+    if (oldHome === undefined) delete process.env[osHomeKey]
+    else process.env[osHomeKey] = oldHome
+    rmSync(tmp, { recursive: true, force: true })
   }
 })

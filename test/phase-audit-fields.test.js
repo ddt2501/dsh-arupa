@@ -137,12 +137,12 @@ test('F6: 非零退出 + 无 stderr ⇒ error = "exitCode N"（与 markFailed �
 
 // ── 3. 集成：节流跳过 ⇒ skipped:true ─────────────────────────────────
 
-test('F6: 退出 0 + "Reflect skipped" ⇒ skipped:true（不再伪装 ok 真跑）', async () => {
+test('F6: 退出 0 + "Digest skipped" ⇒ skipped:true（不再伪装 ok 真跑）', async () => {
   const { root, state } = tempRoot('f6-skip-')
   try {
     const run = await runFakePhase({
-      root, state, phase: 'reflect',
-      script: "console.log('Reflect skipped: last cycle 2026-11-27'); process.exit(0)",
+      root, state, phase: 'digest',
+      script: "console.log('Digest skipped: last cycle 2026-11-27'); process.exit(0)",
     })
     assert.equal(run.exitCode, 0)
     assert.equal(run.ok, true, '跳过仍是干净退出')
@@ -157,8 +157,8 @@ test('F6: 退出 0 + 正常报告 ⇒ 无 skipped 标记（真跑不受影响）
   const { root, state } = tempRoot('f6-run-')
   try {
     const run = await runFakePhase({
-      root, state, phase: 'reflect',
-      script: "console.log('Reflect done · 2026-11-28 · cycle JSON 写入 · SNAPSHOT 覆盖'); process.exit(0)",
+      root, state, phase: 'digest',
+      script: "console.log('Digest done · 2026-11-28 · cycle JSON 写入'); process.exit(0)",
     })
     assert.equal(run.exitCode, 0)
     assert.equal(run.ok, true)

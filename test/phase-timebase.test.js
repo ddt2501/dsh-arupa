@@ -268,7 +268,7 @@ test('集成: phase-logs NDJSON 文件名=宿主本地日，at=UTC、含 localDa
 
 // ── 5. 集成：节流日不 spawn headless ─────────────────────────────────
 
-test('集成: reflect 节流日不 spawn（skipped:true、无输出文件、不刷 lastRunAt）', async () => {
+test('集成: minIntervalDays 节流日不 spawn（skipped:true、无输出文件、不刷 lastRunAt）', async () => {
   const { root, state } = tempState('tb-thr-int-')
   const manasData = join(root, 'RUNTIME', 'manas-system', 'data')
   const cycleDir = join(manasData, 'manas')
@@ -281,25 +281,25 @@ test('集成: reflect 节流日不 spawn（skipped:true、无输出文件、不�
       root, state, manasData,
       // 若被 spawn 会在脚本旁（临时目录）写 SPAWNED 标记
       script: "import{writeFileSync}from'node:fs';import{fileURLToPath}from'node:url';writeFileSync(fileURLToPath(new URL('SPAWNED',import.meta.url)),'x');process.exit(0)",
-      listEntry: { phase: 'reflect', cron: '0 0 * * *', task: 'reflect 测试', minIntervalDays: 5 },
+      listEntry: { phase: 'digest', cron: '0 0 * * *', task: 'digest 节流测试', minIntervalDays: 5 },
     })
     try {
       assert.ok(await waitFor(() => readRuns(state, 1).some((r) => r.skipped)), '应记一条节流跳过')
       const run = readRuns(state, 1)[0]
       assert.equal(run.skipped, true)
       assert.equal(run.reason, 'throttle-5d')
-      assert.equal(run.phase, 'reflect')
+      assert.equal(run.phase, 'digest')
       assert.ok(!existsSync(join(root, 'SPAWNED')), '★ 节流日绝不 spawn headless')
       const logsDir = join(state, 'phase-logs')
       assert.ok(!existsSync(logsDir) || readdirSync(logsDir).length === 0, '无 spawn ⇒ 无输出/任务文件')
-      const st = readPhaseState(state).phases.reflect ?? {}
+      const st = readPhaseState(state).phases.digest ?? {}
       assert.equal(st.lastRunAt, undefined, '★ 不刷 lastRunAt')
       assert.ok(st.lastThrottledDueAt)
     } finally { gateOff(); dispose() }
   } finally { cleanup(root) }
 })
 
-test('集成: reflect 满 5 天 ⇒ 正常 spawn（节流不拦真跑）', async () => {
+test('集成: minIntervalDays 满 5 天 ⇒ 正常 spawn（节流不拦真跑）', async () => {
   const { root, state } = tempState('tb-run-int-')
   const manasData = join(root, 'RUNTIME', 'manas-system', 'data')
   const cycleDir = join(manasData, 'manas')
@@ -310,8 +310,8 @@ test('集成: reflect 满 5 天 ⇒ 正常 spawn（节流不拦真跑）', async
   try {
     const { dispose, gateOff } = mountFake({
       root, state, manasData,
-      script: "import{writeFileSync}from'node:fs';import{fileURLToPath}from'node:url';writeFileSync(fileURLToPath(new URL('SPAWNED',import.meta.url)),'x');console.log('Reflect done');process.exit(0)",
-      listEntry: { phase: 'reflect', cron: '0 0 * * *', task: 'reflect 测试', minIntervalDays: 5 },
+      script: "import{writeFileSync}from'node:fs';import{fileURLToPath}from'node:url';writeFileSync(fileURLToPath(new URL('SPAWNED',import.meta.url)),'x');console.log('Digest done');process.exit(0)",
+      listEntry: { phase: 'digest', cron: '0 0 * * *', task: 'digest 节流测试', minIntervalDays: 5 },
     })
     try {
       assert.ok(await waitFor(() => existsSync(join(root, 'SPAWNED'))), '满 5 天应真 spawn')
@@ -319,7 +319,7 @@ test('集成: reflect 满 5 天 ⇒ 正常 spawn（节流不拦真跑）', async
       const run = readRuns(state, 1)[0]
       assert.equal(run.exitCode, 0)
       assert.ok(!run.skipped, '真跑不标 skipped')
-      const st = readPhaseState(state).phases.reflect ?? {}
+      const st = readPhaseState(state).phases.digest ?? {}
       assert.ok(st.lastRunAt, '真跑刷 lastRunAt')
     } finally { gateOff(); dispose() }
   } finally { cleanup(root) }
