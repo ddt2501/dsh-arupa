@@ -15,7 +15,7 @@ import { mkdtempSync, readFileSync, existsSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply as plugin } from '../../lib/index.js'
-import { makePersonaFixture } from './fixtures/persona-fixture.mjs'
+import { makePersonaFixture } from '../../test/support/persona-fixture.mjs'
 
 const dir = mkdtempSync(join(tmpdir(), 'proactive-'))
 const statePath = join(dir, 'proactive.json')

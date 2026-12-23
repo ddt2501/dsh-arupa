@@ -13,10 +13,12 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
-const PKG = 'D:/dsh/packages/dsh-doubao-memory'
+// 基于本文件定位仓库根（脚本在 RUNTIME/scripts/），不再写死迁移前路径
+const PKG = fileURLToPath(new URL('../../', import.meta.url))
 const { loadPersonaIdentity, renderPersonaSection, mountPersonaPrompt, SOUL_EXCERPT_LIMIT, TOTAL_LIMIT } =
-  await import(`file:///${PKG}/lib/persona-prompt.js`)
+  await import(pathToFileURL(join(PKG, 'lib/persona-prompt.js')).href)
 
 let pass = 0, fail = 0
 function check(name, fn) {

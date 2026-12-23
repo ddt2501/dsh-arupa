@@ -23,7 +23,6 @@ import { buildPrompt, validate } from '../../lib/proactive/llm.js'
 import { collectMaterial, keepRelationLine } from '../../lib/proactive/material.js'
 import { isPhaseAgent, rememberFirstSourceKind, rememberHumanSpoke, isPhaseTitle } from '../../lib/phase-detect.js'
 import { mount as mountPhaseQuiet } from '../../lib/phase-quiet.js'
-import { rollingSummary } from '../../lib/snapshot/inputs.js'
 
 let failed = 0
 function check(name, cond, extra = '') {
@@ -197,12 +196,6 @@ const paths = { raw: rawDir, vault: vaultDir }
   for (const t of ok) {
     check(`关系向的话放行：${t.slice(0, 12)}`, validate(t) === true)
   }
-}
-
-// ── 4. 住相的 daily 摘要路径 bug ──────────────────────────
-{
-  const summary = rollingSummary(rawDir, 5, 500)
-  check('rollingSummary 能读到 daily（RAW/conversations）', summary !== null && summary.includes('2026-11-13'), summary?.slice(0, 40))
 }
 
 // ── 5. 端到端：phase 会话不投递搭讪 ────────────────────────

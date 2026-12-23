@@ -16,11 +16,14 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
-const PKG = 'D:/dsh/packages/dsh-doubao-memory'
-const { generatePersonaFiles } = await import(`file:///${PKG}/lib/persona-generate.js`)
+// 基于本文件定位仓库根（脚本在 RUNTIME/scripts/），不再写死迁移前路径
+const PKG = fileURLToPath(new URL('../../', import.meta.url))
+const libUrl = (rel) => pathToFileURL(join(PKG, 'lib', rel)).href
+const { generatePersonaFiles } = await import(libUrl('persona-generate.js'))
 const { classifyPersonaDir, resolveActivePersona, listPersonas, writeOrigin } =
-  await import(`file:///${PKG}/lib/persona-registry.js`)
+  await import(libUrl('persona-registry.js'))
 
 let pass = 0, fail = 0
 function check(name, fn) {
@@ -169,7 +172,7 @@ function makeForeignInstance(dir) {
 {
   const root = mkdtempSync(join(tmpdir(), 'prot8-'))
   // 用真实模板播种一份"没人动过"的实例
-  const { ensureInstance } = await import(`file:///${PKG}/lib/bootstrap.js`)
+  const { ensureInstance } = await import(libUrl('bootstrap.js'))
   const paths = makePaths(root)
   ensureInstance(paths, { userName: '用户', assistantName: '助手' })
 

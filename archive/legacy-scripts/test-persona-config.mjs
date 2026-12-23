@@ -10,10 +10,12 @@
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync, existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
-const PKG = 'D:/dsh/packages/dsh-doubao-memory'
-const { Config } = await import(`file:///${PKG}/lib/config.js`)
-const mod = await import(`file:///${PKG}/lib/index.js`)
+// 基于本文件定位仓库根（脚本在 RUNTIME/scripts/），不再写死迁移前路径
+const PKG = fileURLToPath(new URL('../../', import.meta.url))
+const { Config } = await import(pathToFileURL(join(PKG, 'lib/config.js')).href)
+const mod = await import(pathToFileURL(join(PKG, 'lib/index.js')).href)
 const apply = mod.apply ?? mod.default
 
 let pass = 0

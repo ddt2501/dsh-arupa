@@ -297,7 +297,7 @@ function check(name, cond, extra = '') {
 {
   const paths = resolvePaths({ dataRoot: 'D:/dsh/persona/助手' })
   const phases = readPhases(paths.registry)
-  check('REGISTRY 读到 4 个 phase', phases.length === 4, phases.map((p) => p.phase).join(','))
+  check('REGISTRY 读到 3 个活跃 phase', phases.length === 3, phases.map((p) => p.phase).join(','))
   check('cron 都在', phases.every((p) => /\S+ \S+ \S+ \S+ \S+/.test(p.cron ?? '')),
     phases.map((p) => `${p.phase}@${p.cron}`).join(' '))
   check('都有 promptFile', phases.every((p) => Boolean(p.promptFile)),

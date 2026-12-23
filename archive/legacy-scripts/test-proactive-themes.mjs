@@ -11,7 +11,7 @@
  *
  * 用法：node RUNTIME/scripts/test-proactive-themes.mjs
  */
-import { makePersonaFixture } from './fixtures/persona-fixture.mjs'
+import { makePersonaFixture } from '../../test/support/persona-fixture.mjs'
 import { resolvePaths } from '../../lib/paths.js'
 
 let failed = 0

@@ -62,7 +62,7 @@
    - 设置页内置**「窥视当前执念（可能剧透）」**封印按钮，点击前 DOM 中绝不渲染线索文本；
    - 解封后仅展示定性阶段、脱敏客观线索与自然消散窗口，且不混入「共在手记」Markdown 导出。
 
-> **注**：当前 `v2.2.0` 仍保持 `24h` 同动机保守去重；日内多频节律（至多 3 次/天）的后续规划见 [PLAN-V2.2-IMPULSE-AND-OBSESSION.md](PLAN-V2.2-IMPULSE-AND-OBSESSION.md)。
+> **注**：当前 `v2.2.0` 仍保持 `24h` 同动机保守去重；日内多频节律（至多 3 次/天）的历史规划见 [../archive/docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md](../archive/docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md)。
 
 ---
 
@@ -114,7 +114,7 @@ node RUNTIME/scripts/export-presence-journal.mjs --data-root <DATA_ROOT>
 
 # 插件工程门禁
 npm run test:baseline
-node RUNTIME/scripts/test-client-page.mjs
+node scripts/test-client-page.mjs
 npm pack --dry-run --ignore-scripts
 ```
 
@@ -122,7 +122,7 @@ npm pack --dry-run --ignore-scripts
 
 ## 7. 相关文档
 
-- [PLAN-V2.2-IMPULSE-AND-OBSESSION.md](PLAN-V2.2-IMPULSE-AND-OBSESSION.md) — V2.2 动力学设计论证、消融基准与 Beta 3 多频节律规划
+- [PLAN-V2.2-IMPULSE-AND-OBSESSION.md](../archive/docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md)（已归档） — V2.2 动力学设计论证、消融基准与 Beta 3 多频节律规划
 - [PHILOSOPHY.md](../PHILOSOPHY.md) — 项目设计哲学与科学边界声明
 - [CHANGELOG.md](../CHANGELOG.md) — 完整版本变更记录
 - [WikiMeta-Schema.md](WikiMeta-Schema.md) — 白盒 Wiki 元数据规范

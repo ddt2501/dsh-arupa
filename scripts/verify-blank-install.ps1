@@ -1,4 +1,4 @@
-# ============================================================================
+﻿# ============================================================================
 # verify-blank-install.ps1 —— 「空白安装」验收脚本
 #
 # 回答一个问题：**一个从没见过这个插件的人，装上它之后，DSH 能不能自己跑起来？**
@@ -30,7 +30,7 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
-$PackageRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)   # RUNTIME\scripts → 包根
+$PackageRoot = Split-Path -Parent $PSScriptRoot   # scripts → 包根
 $TestHome = Join-Path $env:TEMP "dsh-blank-install-$([guid]::NewGuid().ToString('N').Substring(0,8))"
 $Workspace = Join-Path $TestHome 'workspace'
 $DataRoot = Join-Path $TestHome 'persona\tester'

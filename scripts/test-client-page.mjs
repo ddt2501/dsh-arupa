@@ -16,8 +16,8 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-// 基于本文件定位仓库根（脚本在 RUNTIME/scripts/），不再写死迁移前路径
-const CLIENT = fileURLToPath(new URL('../../lib/client.js', import.meta.url))
+// 基于本文件定位仓库根（脚本在 scripts/），不再写死迁移前路径
+const CLIENT = fileURLToPath(new URL('../lib/client.js', import.meta.url))
 
 let pass = 0, fail = 0
 function check(name, fn) {

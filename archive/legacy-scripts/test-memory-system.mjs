@@ -64,14 +64,13 @@ plugin(ctx, {
 
 await new Promise((r) => setTimeout(r, 300))
 
-check('注册了 4 个 phase', created.length === 4, `created=${created.length}`)
+check('注册了 3 个核心 phase（V3.0 A1a：reflect 已标记 deprecatedInV3 / enabled:false）', created.length === 3, `created=${created.length}`)
 
 const byTitle = Object.fromEntries(created.map((c) => [c.title, c]))
 const expect = [
   ['助手·Daily Ingest', '0 4 * * *'],
   ['助手·Weekly Wiki', '0 22 * * 0'],
   ['助手·Weekly Lint', '30 22 * * 0'],
-  ['助手·5-day Reflect', '0 0 * * *'],
 ]
 // 2026-11-28 F1：任务正文改成按哨兵取**全量** ⇒ 正文里合法包含嵌套围栏
 // （输出格式示例），所以不再断言"无 ```"；改断言**协议尾段真的在**——
@@ -80,7 +79,6 @@ const TAIL = {
   '助手·Daily Ingest': '4. **不**读 VAULT 已有 wiki',
   '助手·Weekly Wiki': '4. **不**写超过 5 个新 Wiki 条目/周',
   '助手·Weekly Lint': '5. **只改白名单字段**',
-  '助手·5-day Reflect': '4. **不**改 VAULT 内容',
 }
 for (const [title, cron] of expect) {
   const c = byTitle[title]
@@ -96,9 +94,7 @@ for (const [title, cron] of expect) {
   check(`${title} target 是 new（每次全新 session，不背主对话 history）`, c.target?.kind === 'new', c.target?.kind)
 }
 
-// reflect 的 prompt 必须提到 5 天节流
-const reflect = byTitle['助手·5-day Reflect']
-check('reflect prompt 含节流规则', /5\s*天|cycle/i.test(reflect?.prompt ?? ''))
+check('助手·5-day Reflect 未注册（V3.0 A1a 已停用）', !byTitle['助手·5-day Reflect'])
 
 // 幂等：已有同名任务 ⇒ 不再注册
 created.length = 0
@@ -139,7 +135,7 @@ check('已有同名任务 ⇒ 不重复注册', created.length === 0, `created=$
     memory: { enabled: true, userName: '小王', assistantName: '小助手' },
   })
   await new Promise((r) => setTimeout(r, 300))
-  check('没有会话也能注册（new 不依赖现有会话）', created3.length === 4, `created=${created3.length}`)
+  check('没有会话也能注册（new 不依赖现有会话）', created3.length === 3, `created=${created3.length}`)
   check('投递目标是 new（每次全新 session）', created3[0]?.target?.kind === 'new', created3[0]?.target?.kind)
   check('new 带上 targetCwd', typeof created3[0]?.target?.create?.cwd === 'string', created3[0]?.target?.create?.cwd)
   check('标题带的是真名不是占位符', created3[0]?.title === '小助手·Daily Ingest', created3[0]?.title)
@@ -149,7 +145,7 @@ check('已有同名任务 ⇒ 不重复注册', created.length === 0, `created=$
   roots3 = [{ id: 'session-abc' }]
   await scope3._handlers['agent/created']({ agent: roots3[0], source: 'startup' })
   await new Promise((r) => setTimeout(r, 4000))
-  check('已注册完 ⇒ agent/created 不重复注册', created3.length === 4, `created=${created3.length}`)
+  check('已注册完 ⇒ agent/created 不重复注册', created3.length === 3, `created=${created3.length}`)
 }
 
 // ── 降级链：Host 建不了 session 时 new → new_once → session ──────
@@ -183,7 +179,7 @@ check('已有同名任务 ⇒ 不重复注册', created.length === 0, `created=$
     memory: { enabled: true, userName: '小王', assistantName: '小助手' },
   })
   await new Promise((r) => setTimeout(r, 400))
-  check('建不了 session ⇒ 降级到现有会话', created5.length === 4, `created=${created5.length}`)
+  check('建不了 session ⇒ 降级到现有会话', created5.length === 3, `created=${created5.length}`)
   check('降级后的 target 是 session', created5[0]?.target?.kind === 'session' && created5[0]?.target?.sessionId === 'session-fallback',
     JSON.stringify(created5[0]?.target))
 }

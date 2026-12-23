@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     重新 vendor 插件的运行时依赖（并裁掉用不上的部分）。
 
@@ -26,7 +26,7 @@
     依赖的来源根目录（默认从 DSH 安装目录找）。
 
 .EXAMPLE
-    pwsh -File RUNTIME\scripts\vendor-deps.ps1
+    pwsh -File scripts\vendor-deps.ps1
 #>
 [CmdletBinding()]
 param(
@@ -34,8 +34,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-# $PSScriptRoot = <包根>\RUNTIME\scripts ⇒ 上两级才是包根
-$pkgRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+# $PSScriptRoot = <包根>\scripts ⇒ 上一级才是包根
+$pkgRoot = Split-Path -Parent $PSScriptRoot
 $target = Join-Path $pkgRoot 'node_modules'
 
 function Say($msg) { Write-Host $msg }
