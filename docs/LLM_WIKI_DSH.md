@@ -1,5 +1,7 @@
 # 助手人格长期记忆系统 · 豆姐式自建 LLM Wiki 方案
 
+> **V1 历史兼容参考（暂留）**：当前仍由 RUNTIME/prompts 与 test/phase-task-delivery.test.js 引用；待 V3.0-B 完成 1 核 3 域与新 prompt 迁移后统一归档。
+
 > 2026-10-12 第 4 次方案（接 c 系列：2026-10-12c 砍 dreaming 三相、12d 重新设计）。
 > **架构根**：不装 server、不装 plugin、不起 OpenViking——用 markdown 仓库 + Obsidian + DSH 原生 `schedule_create` + LLM 自内化。
 > **核心思想**：人格记忆不需要"录所有对话 log"，只需要"提炼成 LLM Wiki 形式的精炼知识"——这与豆姐 OpenClaw 时期 AGENTS.md §📚 Wiki 知识库系统（Karpathy 架构）的设计同构。

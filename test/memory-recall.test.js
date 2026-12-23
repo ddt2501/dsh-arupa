@@ -11,7 +11,6 @@ import { spawnSync } from 'node:child_process'
 
 import { openMemoryStore } from '../lib/memory/store.js'
 import { recallFacts, rankFacts, factDesc, R_THRESHOLD } from '../lib/memory/recall.js'
-import { collectInputs } from '../lib/snapshot/inputs.js'
 import { PACKAGE_ROOT } from '../lib/paths.js'
 
 const T0 = Date.parse('2026-11-22T00:00:00Z')
@@ -101,19 +100,6 @@ test('recall: 高 R 事实即使字面不命中也放行（≥阈值）', () => 
     const text = recallFacts(s, '完全不相关', { now: T0 })
     assert.ok(text && text.includes('qqq'))
     s.close()
-  } finally { cleanup(dir) }
-})
-
-test('inputs: 住相是纯人格映射——collectInputs 6 项（5 项基础 + 相层末那识种子），仍不含事实召回', () => {
-  const { dir } = tmpDb()
-  try {
-    const paths = { rawDir: join(dir, 'RAW'), indexFile: join(dir, '07-INDEX.md') }
-    const inputs = collectInputs({ message: '冷硬叙事', lastSnapshot: '', paths })
-    // 住相材料来自抽象 WIKI/末那识，不是记忆检索 ⇒ 6 项（PR1-e 增加 manas_seed），无 relevant_facts
-    assert.equal(Object.keys(inputs).length, 6)
-    assert.equal(inputs.relevant_facts, undefined)
-    assert.ok('relevant_themes' in inputs)
-    assert.ok('manas_seed' in inputs)
   } finally { cleanup(dir) }
 })
 

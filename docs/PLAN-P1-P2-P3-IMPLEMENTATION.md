@@ -1,5 +1,7 @@
 # P1 / P2 / P3 升级方案 · 实施文档
 
+> **V1 历史兼容参考（暂留）**：当前仍由 RUNTIME/prompts 与 test/phase-task-delivery.test.js 引用；待 V3.0-B 完成 1 核 3 域与新 prompt 迁移后统一归档。
+
 > 2026-11-08 写。PLAN 里 P1-P3 只有标题和工时；本文是**照着做就能落地**的实施书。
 >
 > **依赖**：[`WikiMeta-Schema.md`](WikiMeta-Schema.md)（元数据字段定义，P1/P2 全部基于它）

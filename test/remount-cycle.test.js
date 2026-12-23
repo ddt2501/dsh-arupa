@@ -1,7 +1,7 @@
 /**
  * P2.6 升级便利性 · 热重载无泄漏回归（2026-11-28）。
  *
- * 计划 docs/PLAN-full-review-isolation.md §3.7 的硬指标：
+ * 计划 archive/docs/PLAN-full-review-isolation.md §3.7 的硬指标：
  *   **连续 mount→dispose 3 次，无泄漏、状态正确。**
  *
  * 用 host doubles（test/support/host-doubles.js，真实 cordis effect/inject 语义）
@@ -33,7 +33,6 @@ import { getPhaseTitlePrefix, resetPhaseTitlePrefix } from '../lib/phase-detect.
 import { proactiveRuntimeStats, resetProactiveRuntime } from '../lib/proactive/index.js'
 import { materialCacheSize, clearMaterialCache } from '../lib/proactive/material.js'
 import { themesCacheSize, clearThemesCache } from '../lib/proactive/themes.js'
-import { inputsCacheSize, clearInputsCache } from '../lib/snapshot/inputs.js'
 import { disarmPhaseCleanup } from '../lib/memory-system.js'
 import { makeHostCtx, makeCommandRegistry, makeSettings } from './support/host-doubles.js'
 
@@ -101,7 +100,7 @@ const humanMsg = (id) => ({ id, role: 'user', content: [{ type: 'text', text: '�
 
 test('P2.6 核心：连续 mount→dispose 3 次，单例复位/监听摘/store 关/状态正确', () => withTempHome(() => {
   // 复位起点，避免别的测试残留影响首轮断言
-  resetDevMode(); resetPhaseTitlePrefix(); resetProactiveRuntime(); clearInputsCache()
+  resetDevMode(); resetPhaseTitlePrefix(); resetProactiveRuntime()
 
   const dirs = []
   const hosts = []
@@ -146,7 +145,6 @@ test('P2.6 核心：连续 mount→dispose 3 次，单例复位/监听摘/store 
       const stats = proactiveRuntimeStats()
       assert.equal(stats.inFlight, 0, `第 ${cycle} 次 dispose 后 inFlight 应清空`)
       assert.equal(stats.seenHumanMessages, 0, `第 ${cycle} 次 dispose 后 seenHumanMessageIds 应清空`)
-      assert.equal(inputsCacheSize(), 0, `第 ${cycle} 次 dispose 后住相输入缓存应清空`)
       assert.equal(materialCacheSize(), 0, '素材缓存应清空')
       assert.equal(themesCacheSize(), 0, '主题缓存应清空')
 
@@ -177,7 +175,7 @@ test('P2.6 核心：连续 mount→dispose 3 次，单例复位/监听摘/store 
     // 清掉可能 armed 的卸载清理定时器（memory 关分支会在 mount 时 arm）
     for (const d of dirs) { try { disarmPhaseCleanup(join(d, 'doubao-memory.log')) } catch { /* ignore */ } }
     for (const d of dirs) { try { rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }) } catch { /* ignore */ } }
-    resetDevMode(); resetPhaseTitlePrefix(); resetProactiveRuntime(); clearInputsCache()
+    resetDevMode(); resetPhaseTitlePrefix(); resetProactiveRuntime()
   }
 }))
 
@@ -296,11 +294,10 @@ test('P2.6 pendingCleanup：dispose 装一个、remount 自动 disarm、不跨�
 }))
 
 test('P2.6 缓存/单例复位函数本身有效（直接单元断言）', () => {
-  // 素材/主题/住相输入缓存：clear 后为 0（幂等）
-  clearMaterialCache(); clearThemesCache(); clearInputsCache()
+  // 素材/主题缓存：clear 后为 0（幂等）
+  clearMaterialCache(); clearThemesCache()
   assert.equal(materialCacheSize(), 0)
   assert.equal(themesCacheSize(), 0)
-  assert.equal(inputsCacheSize(), 0)
   // proactive runtime：reset 后计数归零（幂等）
   resetProactiveRuntime()
   const s = proactiveRuntimeStats()

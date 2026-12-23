@@ -62,9 +62,11 @@ Full architecture, verified metrics & rollback guide → [`docs/ARUPA-2.0-GUIDE.
 
 ## Documentation
 
-- **Philosophy**: [PHILOSOPHY.en.md](PHILOSOPHY.en.md) ([中文](PHILOSOPHY.md))
+- **Documentation Index**: [docs/INDEX.md](docs/INDEX.md) (ZH)
+- **Philosophy (Palimpsest / *sous rature*)**: [PHILOSOPHY.en.md](PHILOSOPHY.en.md) ([中文](PHILOSOPHY.md))
 - **V2.2 Guide (Nebula + Nova, ZH)**: [docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md)
-- **V2.2 Dynamics & Next Roadmap (ZH)**: [docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md](docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md)
 - **V2.3 Research Report (Pulsar · References, ZH)**: [docs/RESEARCH-V2.3-PULSAR.md](docs/RESEARCH-V2.3-PULSAR.md)
+- **V3.0 Architecture & Research (Pharos, ZH)**: [Architecture Spec](docs/PLAN-V3.0-PHAROS-ARCHITECTURE.md) · [Preliminary Research](docs/RESEARCH-V3.0-PHAROS-PRELIMINARY.md) · [Philosophy & Math Deep Dive](docs/RESEARCH-V3.0-PHILOSOPHY-AND-MATH.md)
+- **Chronicle & Experiment Ledger (ZH)**: [Chronicle](docs/CHRONICLE.md) · [Experiments & Negative Results](docs/EXPERIMENTS-LEDGER.md)
 - **Changelog**: [CHANGELOG.md](CHANGELOG.md)
-- **Deep Dives**: [Wiki Metadata Schema](docs/WikiMeta-Schema.md) · [JitRL PRD](docs/PRD-JITRL.md) · [Install Isolation](docs/INSTALL-ISOLATION.md)
+- **Deep Dives**: [Wiki Metadata Schema](docs/WikiMeta-Schema.md) · [Install Isolation](docs/INSTALL-ISOLATION.md)

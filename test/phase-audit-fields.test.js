@@ -137,12 +137,12 @@ test('F6: 非零退出 + 无 stderr ⇒ error = "exitCode N"（与 markFailed �
 
 // ── 3. 集成：节流跳过 ⇒ skipped:true ─────────────────────────────────
 
-test('F6: 退出 0 + "Reflect skipped" ⇒ skipped:true（不再伪装 ok 真跑）', async () => {
+test('F6: 退出 0 + "Digest skipped" ⇒ skipped:true（不再伪装 ok 真跑）', async () => {
   const { root, state } = tempRoot('f6-skip-')
   try {
     const run = await runFakePhase({
-      root, state, phase: 'reflect',
-      script: "console.log('Reflect skipped: last cycle 2026-11-27'); process.exit(0)",
+      root, state, phase: 'digest',
+      script: "console.log('Digest skipped: last cycle 2026-11-27'); process.exit(0)",
     })
     assert.equal(run.exitCode, 0)
     assert.equal(run.ok, true, '跳过仍是干净退出')
@@ -157,8 +157,8 @@ test('F6: 退出 0 + 正常报告 ⇒ 无 skipped 标记（真跑不受影响）
   const { root, state } = tempRoot('f6-run-')
   try {
     const run = await runFakePhase({
-      root, state, phase: 'reflect',
-      script: "console.log('Reflect done · 2026-11-28 · cycle JSON 写入 · SNAPSHOT 覆盖'); process.exit(0)",
+      root, state, phase: 'digest',
+      script: "console.log('Digest done · 2026-11-28 · cycle JSON 写入'); process.exit(0)",
     })
     assert.equal(run.exitCode, 0)
     assert.equal(run.ok, true)
@@ -226,7 +226,7 @@ const PHASES = readPhases(REGISTRY_PATH)
 const BY_NAME = Object.fromEntries(PHASES.map((p) => [p.phase, p]))
 
 test('REGISTRY 纠偏: id 恒 null（按 phase 名键控，不再回填 schedule uuid）', () => {
-  assert.equal(PHASES.length, 4)
+  assert.equal(PHASES.length, 3)
   for (const p of PHASES) assert.equal(p.id, null, `${p.phase}.id 应为 null`)
   assert.ok(REGISTRY.notes.some((n) => n.includes('名键控')), 'notes 应注明按 phase 名键控')
 })
@@ -260,8 +260,8 @@ test('REGISTRY 纠偏: designDoc 单一真源归包 docs/；notes 是 phase 服�
   assert.ok(notes.includes('phaseModel.custom'), 'notes 应注明 phaseModel.custom 仅回退有效')
 })
 
-test('F6 时间基: 四份 prompt 的 LLM 写产物时间戳强制带 +08:00 偏移', () => {
-  for (const name of ['ingest', 'wiki', 'lint', 'reflect']) {
+test('F6 时间基: 三份活跃 prompt 的 LLM 写产物时间戳强制带 +08:00 偏移', () => {
+  for (const name of ['ingest', 'wiki', 'lint']) {
     const md = readFileSync(join(PACKAGE_ROOT, 'RUNTIME', 'prompts', `${name}.md`), 'utf8')
     assert.ok(md.includes('+08:00'), `${name}.md 应含 +08:00 偏移要求`)
     assert.ok(md.includes(`last-${name}.json`), `${name}.md 应写明 last-${name}.json`)

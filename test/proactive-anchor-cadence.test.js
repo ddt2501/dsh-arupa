@@ -32,7 +32,6 @@ import {
   sendCountWithin, hourlyCapReached, dailyCapReached,
   MINUTE_MS as MINUTE, HOUR_MS as HOUR, DAY_MS as DAY,
 } from '../lib/proactive/anchor.js'
-import { gatherDecision } from '../lib/proactive/gather.js'
 import { DEFAULT_STATE, loadState, saveState } from '../lib/proactive/state.js'
 import { apply as plugin } from '../lib/index.js'
 import { makeHostCtx } from './support/host-doubles.js'
@@ -485,44 +484,6 @@ test('quietHours：23:00–08:00 一律不说（上限/锚点都不救）', () =
   assert.equal(ok.motive, 'anchor:morning')
 })
 
-// ───────────── 6. 素材空 ⇒ 囤料（补全触发） ─────────────
-
-test('囤料：素材空也是触发（不只低能量日）；冷却/在途/关闭照旧', () => {
-  const cfg = { enabled: true, lowEnergyMax: 0.25, cooldownHours: 24 }
-  const now = new Date('2026-12-01T15:00:00+08:00')
-
-  assert.equal(gatherDecision({ state: { energy: 0.6 }, gatherCfg: cfg, now, materialEmpty: true }).due, true)
-  assert.equal(
-    gatherDecision({ state: { energy: 0.6 }, gatherCfg: cfg, now, materialEmpty: true }).reason,
-    'no-material',
-    '素材空 ⇒ 囤料（这是本次补全的触发源）',
-  )
-  // 老口径（素材不空）不变
-  assert.equal(gatherDecision({ state: { energy: 0.6 }, gatherCfg: cfg, now }).reason, 'energy-ok')
-  assert.equal(gatherDecision({ state: { energy: 0.6 }, gatherCfg: cfg, now, materialEmpty: false }).reason, 'energy-ok')
-
-  // 低能量 + 素材空 ⇒ 仍记低能量（主因）
-  assert.equal(
-    gatherDecision({ state: { energy: 0.2 }, gatherCfg: cfg, now, materialEmpty: true }).reason,
-    'low-energy',
-  )
-  // 缺 energy：素材空也能囤（不再卡 no-energy）；素材不空仍是老口径 no-energy
-  assert.equal(gatherDecision({ state: { energy: null }, gatherCfg: cfg, now, materialEmpty: true }).due, true)
-  assert.equal(gatherDecision({ state: { energy: null }, gatherCfg: cfg, now }).reason, 'no-energy')
-
-  // 冷却 / 在途 / 关闭
-  const recent = { energy: 0.6, lastGatherAt: new Date(now.getTime() - 3 * HOUR).toISOString() }
-  assert.equal(gatherDecision({ state: recent, gatherCfg: cfg, now, materialEmpty: true }).reason, 'cooldown')
-  assert.equal(
-    gatherDecision({ state: { energy: 0.6, gatherDue: true }, gatherCfg: cfg, now, materialEmpty: true }).reason,
-    'pending',
-  )
-  assert.equal(
-    gatherDecision({ state: { energy: 0.6 }, gatherCfg: { ...cfg, enabled: false }, now, materialEmpty: true }).reason,
-    'disabled',
-  )
-})
-
 // ───────────── 7. 30 天模拟：没新料的真实场景 ─────────────
 
 /**
@@ -565,7 +526,6 @@ function simulate30d({ replyDays = null, cfg = CFG_DIAL } = {}) {
     lastGatherAt: null,
   }
   const sends = []
-  const gathers = []
   const replies = []
   const energyByDay = new Map()
   const reasons = new Map()
@@ -604,18 +564,8 @@ function simulate30d({ replyDays = null, cfg = CFG_DIAL } = {}) {
       })
       continue
     }
-    // 素材空 ⇒ 囤料（生产里走 agent.followup；模拟里直接"agent 完成"）
-    const manualPaused = state.paused && state.pausedReason !== 'unanswered-cap'
-    const quiet = inQuietHours(now, cfg.quietHours)
-    const g = gatherDecision({ state, gatherCfg: cfg.gather, now, materialEmpty: true })
-    if (g.due && !manualPaused && !quiet) {
-      state.gatherDue = true
-      state.lastGatherAt = isoAt(now)
-      state.gatherDue = false
-      gathers.push({ at: t, day, reason: g.reason })
-    }
   }
-  return { sends, gathers, replies, energyByDay, reasons, start, endMs }
+  return { sends, replies, energyByDay, reasons, start, endMs }
 }
 
 test('30 天模拟（没新料+隔天回一句）：frequent ≈ 1–3 条/天；quiet 0 发送；上限不破；无料也能开口', () => {
@@ -682,12 +632,6 @@ test('30 天模拟（没新料+隔天回一句）：frequent ≈ 1–3 条/天�
   const bounds = [sim.start.getTime(), ...sim.sends.map((s) => s.at), sim.endMs]
   const maxSilence = Math.max(...bounds.slice(1).map((v, i) => v - bounds[i]))
   assert.ok(maxSilence < 2 * DAY, `最长静默 ${(maxSilence / HOUR).toFixed(1)}h，应 < 48h（无料也得能开口）`)
-
-  // ── 7) 素材空触发过囤料（锚点保底 + 囤料补全一起工作）─────────────
-  assert.ok(sim.gathers.length >= 1, '素材空应触发囤料')
-  const gatherDayCount = new Map()
-  for (const g of sim.gathers) gatherDayCount.set(g.day, (gatherDayCount.get(g.day) ?? 0) + 1)
-  for (const [d, n] of gatherDayCount) assert.ok(n <= 1, `${d} 囤料超过 1 次（cooldown 失效）`)
 })
 
 test('30 天模拟（完全不回）：退避逐级拉开 6h→12h→24h→48h→96h…（不是准点连发）', () => {

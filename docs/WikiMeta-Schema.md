@@ -1,5 +1,7 @@
 # Wiki 元数据规范（WikiMeta Schema v1）
 
+> **V1 历史兼容参考（暂留）**：当前仍由 RUNTIME/prompts 与 test/phase-task-delivery.test.js 引用；待 V3.0-B 完成 1 核 3 域与新 prompt 迁移后统一归档。
+
 > 2026-11-08 定义。P1-1 / P1-2 / P1-3 / P2-1 全部依赖这套字段。
 > **现状**：VAULT 24 页**全部没有 frontmatter**（DSH 自建时未加）。本规范定义了字段 + 存量迁移方案。
 

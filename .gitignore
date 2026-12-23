@@ -3,7 +3,7 @@
 #    git 不会进被排除的目录，所以写成 `node_modules/` 时，
 #    下面的 `!` 反规则对里面的文件**完全无效**。
 node_modules/*
-# …但**这几个 vendor 依赖要进 git**（见 RUNTIME/scripts/vendor-deps.ps1 的说明）：
+# …但**这几个 vendor 依赖要进 git**（见 scripts/vendor-deps.ps1 的说明）：
 # 插件是以 link: 方式装进 DSH profile 的，而 link: 装的包 **pnpm 不接管它自己的依赖**
 # ⇒ 依赖必须跟着包走，否则换台机器 clone 下来就是坏的。
 !node_modules/zod/

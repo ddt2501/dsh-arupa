@@ -16,7 +16,7 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join, relative } from 'node:path'
 
@@ -48,13 +48,29 @@ function testSources() {
     }
   }
   walk(join(PKG_ROOT, 'test'))
-  const scriptsDir = join(PKG_ROOT, 'RUNTIME', 'scripts')
-  for (const entry of readdirSync(scriptsDir, { withFileTypes: true })) {
-    if (entry.isFile() && /^test-.*\.mjs$/.test(entry.name)) out.push(join(scriptsDir, entry.name))
+  const devScriptsDir = join(PKG_ROOT, 'scripts')
+  if (existsSync(devScriptsDir)) {
+    for (const entry of readdirSync(devScriptsDir, { withFileTypes: true })) {
+      if (entry.isFile() && /^test-.*\.mjs$/.test(entry.name)) out.push(join(devScriptsDir, entry.name))
+    }
   }
-  const fixtures = join(scriptsDir, 'fixtures')
-  for (const entry of readdirSync(fixtures, { withFileTypes: true })) {
-    if (entry.isFile() && /\.mjs$/.test(entry.name)) out.push(join(fixtures, entry.name))
+  const legacyScriptsDir = join(PKG_ROOT, 'archive', 'legacy-scripts')
+  if (existsSync(legacyScriptsDir)) {
+    for (const entry of readdirSync(legacyScriptsDir, { withFileTypes: true })) {
+      if (entry.isFile() && /^test-.*\.mjs$/.test(entry.name)) out.push(join(legacyScriptsDir, entry.name))
+    }
+  }
+  const scriptsDir = join(PKG_ROOT, 'RUNTIME', 'scripts')
+  if (existsSync(scriptsDir)) {
+    for (const entry of readdirSync(scriptsDir, { withFileTypes: true })) {
+      if (entry.isFile() && /^test-.*\.mjs$/.test(entry.name)) out.push(join(scriptsDir, entry.name))
+    }
+    const fixtures = join(scriptsDir, 'fixtures')
+    if (existsSync(fixtures)) {
+      for (const entry of readdirSync(fixtures, { withFileTypes: true })) {
+        if (entry.isFile() && /\.mjs$/.test(entry.name)) out.push(join(fixtures, entry.name))
+      }
+    }
   }
   return out
 }

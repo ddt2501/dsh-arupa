@@ -23,7 +23,7 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { join, relative } from 'node:path'
 
@@ -177,15 +177,12 @@ test('入口导出形状不变：index.js 恰导出 {apply, Config, resolvePaths
 test('各域 facade 公开入口齐全（wiring 与跨域调用只经 facade）', async () => {
   const expect = {
     'proactive/index.js': ['mount', 'resetProactiveRuntime', 'proactiveRuntimeStats', 'createProactiveStore'],
-    'snapshot/index.js': ['mount'],
-    'jitrl/index.js': ['selectWithAdvantage', 'settleOnSend', 'settleOnReply', 'loadMemory', 'saveMemory', 'stateSignature', 'scoreCandidates'],
     'memory/index.js': ['openMemoryStore', 'setFactMemoryStore', 'getFactMemoryStore', 'buildFactView', 'mountFactMemoryTools', 'mountFactExtract', 'mountDailySafetyNet'],
     'phases/index.js': ['mountPhaseService', 'collectApiKeyEnvNames'],
     'lint/index.js': ['runLintPipeline', 'mountLintInHost', 'ageWikiPage', 'applyWhitelistFields', 'parseAlignJson'],
     'wiki/index.js': ['runWikiPipeline', 'mountWikiInHost', 'parseWikiJson', 'buildWikiPrompt', 'renderPage', 'applyPageUpdates'],
-    // C2 续做（2026-11-29）：ingest / reflect 宿主内管线各一个域 facade
+    // C2 续做（2026-11-29）：ingest 宿主内管线域 facade（reflect 已在 V3.0 A1b 退役）
     'ingest/index.js': ['runIngestPipeline', 'mountIngestInHost', 'collectDayConversations', 'buildIngestPrompt', 'parseIngestJson', 'renderRawReport'],
-    'reflect/index.js': ['runReflectPipeline', 'mountReflectInHost', 'readReflectMaterials', 'buildReflectPrompt', 'parseReflectJson', 'renderSnapshotLatest'],
     'persona/index.js': ['generatePersonaFiles', 'hasPersonaContent', 'mountPersonaPrompt', 'classifyPersonaDir', 'listPersonas', 'resolveActivePersona', 'writeOrigin'],
     'latent/index.js': ['LATENT_DIM', 'foldFieldSpectrum', 'compileSeedManifold', 'projectTurnOntoSeeds', 'createInitialLatentState', 'stepLatentState', 'projectLatentSnapshot', 'LatentMemoryRetriever'],
   }
@@ -197,22 +194,28 @@ test('各域 facade 公开入口齐全（wiring 与跨域调用只经 facade）'
   }
 })
 
-test('下沉函数的 re-export shim 兼容：旧入口仍暴露原名（测试/脚本不断）', async () => {
-  const recall = await import(pathToFileURL(join(LIB, 'jitrl/recall.js')).href)
-  for (const name of ['charOverlap', 'loadRecallCredit', 'recallScore', 'rankRecall', 'DEFAULT_WEIGHTS']) {
-    assert.ok(name in recall, `jitrl/recall.js 缺 ${name}`)
+test('core 共享底座导出完整且 V3.0 A1b 退役路径不得复活', async () => {
+  const coreCredit = await import(pathToFileURL(join(LIB, 'core/recall-credit.js')).href)
+  for (const name of ['loadRecallCredit', 'recallScore', 'rankRecall', 'DEFAULT_WEIGHTS']) {
+    assert.ok(name in coreCredit, `core/recall-credit.js 缺 ${name}`)
   }
-  const gen = await import(pathToFileURL(join(LIB, 'snapshot/generator.js')).href)
-  for (const name of ['callLLM', 'isModelUnavailable', 'modelChainOf', 'generateSnapshot', 'ModeTracker']) {
-    assert.ok(name in gen, `snapshot/generator.js 缺 ${name}`)
+  const coreLlm = await import(pathToFileURL(join(LIB, 'core/llm.js')).href)
+  for (const name of ['callLLM', 'isModelUnavailable', 'modelChainOf']) {
+    assert.ok(name in coreLlm, `core/llm.js 缺 ${name}`)
   }
+  const coreText = await import(pathToFileURL(join(LIB, 'core/text.js')).href)
+  assert.ok('charOverlap' in coreText, 'core/text.js 缺 charOverlap')
   const exp = await import(pathToFileURL(join(LIB, 'memory/export.js')).href)
   assert.deepEqual(exp.SOLIDIFY_CONFIG_DEFAULTS, { minImportance: 0.6, minRecall: 0, minAgeDays: 3 })
-  // core 与 shim 是同一份实现（同一绑定）
-  const coreLlm = await import(pathToFileURL(join(LIB, 'core/llm.js')).href)
-  assert.equal(gen.callLLM, coreLlm.callLLM)
-  assert.equal(gen.isModelUnavailable, coreLlm.isModelUnavailable)
-  assert.equal(gen.modelChainOf, coreLlm.modelChainOf)
-  const coreText = await import(pathToFileURL(join(LIB, 'core/text.js')).href)
-  assert.equal(recall.charOverlap, coreText.charOverlap)
+
+  for (const retired of [
+    'lib/jitrl',
+    'lib/snapshot',
+    'lib/reflect',
+    'RUNTIME/prompts/reflect.md',
+    'lib/proactive/gather.js',
+    'lib/proactive/stash.js',
+  ]) {
+    assert.equal(existsSync(join(PKG_ROOT, retired)), false, `退役资产不得复活：${retired}`)
+  }
 })
