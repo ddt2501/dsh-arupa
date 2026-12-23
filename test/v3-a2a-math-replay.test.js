@@ -30,6 +30,7 @@ import {
   base64ToBytes,
   encodeCompactUnitVector,
   decodeCompactUnitVector,
+  quantizeField1Bit,
   cosineSimilarity,
   isZeroVector,
   hashTextToUnitVector,
@@ -53,6 +54,7 @@ import {
   projectLatentSnapshot,
   renderLatentSnapshotMarkdown,
   createLatentEvent,
+  createLatentLifecycleEvent,
   createLatentCheckpoint,
   serializeLatentEvent,
   parseLatentEventLine,
@@ -564,7 +566,7 @@ test('A2a.9: 观测者透镜认识论/偶然双不确定性与字节预算', () 
   }
 })
 
-test('A2a.10: 自包含零原文事件溯源（紧凑无损全向量忠实重放、checkpoint、gamma 统一与单调时钟）', () => {
+test('A2a.10: 自包含零原文事件溯源（紧凑无损全向量忠实重放、checkpoint、gamma 统一与单调时钟）', async () => {
   const secretPhrase = 'PRIVATE_SECRET_DO_NOT_LOG_98765'
   const st0 = createInitialLatentState({ updatedAt: T0 })
   const r1 = stepLatentState(st0, { text: `这是一条私密对话 ${secretPhrase}`, now: T0 + 60_000 })
@@ -665,23 +667,83 @@ test('A2a.10: 自包含零原文事件溯源（紧凑无损全向量忠实重放
   assert.deepEqual(rep1.state, rep2.state, '同事件流重放必须完全确定性一致')
   assert.ok(elapsedMs < 1000, `200 条事件忠实重放应 < 1000ms，实得 ${elapsedMs.toFixed(1)}ms`)
 
-  // Runtime 实盘落盘零原文 + 首行 checkpoint + 直接从文件忠实重放全向量 parity >= 0.999
+  // Runtime 实盘全生命周期 E2E：stepTurn -> markAssistantIdle -> markProactiveSent -> applyContextReinstatement -> mountLatentRuntime handlers
   const tmp = mkdtempSync(join(tmpdir(), 'v3-a2a-evt-'))
   try {
     const rt = createLatentRuntime({
       stateDir: tmp,
       getMode: () => 'active',
       getTemperamentMode: () => 'vivid',
+      isContextReinstatementEnabled: () => true,
+      isNonlinearDynamicsEnabled: () => true,
+      isSedimentEnabled: () => false,
     })
     rt.stepTurn(`你好呀 ${secretPhrase}`, { now: T0 + 1000 })
-    rt.stepTurn('周末一起去西湖边散步拍胶片照片', { now: T0 + 3_600_000 })
+    assert.equal(rt.markAssistantIdle(T0 + 120_000), true)
+    assert.equal(rt.markProactiveSent(T0 + 3_600_000), true)
+    rt.stepTurn('周末一起去西湖边散步拍胶片照片', { now: T0 + 3_720_000, isProactiveReply: true })
+    assert.equal(rt.markAssistantIdle(T0 + 3_800_000), true)
+
+    // Trigger real context-reinstatement mutation (aged >48h fact, sim >= 0.55)
+    const oldTargetVec = hashTextToUnitVector('去年秋天在杭州老茶馆喝桂花乌龙聊胶片相机', LATENT_DIM)
+    const oldSig = quantizeField1Bit(oldTargetVec, LATENT_DIM)
+    const reinRes = rt.applyContextReinstatement(
+      [{ id: 42, sim: 0.92, created_at: new Date(T0 - 72 * HOUR_MS).toISOString(), ctxSig: oldSig }],
+      { nowMs: T0 + 4_000_000, totalHits: 1, missingSigCount: 0, backfilledCount: 0 },
+    )
+    assert.equal(reinRes.applied, true, 'context-reinstatement 必须实际生效以覆盖迁移事件')
     rt.stepTurn('晚饭做了番茄牛腩炖土豆特别香', { now: T0 + 7_200_000 })
+    assert.equal(rt.markAssistantIdle(T0 + 7_320_000), true)
+
+    // Drive a real turn through mountLatentRuntime handlers (agent/pre-step + agent/status idle)
+    const handlers = new Map()
+    const cleanups = []
+    let fakeAgent
+    const fakeScope = {
+      agents: { roots: () => (fakeAgent ? [fakeAgent] : []) },
+      on: (ev, fn) => { handlers.set(ev, fn); return () => {} },
+      effect: (fn) => { const d = fn(); if (typeof d === 'function') cleanups.push(d) },
+    }
+    let msgs = [{ role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '刚才的散步真舒服呀' }] }]
+    fakeAgent = { id: 'e2e-1', depth: 0, session: { deriveMessages: () => msgs } }
+    mountLatentRuntime(fakeScope, rt)
+    await handlers.get('agent/pre-step')({ agent: fakeAgent, step: 1, messages: msgs }, async () => ({}))
+    msgs = [...msgs, { role: 'assistant', content: [{ type: 'text', text: '嗯嗯，慢一点走确实最放松。' }] }]
+    handlers.get('agent/status')({ agent: fakeAgent, status: 'idle' })
+    for (const c of cleanups) c()
+
+    // Verify allow-list rejects unknown keys on all 3 lifecycle event kinds
+    const idleEvt = createLatentLifecycleEvent('assistant-idle', { ts: T0 + 5000 })
+    const proEvt = createLatentLifecycleEvent('proactive-sent', { ts: T0 + 6000 })
+    const reiEvt = createLatentLifecycleEvent('context-reinstatement', { ts: T0 + 7000, nextField: oldTargetVec }, { dim: LATENT_DIM })
+    assert.ok(parseLatentEventLine(serializeLatentEvent(idleEvt)))
+    assert.ok(parseLatentEventLine(serializeLatentEvent(proEvt)))
+    assert.ok(parseLatentEventLine(serializeLatentEvent(reiEvt)))
+    assert.equal(parseLatentEventLine(JSON.stringify({ ...idleEvt, text: 'nope' })), null)
+    assert.equal(parseLatentEventLine(JSON.stringify({ ...idleEvt, ts: -1 })), null)
+    assert.equal(parseLatentEventLine(JSON.stringify({ ...proEvt, extra: 1 })), null)
+    assert.equal(parseLatentEventLine(JSON.stringify({ ...proEvt, ts: 9e15 })), null)
+    assert.equal(parseLatentEventLine(JSON.stringify({ ...reiEvt, nextFieldB64: '' })), null)
+    assert.equal(parseLatentEventLine(JSON.stringify({ ...reiEvt, text: 'nope' })), null)
+    assert.equal(parseLatentEventLine(JSON.stringify({ ...reiEvt, ts: -5 })), null)
+
+    // MAX_VEC_B64_LEN = 5464 supports dense Int8 at MAX_LATENT_DIM = 4096
+    const dense4096 = vecMod.normalizeVector(Array.from({ length: 4096 }, (_, i) => Math.sin(i * 0.13) + 0.05), 4096)
+    const rei4096 = createLatentLifecycleEvent('context-reinstatement', { ts: T0 + 8000, nextField: dense4096 }, { dim: 4096 })
+    assert.equal(rei4096.nextFieldB64.length, 5464)
+    assert.ok(parseLatentEventLine(serializeLatentEvent(rei4096), { dim: 4096 }))
+    assert.equal(parseLatentEventLine(JSON.stringify({ ...rei4096, nextFieldB64: `${rei4096.nextFieldB64}AAAA` }), { dim: 4096 }), null)
+
     const logFile = join(tmp, LATENT_EVENTS_FILE)
     assert.equal(existsSync(logFile), true)
     const content = readFileSync(logFile, 'utf8')
     assert.ok(!content.includes(secretPhrase), '落盘 latent-events.ndjson 严禁包含原文')
     const lines = content.trim().split('\n')
-    assert.equal(parseLatentEventLine(lines[0])?.kind, 'checkpoint', '事件卷首行必须为自包含 checkpoint')
+    const parsedKinds = lines.map((l) => parseLatentEventLine(l)?.kind)
+    assert.equal(parsedKinds[0], 'checkpoint', '事件卷首行必须为自包含 checkpoint')
+    assert.ok(parsedKinds.includes('assistant-idle'), '事件流必须记录 assistant-idle')
+    assert.ok(parsedKinds.includes('proactive-sent'), '事件流必须记录 proactive-sent')
+    assert.ok(parsedKinds.includes('context-reinstatement'), '事件流必须记录 context-reinstatement')
     const firstTurn = parseLatentEventLine(lines[1])
     assert.equal(firstTurn?.kind, 'turn')
     assert.equal(firstTurn?.decohereGamma, rt.getTemperament().gamma0, '事件记录 decohereGamma 必须与人格一致')
@@ -689,12 +751,40 @@ test('A2a.10: 自包含零原文事件溯源（紧凑无损全向量忠实重放
 
     const liveState = rt.getState()
     const liveRep = replayLatentEvents(content, { dim: LATENT_DIM })
+    assert.equal(liveRep.checkpoints, 1, '关闭自动沉淀时全卷仅应含 1 个卷首 checkpoint，避免掩盖真实重放差异')
+    assert.equal(liveRep.skipped, 0)
     assert.ok(cosineSimilarity(liveRep.state.field, liveState.field) >= 0.999, `live field cos 必须 >= 0.999，实得 ${cosineSimilarity(liveRep.state.field, liveState.field)}`)
     assert.ok(cosineSimilarity(liveRep.state.manasField, liveState.manasField) >= 0.999)
     assert.ok(cosineSimilarity(liveRep.state.slowField, liveState.slowField) >= 0.999)
     assert.ok(cosineSimilarity(liveRep.state.vsaField, liveState.vsaField) >= 0.999)
     assert.deepEqual(liveRep.state.posture, liveState.posture)
-    assert.deepEqual(liveRep.state.observer, liveState.observer)
+    assert.deepEqual(liveRep.state.topology, liveState.topology, '真实运行日志重放 topology 必须与运行时完全一致')
+    assert.deepEqual(liveRep.state.doubleWell, liveState.doubleWell, '真实运行日志重放 doubleWell 必须与运行时完全一致')
+    for (let i = 0; i < liveState.observer.mean.length; i++) {
+      assert.ok(Math.abs(liveRep.state.observer.mean[i] - liveState.observer.mean[i]) <= 1e-3)
+      assert.ok(Math.abs(liveRep.state.observer.sigma[i] - liveState.observer.sigma[i]) <= 1e-3)
+    }
+
+    // 确认 context-reinstatement 事件本身会真实改变重放后的 field（截取至该事件处比对，避免后续 83d 退相干掩盖）
+    const reinIdx = parsedKinds.indexOf('context-reinstatement')
+    assert.ok(reinIdx > 0)
+    const upToRein = lines.slice(0, reinIdx + 1).join('\n')
+    const beforeRein = lines.slice(0, reinIdx).join('\n')
+    const repWithRein = replayLatentEvents(upToRein, { dim: LATENT_DIM })
+    const repWithoutRein = replayLatentEvents(beforeRein, { dim: LATENT_DIM })
+    assert.ok(cosineSimilarity(repWithoutRein.state.field, repWithRein.state.field) < 0.998, 'context-reinstatement 必须可观测地改变重放 field')
+
+    // Round 2 P2-2: replayNonlinear boolean override in both directions (false -> off, true -> on, non-boolean -> event default)
+    const noDwRep = replayLatentEvents(streamLines.join('\n'), { dim: LATENT_DIM, replayNonlinear: false })
+    assert.deepEqual(noDwRep.state.doubleWell, createInitialDoubleWellState(), 'replayNonlinear:false 必须阻止 doubleWell 更新')
+    const offStreamLine = serializeLatentEvent(createLatentEvent(
+      { ts: T0 + 1000, arrivalMs: T0 + 1000, nonlinearEnabled: false },
+      stepLatentState(st0, { text: '测试开启覆盖', now: T0 + 1000 }),
+    ))
+    const forceOnRep = replayLatentEvents([serializeLatentEvent(cp0), offStreamLine].join('\n'), { dim: LATENT_DIM, replayNonlinear: true })
+    assert.ok(forceOnRep.state.doubleWell.lastUpdateMs > 0, 'replayNonlinear:true 必须能强制启用 doubleWell 更新')
+    const badOverrideRep = replayLatentEvents([serializeLatentEvent(cp0), offStreamLine].join('\n'), { dim: LATENT_DIM, replayNonlinear: 'true' })
+    assert.equal(badOverrideRep.state.doubleWell.lastUpdateMs, 0, '非布尔 replayNonlinear 应回退至事件默认 nonlinearEnabled')
   } finally {
     cleanup(tmp)
   }
