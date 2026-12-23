@@ -23,7 +23,7 @@
 | [RESEARCH-V3.0-PHAROS-PRELIMINARY.md](RESEARCH-V3.0-PHAROS-PRELIMINARY.md) | **现役研究（v1.2）** | 3.0 开工前先行研究：工程深化、真轨迹实验法、字节 OpenViking 等竞品对照、AGY 原生插件 6 大硬坑与 MCP 生态对齐 |
 | [RESEARCH-V3.0-PHILOSOPHY-AND-MATH.md](RESEARCH-V3.0-PHILOSOPHY-AND-MATH.md) | **深度研究（v1.2）** | 哲学四处深化与数学内核六处实证优化（含 `manifold.js` P0 Predict–Update 缺陷解剖、Karcher 均值、FPE 连续时间与拒绝过度数学化边界） |
 | [RESEARCH-V3.0-PAPER1-EMPIRICAL-VALIDATION.md](RESEARCH-V3.0-PAPER1-EMPIRICAL-VALIDATION.md) | **论文一存档（v1.1）** | **实证验证论文一（独立复现校准版）**：全量 479 题双种子 `LongMemEval` + 双路融合、消息拆分不变性、`codeDensity v2` 联合召回误报审计、`Q→A` `Hit@2` |
-| [PROPOSAL-STUDY2-NON-PROMPT-ATTRIBUTION.md](PROPOSAL-STUDY2-NON-PROMPT-ATTRIBUTION.md) | **研究二方案（Pre-registered v1.2）** | **无提示词改写下的条件分布偏移与方差归因**：三层对照矩阵（黑盒 `C0–C6` × 数学构造 `M0–M7` 含惊奇度门控 + 灰/白盒 `G1/W1` 天花板参照系）、反事实 ABX、2×2 异源盲评、Shapley 分解与「`3.0-A2 ↔ Stage II-2`」交替路线 |
+| [PROPOSAL-STUDY2-NON-PROMPT-ATTRIBUTION.md](PROPOSAL-STUDY2-NON-PROMPT-ATTRIBUTION.md) | **研究二方案（Pre-registered v1.2）** | **无提示词改写下的条件分布偏移与方差归因**：Confirmatory 精确 `2⁴` Shapley（`C1/C2b/C3-soft/C4` × `M0–M3/M5/M6`）+ Exploratory 扩展轨（`C2c/C5/C6/M4/M7`）+ 外部参照对比轨（`G1/W1a/W1b`）与「`3.0-A2 ↔ Stage II-2`」交替路线 |
 | [RESEARCH-V3.0-STUDY2-PILOT.md](RESEARCH-V3.0-STUDY2-PILOT.md) | **研究二试点报告（Stage II-1）** | **跨家族黑盒 LLM 试点实测**：`Gemini Carbon → Claude Sonnet 5.5`（`416/416` 洁净调用、`uniquePrefixSha256 = 1`），Layer A 通道归因协同与 Layer B `1.21×–1.43×` 端到端传导效率 |
 | [RESEARCH-V2.3-PULSAR.md](RESEARCH-V2.3-PULSAR.md) | **学术报告** | V2.3 脉冲星数学推导、合成消融实验、负结果与文献引用 |
 | [ARUPA-2.0-GUIDE.md](ARUPA-2.0-GUIDE.md) | 待 3.0-D 升级 | 现役用户使用手册（V2.2/V2.3 基线） |
