@@ -45,7 +45,7 @@ import { deriveGenesisTemperament } from '../lib/persona-genesis.js'
 import { createLatentRuntime, LATENT_OBSESSION_FILE, LATENT_SHADOW_VIEW } from '../lib/latent-runtime.js'
 import { buildExtractPrompt, parseFactsJson, extractFactsFromMessages } from '../lib/memory/extract.js'
 import { decide } from '../lib/proactive/decide.js'
-import { buildObsessionPrepInstruction } from '../lib/proactive/gather.js'
+import { buildObsessionPrepInstruction } from '../lib/proactive/obsession-prep.js'
 import { buildPrompt } from '../lib/proactive/llm.js'
 
 const DAY = 86_400_000

@@ -50,14 +50,10 @@
     "test:baseline": "node scripts/check-baseline.mjs"
   },
   "testBaseline": {
-    "tests": 727,
-    "pass": 726,
-    "failures": [
-      "30 天模拟：低能量日不硬说、但囤料；高能量日有料；cadence 不超频；不饿死"
-    ],
-    "failureReasons": {
-      "30 天模拟：低能量日不硬说、但囤料；高能量日有料；cadence 不超频；不饿死": "囤料从未被消费（stashSends=0，种子选择没给 search: 来源公平机会）；2026-12-13 记录，属已知红，待单独排期"
-    }
+    "tests": 617,
+    "pass": 617,
+    "failures": [],
+    "failureReasons": {}
   },
   "dsh": {
     "bundle": {

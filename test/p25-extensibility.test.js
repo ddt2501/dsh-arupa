@@ -1,5 +1,5 @@
 /**
- * P2.5 扩展性接线回归（2026-11-28，docs/PLAN-full-review-isolation.md §3.6 + 审计 item9）。
+ * P2.5 扩展性接线回归（2026-11-28，archive/docs/PLAN-full-review-isolation.md §3.6 + 审计 item9）。
  *
  * 覆盖：
  *  1. config schema 对齐：proactive.idleGraceMs/energyRange/quietHours 补声明后**用户配置真生效**
@@ -106,11 +106,8 @@ test('P2.5 schema: 未知字段容忍（顶层 + 嵌套），不因多一个字�
 })
 
 // ── 3. snapshot.timeoutMs 对齐 ───────────────────────────────────────
-test('P2.5 schema: snapshot.timeoutMs 默认 90000，且 snapshot DEFAULTS 同值（死值 30000 已消除）', () => {
+test('P2.5 schema: snapshot.timeoutMs 默认 90000（向后兼容旧配置）', () => {
   assert.equal(Config({}).snapshot.timeoutMs, 90000)
-  const src = readFileSync(join(PKG_ROOT, 'lib', 'snapshot', 'index.js'), 'utf8')
-  assert.match(src, /timeoutMs:\s*90000/, 'snapshot DEFAULTS.timeoutMs 应为 90000')
-  assert.doesNotMatch(src, /timeoutMs:\s*30000/, '不应再有死值 30000')
 })
 
 // ── 4. phases.list 允许 promptFile ───────────────────────────────────

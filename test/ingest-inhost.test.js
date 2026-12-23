@@ -944,25 +944,25 @@ test('C2 phase D3: in-host runner 卡住 ⇒ 看门狗超时失败、清 running
       timeoutMs: 150,
       list: [
         { phase: 'ingest', cron: '* * * * *', task: 'ingest 任务' },
-        { phase: 'reflect', cron: '* * * * *', task: 'reflect 任务' },
+        { phase: 'wiki', cron: '* * * * *', task: 'wiki 任务' },
       ],
     }, { registry: join(dir, 'no-registry.json') }, join(state, 'doubao-memory.log'), {
       canWrite: () => gate,
       ingestInHostEnabled: () => true,
       runIngestInHost: () => new Promise(() => {}),   // 卡住不返回
-      reflectInHostEnabled: () => true,
-      runReflectInHost: async () => ({ cycleDate: '2026-11-29' }),
+      wikiInHostEnabled: () => true,
+      runWikiInHost: async () => ({ updated: 0 }),
     })
     try {
       const runs = await waitRun(state, 2)
       const ingestRun = runs.find((r) => r.phase === 'ingest')
-      const reflectRun = runs.find((r) => r.phase === 'reflect')
+      const wikiRun = runs.find((r) => r.phase === 'wiki')
       assert.ok(ingestRun, '卡住的 ingest 应有失败审计')
       assert.equal(ingestRun.ok, false)
       assert.equal(ingestRun.inHost, true)
       assert.match(ingestRun.error, /timeout/, '看门狗超时记为失败原因')
-      assert.ok(reflectRun, '看门狗清 running 后，下一拍应能起下一个 phase')
-      assert.equal(reflectRun.ok, true)
+      assert.ok(wikiRun, '看门狗清 running 后，下一拍应能起下一个 phase')
+      assert.equal(wikiRun.ok, true)
       assert.ok(readPhaseState(state).phases.ingest?.failCount >= 1, '超时要进失败退避')
       assert.ok(!existsSync(join(state, 'phase-current.json')), '超时后清在途记录')
       assert.ok(!existsSync(marker), 'in-host 路径不 spawn headless')

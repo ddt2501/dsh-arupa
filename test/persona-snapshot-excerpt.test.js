@@ -27,7 +27,7 @@ import {
   SOUL_EXCERPT_LIMIT, TOTAL_LIMIT, SNAPSHOT_EXCERPT_LIMIT,
 } from '../lib/persona-prompt.js'
 import { Config } from '../lib/config.js'
-import { makePersonaFixture } from '../RUNTIME/scripts/fixtures/persona-fixture.mjs'
+import { makePersonaFixture } from './support/persona-fixture.mjs'
 
 const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const PERSONA = { userName: '用户', assistantName: '豆包' }

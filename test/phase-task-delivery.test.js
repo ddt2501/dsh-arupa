@@ -55,7 +55,6 @@ const TAILS = {
   ingest: '4. **不**读 VAULT 已有 wiki',
   wiki: '4. **不**写超过 5 个新 Wiki 条目/周',
   lint: '5. **只改白名单字段**',
-  reflect: '4. **不**改 VAULT 内容',
 }
 
 /** 每份协议必须出现的关键段（对应 F1 报告里"丢掉的那些"） */
@@ -63,11 +62,10 @@ const KEY_SEGMENTS = {
   ingest: ['## 写格式', 'RAW\\conversations', 'moodLow', '## 关键约束'],
   wiki: ['memory-export.mjs', '08-LOGS', 'frontmatter', '断言', '## 关键约束'],
   lint: ['half_life', 'exp(-days', '白名单', 'TTL', '## 关键约束'],
-  reflect: ['输出 B', 'SNAPSHOT_LATEST', 'evolution_anchor', '## 关键约束'],
 }
 
-/** 完整协议的绝对长度下限（截断版实测：ingest 1717 / wiki 1285 / lint 970 / reflect 1778） */
-const MIN_TASK_CHARS = { ingest: 2400, wiki: 4000, lint: 3400, reflect: 3000 }
+/** 完整协议的绝对长度下限（截断版实测：ingest 1717 / wiki 1285 / lint 970） */
+const MIN_TASK_CHARS = { ingest: 2400, wiki: 4000, lint: 3400 }
 
 function rawPrompt(phase) {
   const abs = join(PACKAGE_ROOT, String(PHASE[phase].promptFile))
@@ -75,8 +73,8 @@ function rawPrompt(phase) {
   return readFileSync(abs, 'utf8')
 }
 
-test('REGISTRY: 四个 phase 都能拿到 promptFile', () => {
-  assert.equal(PHASES.length, 4, `REGISTRY phases 数量 = ${PHASES.length}`)
+test('REGISTRY: 三个活跃 phase 都能拿到 promptFile', () => {
+  assert.equal(PHASES.length, 3, `REGISTRY phases 数量 = ${PHASES.length}`)
   for (const name of Object.keys(TAILS)) {
     assert.ok(PHASE[name], `REGISTRY 里有 ${name}`)
     assert.ok(String(PHASE[name].promptFile ?? '').length > 0, `${name} 有 promptFile`)
@@ -122,7 +120,6 @@ test('F1: 嵌套围栏不再提前截断——正文内部的输出格式围栏�
     ingest: { marks: ['```markdown', '## 主题'], min: 2 },
     wiki: { marks: ['```yaml', '```markdown', '08-LOGS'], min: 4 },
     lint: { marks: ['```markdown', '## [YYYY-MM-DD HH:MM+08:00] lint'], min: 2 },
-    reflect: { marks: ['```json', '```markdown', '## 六问摘要'], min: 4 },
   }
   for (const [name, { marks, min }] of Object.entries(expectFences)) {
     const task = taskOf(PHASE[name], PATHS, CFG)
@@ -210,7 +207,6 @@ test('F2: 各 phase 的关键机制路径（docs / scripts / manas 协议）都�
   const expected = {
     wiki: ['docs\\LLM_WIKI_DSH.md', 'RUNTIME\\scripts\\memory-export.mjs'],
     lint: ['docs\\PLAN-P1-P2-P3-IMPLEMENTATION.md', 'docs\\WikiMeta-Schema.md', 'RUNTIME\\scripts\\memory-decay.mjs'],
-    reflect: ['RUNTIME\\manas-system\\PROTOCOL.md'],
     ingest: ['docs\\LLM_WIKI_DSH.md'],
   }
   for (const [name, rels] of Object.entries(expected)) {

@@ -18,7 +18,6 @@ import { PACKAGE_ROOT } from '../lib/paths.js'
 import { createLatentRuntime, mountLatentRuntime, LATENT_SHADOW_VIEW, LATENT_STATE_FILE, LATENT_CYCLE_SAMPLES_FILE } from '../lib/latent-runtime.js'
 import { createRetrieverSelector } from '../lib/memory/retrieval.js'
 import { scoreThemes } from '../lib/proactive/themes.js'
-import { mount as mountSnapshot } from '../lib/snapshot/index.js'
 import { buildPresenceView, renderPresenceJournalMarkdown } from '../lib/presence.js'
 import { renderPersonaSection, mountPersonaPrompt } from '../lib/persona-prompt.js'
 import { makeHostCtx } from './support/host-doubles.js'
@@ -231,49 +230,6 @@ test('causal actuators: 通道①②④ 在 shadow 零干预、在 active 真实
     const scoredNullRes = scoreThemes(seeds, {}, { latentResonance: () => null })
     const scoredPlain = scoreThemes(seeds, {})
     assert.deepEqual(scoredNullRes.map((x) => x.score), scoredPlain.map((x) => x.score), 'null 共振返回不得施加惩罚')
-
-    // 通道 ④：mountSnapshot 收到 isSuppressed: () => true 时零 section 注入且 0 LLM 调用
-    let llmCalls = 0
-    let suppressed = false
-    const rootAgent = { id: 'r1', depth: 0 }
-    let registeredSection = null
-    const snapHost = makeHostCtx({
-      agents: { roots: () => [rootAgent] },
-      llm: { stream: () => { llmCalls++; return (async function* () {})() } },
-      systemPrompt: { section: (def) => { registeredSection = def; return def } },
-    })
-    const metricsDir = join(tmp, 'metrics')
-    const snapLog = join(tmp, 'snap.log')
-    mkdirSync(metricsDir, { recursive: true })
-    mountSnapshot(snapHost.ctx, {
-      metricsDir,
-      logPath: snapLog,
-      rawDir: join(tmp, 'raw'),
-      isSuppressed: () => suppressed,
-    }, { vault: join(tmp, 'VAULT'), metrics: metricsDir, log: snapLog, raw: join(tmp, 'raw'), dataRoot: tmp })
-
-    // 通道 ④：先在非抑制态缓存住相，再切 suppressed=true 后确认清空且回退 false 时不重放陈旧文案
-    suppressed = false
-    await snapHost.handlers['agent/pre-step']({
-      agent: rootAgent,
-      step: 1,
-      messages: [{ role: 'user', content: [{ type: 'text', text: '旧住相预热消息' }] }],
-    }, async () => ({}))
-    snapHost.handlers['agent/status']({ agent: rootAgent, status: 'idle' })
-    await new Promise((r) => setTimeout(r, 25))
-    suppressed = true
-    await snapHost.handlers['agent/pre-step']({
-      agent: rootAgent,
-      step: 1,
-      messages: [{ role: 'user', content: [{ type: 'text', text: '测试零散文抑制' }] }],
-    }, async () => ({}))
-    const llmCallsBeforeSuppressed = llmCalls
-    snapHost.handlers['agent/status']({ agent: rootAgent, status: 'idle' })
-    assert.equal(llmCalls, llmCallsBeforeSuppressed, '零散文模式开启时绝不得发起住相 LLM 调用')
-    assert.equal(registeredSection.text({ agent: rootAgent }), '', '零散文模式开启时 section 必须返回空串')
-    suppressed = false
-    assert.equal(registeredSection.text({ agent: rootAgent }), '', '解除零散文后在下次生成前不得回放抑制前旧住相')
-    assert.ok(readFileSync(snapLog, 'utf8').includes('latent-zero-prose'))
   } finally {
     cleanup(tmp)
   }
@@ -649,7 +605,8 @@ test('零散文闲聊激活：active + suppressProseSnapshot 下触发 B(无声�
     const primingSec = registeredSections.find((s) => s.name === 'arupa-latent-priming')
     const personaSec = registeredSections.find((s) => s.name === 'doubao-persona')
     const snapSec = registeredSections.find((s) => s.name === 'manas-snapshot')
-    assert.ok(primingSec && personaSec && snapSec)
+    assert.ok(primingSec && personaSec)
+    assert.equal(snapSec, undefined, 'V3.0 A1b 退役 lib/snapshot 后不得再注册 manas-snapshot')
     assert.equal(primingSec.order, 90, 'arupa-latent-priming 必须迁至 order: 90 动态后缀区以保护 Prefix Cache')
     assert.equal(personaSec.order, 5, 'doubao-persona 必须保持在 order: 5 静态前缀区')
 

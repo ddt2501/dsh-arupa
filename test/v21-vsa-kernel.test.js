@@ -41,8 +41,6 @@ import {
 import { createLatentRuntime, LATENT_STATE_FILE, LATENT_CYCLE_SAMPLES_FILE, LATENT_SELF_UTTERANCES_FILE } from '../lib/latent-runtime.js'
 import { renderPersonaSection } from '../lib/persona-prompt.js'
 import { scoreThemes } from '../lib/proactive/themes.js'
-import { selectWithAdvantage } from '../lib/jitrl/index.js'
-import { stateSignature } from '../lib/jitrl/signature.js'
 import { apply as plugin } from '../lib/index.js'
 import { makeHostCtx } from './support/host-doubles.js'
 
@@ -250,19 +248,6 @@ test('V2.1 功能 A4: 自言种子（以行显相）脱敏/近轮排除/MMR/零�
   const s1Scored = scored.find((x) => x.seed.id === 's1')
   assert.equal(s1Scored.score, s1Scored.baseScore + s1Scored.latentResonanceBias)
   assert.ok(s1Scored.latentResonanceBias > 0)
-
-  let decisionLog = null
-  selectWithAdvantage(seeds, {}, {
-    scoreFn: scoreThemes,
-    latentResonance: (s) => (s.id === 's1' ? 0.9 : 0.5),
-    latentSummary: 'balanced:adapting:relation',
-    jitrl: { enabled: true, minNeighbors: 1 },
-    store: { rows: [{ sig: 'x', axis: 'current', action: 's1', ret: 1 }] },
-    state: {},
-    onDecision: (info) => { decisionLog = info },
-  })
-  assert.ok(decisionLog?.compositeShadow?.compositeSig.endsWith('|balanced:adapting:relation'))
-  assert.ok('baseScore' in decisionLog.candidates[0] && 'latentResonanceBias' in decisionLog.candidates[0])
 })
 
 test('V2.1 设计哲学与工程红线合规: 零依赖/Prefix Cache/零散文泄漏/JitRL 单向隔离/P2-1 samples 新旧裁决', async () => {
@@ -275,16 +260,7 @@ test('V2.1 设计哲学与工程红线合规: 零依赖/Prefix Cache/零散文�
     assert.ok(!/from\s+['"][^.]/.test(src), `${name} 不得引入外部 npm 依赖`)
   }
 
-  // 2) lib/jitrl/** 静态红线：严禁回写 latent 或输出人格评分
-  const jitrlDir = join(ROOT, 'lib', 'jitrl')
-  for (const name of readdirSync(jitrlDir)) {
-    if (!name.endsWith('.js')) continue
-    const src = readFileSync(join(jitrlDir, name), 'utf8')
-    assert.ok(!/stepLatentState|stepTurn|updateSlowFieldOnSediment|latent-state\.json/.test(src), `${name} 严禁回写潜态`)
-    assert.ok(!/personalityScore|affinityScore|relationshipScore/.test(src), `${name} 严禁输出人格评分`)
-  }
-
-  // 3) Beta 1 P2-1：内嵌 cycleSamples 若 updatedAt 比外部文件更新，应优先保留较新副本
+  // 2) Beta 1 P2-1：内嵌 cycleSamples 若 updatedAt 比外部文件更新，应优先保留较新副本
   const tmp = mkdtempSync(join(tmpdir(), 'v21-runtime-'))
   try {
     const stateDir = join(tmp, 'state')
@@ -580,52 +556,6 @@ test('V2.1 审计回归 (P1-1..P1-7): 反极点 SLERP、卡尔曼 null、停用�
     ], '/chat 应同步清零旧配置中仍为 true 的 latent.devMode')
     devMode = false
     host.dispose()
-
-    // JitRL active advantage + compositeShadow + action 不受 latentSummary 影响（修复 R2 P2-1：使用真实字段 ret / rng）
-    const jNow = new Date()
-    const jState = { energy: 0.6, silenceHours: 1 }
-    const jSig = stateSignature(jState, jNow, 'a1')
-    const store = {
-      rows: [
-        { sig: jSig, action: 's1', ret: 1, ts: jNow.getTime() - 1000, decision: 'proactive' },
-        { sig: jSig, action: 's1', ret: 1, ts: jNow.getTime() - 2000, decision: 'proactive' },
-        { sig: jSig, action: 's2', ret: -1, ts: jNow.getTime() - 3000, decision: 'proactive' },
-      ],
-    }
-    const candidates = [
-      { seed: { id: 's1' }, baseScore: 0.5, latentResonanceBias: 0.02, score: 0.52 },
-      { seed: { id: 's2' }, baseScore: 0.5, latentResonanceBias: 0.01, score: 0.51 },
-    ]
-    let logA = null
-    let logB = null
-    const pickA = selectWithAdvantage(candidates, {}, {
-      store,
-      scoreFn: (list) => list,
-      now: jNow,
-      jitrl: { enabled: true, beta: 0.3, minNeighbors: 1, topK: 8, shrink: 0.5, relaxedWeight: 0.5 },
-      state: jState,
-      currentAxis: 'a1',
-      latentSummary: 'h:balanced|p:warm',
-      rng: () => 0.1,
-      onDecision: (ev) => { logA = ev },
-    })
-    const pickB = selectWithAdvantage(candidates, {}, {
-      store,
-      scoreFn: (list) => list,
-      now: jNow,
-      jitrl: { enabled: true, beta: 0.3, minNeighbors: 1, topK: 8, shrink: 0.5, relaxedWeight: 0.5 },
-      state: jState,
-      currentAxis: 'a1',
-      latentSummary: 'h:deep|p:calm',
-      rng: () => 0.1,
-      onDecision: (ev) => { logB = ev },
-    })
-    assert.ok(logA && logA.compositeShadow, 'active 信号下应记录 compositeShadow')
-    assert.equal(logA.degraded, null, '使用 ret/rng 后必须进入真实 active advantage 分支而非 no-signal')
-    assert.ok(logA.candidates.some((c) => Number.isFinite(c.adv) && Math.abs(c.adv) > 0), 'active 分支应产出非零有限 adv')
-    assert.equal(logA.compositeShadow.compositeMatchedCount, 3)
-    assert.equal(pickA?.seed?.id, pickB?.seed?.id, 'latentSummary 仅供 shadow 观测，绝不得改变选择结果')
-    assert.ok(logA.candidates.every((c) => Number.isFinite(c.baseScore) && Number.isFinite(c.latentResonanceBias)))
   } finally {
     cleanup(tmp)
   }

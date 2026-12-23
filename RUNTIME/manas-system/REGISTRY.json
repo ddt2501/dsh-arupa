@@ -74,33 +74,6 @@
       "enabled": true,
       "createdAt": "2026-10-12T19:26:00+08:00",
       "lastUpdated": "2026-10-12T19:26:00+08:00"
-    },
-    {
-      "id": null,
-      "title": "{ASSISTANT}·5-day Reflect",
-      "purpose": "manas 末那识刷新 + 住相覆盖（cron 每天 00:00，宿主侧节流判真 5 天：minIntervalDays）",
-      "phase": "reflect",
-      "cron": "0 0 * * *",
-      "time_zone": "Asia/Shanghai",
-      "minIntervalDays": 5,
-      "promptFile": "RUNTIME/prompts/reflect.md",
-      "writesTo": [
-        "{DATA}\\RUNTIME\\manas-system\\data\\manas\\YYYY-MM-DD.json",
-        "{DATA}\\SNAPSHOT_LATEST.md（覆盖）",
-        "{DATA}\\RUNTIME\\state\\last-reflect.json"
-      ],
-      "readsFrom": [
-        "{DATA}\\RAW\\conversations\\（最近 5 天）",
-        "{DATA}\\VAULT\\07-INDEX.md",
-        "{DATA}\\IDENTITY\\SOUL.md",
-        "{DATA}\\RUNTIME\\manas-system\\ALAYA.md",
-        "{DATA}\\RUNTIME\\manas-system\\data\\manas\\*.json（最近一份）",
-        "{DATA}\\SNAPSHOT_LATEST.md（上期住相）"
-      ],
-      "forbiddenReads": [],
-      "enabled": true,
-      "createdAt": "2026-10-12T19:26:00+08:00",
-      "lastUpdated": "2026-11-08T10:30:00+08:00"
     }
   ],
   "plugins": [
@@ -126,6 +99,11 @@
       "scheduleId": "schedule-dc24a474-09d4-4110-979f-250e1b760e8c",
       "removedAt": "2026-11-08",
       "reason": "cron \"*/13 * * * *\" 每 13 分钟灌一条 user message，会打断进行中的任务与对话（{USER} 2026-11-08 指出）。改为 dsh-doubao-proactive 插件：用 agent idle 状态 + runMaintenance 语义，只在会话真空闲时才评估，不占对话回合。"
+    },
+    {
+      "phase": "reflect",
+      "removedAt": "2026-12-23",
+      "reason": "V3.0 A1b 物理退役：5 天 LLM 总结 reflect 已由 0-LLM 5 天几何沉淀（sedimentManasCycle）与观测者效应透镜（projectManasSediment）取代。"
     }
   ],
   "notes": [

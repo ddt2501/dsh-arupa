@@ -10,8 +10,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { loadRecallCredit, recallScore, rankRecall, charOverlap } from '../lib/jitrl/recall.js'
-import { relevantThemes } from '../lib/snapshot/inputs.js'
+import { loadRecallCredit, recallScore, rankRecall } from '../lib/core/recall-credit.js'
+import { charOverlap } from '../lib/core/text.js'
 
 test('recall: charOverlap is 0-1', () => {
   assert.equal(charOverlap('abc', 'abc'), 1)
@@ -51,43 +51,6 @@ test('recall: loadRecallCredit degrades to null on missing/corrupt file', () => 
     assert.equal(loadRecallCredit(file), null)
     writeFileSync(file, JSON.stringify({ version: 1, topics: { 工作: 90 } }))
     assert.deepEqual(loadRecallCredit(file), { 工作: 90 })
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-})
-
-/**
- * relevantThemes：PR1-c 设计变更 —— credit 被忽略（红线：数值分不进相层输入）。
- *
- * 该用例原为「with credit picks a high-credit weak-sim topic」，
- * 从「证明 credit 生效」改为「证明 credit 被忽略，且存量 credit 数据不会激活旧行为」。
- */
-test('relevantThemes: credit 数据被忽略（红线：数值分不进相层输入）', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'recall-idx-'))
-  try {
-    const file = join(dir, '07-INDEX.md')
-    writeFileSync(file, [
-      '- [[工作页]] — 工作 加班 项目',
-      '- [[跑步页]] — 跑步 配速 马拉松',
-      '',
-    ].join('\n'))
-
-    // 正向：去 credit 不等于把功能删成 null —— 有字面重合的主题仍能被选中
-    const literal = relevantThemes(file, '工作加班', 3, 100)
-    assert.ok(literal?.includes('工作'), `应选中字面命中的「工作」: ${literal}`)
-
-    // 反向：模拟存量 credit 数据（跑步信用 90、字面重合 0）。
-    // 旧实现靠 credit>=70 在零字面重合时放行；现在第 5 参必须被忽略。
-    const legacyCredit = { '跑步 配速 马拉松': 90 }
-    const withCredit = relevantThemes(file, '工作加班', 3, 100, legacyCredit)
-    assert.ok(!withCredit?.includes('跑步'), `零字面重合的主题不得因高信用入选: ${withCredit}`)
-    assert.ok(
-      withCredit === null || withCredit.split('；').every((desc) => charOverlap('工作加班', desc) > 0),
-      `返回值只能是 null 或纯字面命中项: ${withCredit}`,
-    )
-
-    // 零字面重合的消息 + 存量 credit ⇒ 必须 null（绝不因高分量凭空召回）
-    assert.equal(relevantThemes(file, 'zzzz', 3, 100, legacyCredit), null)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

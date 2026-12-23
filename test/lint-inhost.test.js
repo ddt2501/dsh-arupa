@@ -855,14 +855,14 @@ test('C2 lint L3: phase 状态观察报忧——REGISTRY 读取失败/定义缺�
     assert.match(logs, /Phase 状态: .*读取失败|Phase 状态: .*不存在/, `报告应如实写读取失败：${logs}`)
     assert.ok(!/Phase 状态: 定义 0 个（齐全）/.test(logs), '不得定义 0 个还报齐全')
 
-    // ② REGISTRY 存在但缺 3 个 phase 定义 ⇒ missingDefined 显式列出
+    // ② REGISTRY 存在但缺 2 个核心 phase 定义 ⇒ missingDefined 显式列出（V3.0 A1a：3 相 ingest/wiki/lint）
     writeFileSync(paths.registry, JSON.stringify({ phases: [{ phase: 'ingest' }] }), 'utf8')
     const s2 = await runLintPipeline({ paths, now: NOW, semanticAlign: false, force: true })
     assert.equal(s2.phaseStatus.defined, 1)
-    assert.deepEqual([...s2.phaseStatus.missingDefined].sort(), ['lint', 'reflect', 'wiki'])
+    assert.deepEqual([...s2.phaseStatus.missingDefined].sort(), ['lint', 'wiki'])
     assert.ok(s2.pendingReview.some((r) => /定义缺失/.test(r)), '定义缺失应进警告')
     logs = readFileSync(join(vault, '08-LOGS.md'), 'utf8')
-    assert.match(logs, /定义缺失 3 个/, '报告写出定义缺失数量')
+    assert.match(logs, /定义缺失 2 个/, '报告写出定义缺失数量')
     // L6：报告显式标注未实现观察项（不是藏在代码注释里）
     assert.ok(logs.includes('未实现观察项（L6）: 孤立页 / 孤儿 Raw / Gene 候选'), '报告标注未实现项')
     assert.ok(s2.unimplemented.includes('孤立页'))

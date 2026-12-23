@@ -226,7 +226,7 @@ const PHASES = readPhases(REGISTRY_PATH)
 const BY_NAME = Object.fromEntries(PHASES.map((p) => [p.phase, p]))
 
 test('REGISTRY 纠偏: id 恒 null（按 phase 名键控，不再回填 schedule uuid）', () => {
-  assert.equal(PHASES.length, 4)
+  assert.equal(PHASES.length, 3)
   for (const p of PHASES) assert.equal(p.id, null, `${p.phase}.id 应为 null`)
   assert.ok(REGISTRY.notes.some((n) => n.includes('名键控')), 'notes 应注明按 phase 名键控')
 })
@@ -260,8 +260,8 @@ test('REGISTRY 纠偏: designDoc 单一真源归包 docs/；notes 是 phase 服�
   assert.ok(notes.includes('phaseModel.custom'), 'notes 应注明 phaseModel.custom 仅回退有效')
 })
 
-test('F6 时间基: 四份 prompt 的 LLM 写产物时间戳强制带 +08:00 偏移', () => {
-  for (const name of ['ingest', 'wiki', 'lint', 'reflect']) {
+test('F6 时间基: 三份活跃 prompt 的 LLM 写产物时间戳强制带 +08:00 偏移', () => {
+  for (const name of ['ingest', 'wiki', 'lint']) {
     const md = readFileSync(join(PACKAGE_ROOT, 'RUNTIME', 'prompts', `${name}.md`), 'utf8')
     assert.ok(md.includes('+08:00'), `${name}.md 应含 +08:00 偏移要求`)
     assert.ok(md.includes(`last-${name}.json`), `${name}.md 应写明 last-${name}.json`)

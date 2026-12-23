@@ -117,22 +117,6 @@ test('{TODAY}=宿主本地日、{ISO}=UTC 瞬时（taskOf 替换语义）', () =
   } finally { cleanup(root) }
 })
 
-test('真实 reflect 协议：{TODAY} 展开成宿主本地日（cycle 名不再差一天）', () => {
-  const phases = readPhases(join(PACKAGE_ROOT, 'RUNTIME', 'manas-system', 'REGISTRY.json'))
-  const reflect = phases.find((p) => p.phase === 'reflect')
-  assert.ok(reflect, 'REGISTRY 有 reflect')
-  assert.equal(reflect.minIntervalDays, 5, 'reflect 应带 minIntervalDays:5（宿主侧节流）')
-  const before = new Date()
-  const task = taskOf(reflect, { root: PACKAGE_ROOT, dataRoot: join(tmpdir(), 'tb-data') }, { userName: '用户', assistantName: '助手' })
-  const after = new Date()
-  const m = /今天（宿主本地日）：(\d{4}-\d{2}-\d{2})/.exec(task)
-  assert.ok(m, 'reflect 任务应含本地日锚点')
-  assert.ok([localDate(before), localDate(after)].includes(m[1]), '锚点=宿主本地日')
-  assert.ok(!task.includes('{TODAY}'), '{TODAY} 已替换')
-  const h = /Reflect 触发 · (\S+)/.exec(task)
-  assert.ok(h && h[1].endsWith('Z'), '触发头 ISO 仍是 UTC 瞬时')
-})
-
 // ── 3. reflect 宿主侧节流（duePhases 单元）──────────────────────────
 
 const REFLECT = [{ phase: 'reflect', cron: '0 0 * * *', minIntervalDays: 5, enabled: true }]

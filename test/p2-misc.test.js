@@ -5,11 +5,10 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, mkdirSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expandMdRefs } from '../lib/placeholders.js'
-import { dailyDir } from '../lib/snapshot/inputs.js'
 import { apply as plugin } from '../lib/index.js'
 import { makeHostCtx } from './support/host-doubles.js'
 import { isDevMode, setDevMode, resetDevMode, lastToggle } from '../lib/devmode.js'
@@ -23,18 +22,6 @@ test('P2：expandMdRefs 用 node:path 拼接（不再写死反斜杠）', () => 
   // 已是绝对路径的引用原样保留
   const abs = 'D:\\x\\y.md'
   assert.ok(expandMdRefs(`见 \`${abs}\``, dataRoot).includes(`\`${abs}\``))
-})
-
-test('P2：snapshot dailyDir 用 node:path 拼接', () => {
-  const root = mkdtempSync(join(tmpdir(), 'snapshot-inputs-'))
-  try {
-    const raw = join(root, 'RAW')
-    mkdirSync(join(raw, 'conversations'), { recursive: true })
-    assert.equal(dailyDir(raw), join(raw, 'conversations'))
-    assert.equal(dailyDir(join(root, 'missing')), join(root, 'missing'))
-  } finally {
-    try { rmSync(root, { recursive: true, force: true }) } catch { /* ignore */ }
-  }
 })
 
 test('P2：devMode / phase 标题前缀的模块级单例可复位', () => {

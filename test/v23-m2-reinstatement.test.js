@@ -26,7 +26,6 @@ import { buildReinstatementIdf, computeFactReinstatementSim } from '../lib/memor
 import { openMemoryStore, SCHEMA_VERSION } from '../lib/memory/store.js'
 import { upsertMemories } from '../lib/memory/upsert.js'
 import { mountFactMemoryTools } from '../lib/memory/tools.js'
-import { mountStashTool } from '../lib/proactive/gather.js'
 import { createLatentRuntime, LATENT_STATE_FILE, LATENT_SHADOW_VIEW } from '../lib/latent-runtime.js'
 import { computeElapsedNhppDtHours } from '../lib/proactive/index.js'
 import { Config } from '../lib/config.js'
@@ -920,12 +919,6 @@ test('Issues #39 / #40 / #41: DSH JSON Schema 严格合规 + 单工具故障隔�
     })
     assert.deepEqual([...registered.keys()].sort(), ['memory_get', 'memory_remember', 'memory_revise', 'recall_memory'])
     for (const [name, def] of registered.entries()) {
-      assertDshSchemaSubset(def.parameters, `${name}.parameters`)
-      assertDshSchemaSubset(def.output.schema, `${name}.output.schema`)
-    }
-    const stashReg = new Map()
-    mountStashTool({ register: (def) => stashReg.set(def.name, def) }, { file: join(dir, 'stash.json') })
-    for (const [name, def] of stashReg.entries()) {
       assertDshSchemaSubset(def.parameters, `${name}.parameters`)
       assertDshSchemaSubset(def.output.schema, `${name}.output.schema`)
     }
