@@ -1,8 +1,8 @@
 # 研究二（Study II）预登记实验方案：无提示词改写下的条件分布偏移与方差归因
 
 - **英文标题**：*Causal Attribution and Effect-Size Decomposition of Prompt-Invariant Conditioning Mechanisms and Geometric State Constructions on Black-Box LLM Response Distributions*
-- **Status**：Pre-registered Protocol v1.1（**Stage II-1 试点已完成**，实测报告见 [RESEARCH-V3.0-STUDY2-PILOT.md](RESEARCH-V3.0-STUDY2-PILOT.md)；零涉及 `lib/` 运行时改动）
-- **Date**：`2026-12-23`
+- **Status**：Pre-registered Protocol v1.2（**Stage II-1 试点已完成**，实测报告见 [RESEARCH-V3.0-STUDY2-PILOT.md](RESEARCH-V3.0-STUDY2-PILOT.md)；本版扩展新方法矩阵与「3.0-A2 ↔ Stage II-2」交替推进路线，零涉及 `lib/` 运行时改动）
+- **Date**：`2026-12-24`
 - **Public Repository**：`https://github.com/ddt2501/dsh-arupa`
 - **Companion Docs**：[INDEX.md](INDEX.md) · [RESEARCH-V3.0-PAPER1-EMPIRICAL-VALIDATION.md](RESEARCH-V3.0-PAPER1-EMPIRICAL-VALIDATION.md) · [EXPERIMENTS-LEDGER.md](EXPERIMENTS-LEDGER.md) · [PLAN-V3.0-PHAROS-ARCHITECTURE.md](PLAN-V3.0-PHAROS-ARCHITECTURE.md)
 
@@ -12,7 +12,14 @@
 
 在闭源云端大语言模型（Black-Box LLM）的推理接口约束下，激活引导（Activation Steering / RepE）等白盒内生干预方法无法直接部署。工程实践通常只能依赖**不改写静态系统提示词（Prompt-Invariant）的外生条件化机制**及其上游数学表征构造，来调控模型的长期人格一致性、语境共鸣与回复分布。然而，现有系统普遍缺乏严谨的**效应量量化与边际方差归因**——难以区分某项设计究竟产生了独立显著的分布偏移，抑或仅是其他通道的冗余投影。
 
-本研究方案确立一套**双层正交析因消融 + 反事实 ABX 可辨识度 + 异源跨家族盲评 + Shapley 方差分解**的预登记实验协议，在严格锁定静态前缀字节恒等（`uniquePrefixSha256 = 1`）的前提下，系统测量 7 类黑盒非提示词显影通道与 7 级上游数学构造对端到端 LLM 回复分布的**显著度（Statistical Significance）、效应量（Effect Size）与边际贡献度（Shapley Marginal Contribution）**。
+本研究方案确立一套**三层对照矩阵（黑盒通用主赛道 × 数学构造消融 × 灰/白盒天花板参照系）+ 反事实 ABX 可辨识度 + 异源跨家族盲评 + Shapley 方差分解**的预登记实验协议，在严格锁定静态前缀字节恒等（`uniquePrefixSha256 = 1`）的前提下，系统测量黑盒非提示词显影通道（`C0–C6`）、上游数学构造（`M0–M7`）以及可选灰/白盒参照干预（`G1 / W1`）对端到端 LLM 回复分布的**显著度（Statistical Significance）、效应量（Effect Size）与边际贡献度（Shapley Marginal Contribution）**。
+
+> **v1.2 核心修订（相对 v1.1）**：
+> 1. 吸收 Stage II-1 试点结论：将硬压短篇幅的 `C3` 修订为软上限语境触发的 `C3-soft`（硬中位数版 `C3-hard` 已在试点中被证伪，`-0.656`, `p = 0.013`）。
+> 2. 扩展黑盒非提示词前沿方法：新增对比自示范/客观反例锚定 **`C2c`**、潜态引导测试时重排 **`C6`**（Best-of-N / MBR），并为 **`C4`** 补入注意力衰减机制依据、为 **`C5`** 补入思考模型采样参数分层。
+> 3. 吸收 *Res-JEPA*（`arXiv:2612.30832`）与预测编码思想：在 Paper I `v1.1` 证伪「直接切空间残差坐标替换」后，将残差重定位为 **`M7` 惊奇度门控**。
+> 4. 新增 **§3.3 Layer C 灰/白盒天花板参照系**（`G1` `logit_bias` 与 `W1` `Split-Softmax` / `Activation Steering`），严格隔离于 `@arupa/core` 通用必选依赖之外，仅用于标定黑盒几何机制相对内部干预的理论上限比例。
+> 5. 锁定 **「工程基座 ↔ 研究实证」交替推进路线**（先落 Phase 3.0-A2 取得 1:1 生产同构实验台，再运行 Stage II-2 全量实验）。
 
 ---
 
@@ -22,6 +29,8 @@
 - **RQ2（通道交互与冗余性）**：不同非提示词通道之间存在协同增益（Super-additive Synergy）还是信息冗余（Sub-additive Redundancy）？最小充分通道子集是什么？
 - **RQ3（上游数学构造传导效率）**：在纯离线检索指标上取得优势的数学构造（如 `IDF²` 一跳 Term-RI、VSA-MAP 绑定、Predict–Update 三层球面流形、Rank-8 对数欧氏黎曼度规与禁忌避让），在经过 LLM 解码器非线性映射后，能否转化为端到端回复分布中统计显著的正向增益？
 - **RQ4（渠道无关输出节律的独立效应）**：在不依赖任何即时通讯气泡机制的前提下，仅通过抽象篇幅/留白节拍包络（Channel-Agnostic Cadence Envelope）施加条件化，是否能独立于语义内容提升对话自然度与角色风格贴合度？
+- **RQ5（残差惊奇度门控与测试时重排）**：将预测误差残差从「状态坐标直接替换」重定位为**惊奇度门控（`M7`）**，并在低频高价值回合引入 0-GPU 流形/度规驱动的 **Best-of-N 测试时重排（`C6`）**，能否在不增加日常延迟与破坏前缀恒等的前提下进一步显著压低 OOC 与僵硬感？
+- **RQ6（黑盒几何相对灰/白盒干预的上限比例）**：在支持采样偏置的端点（`G1` `logit_bias`）或本地开源权重模型（`W1` `Split-Softmax` / `Activation Steering`）上标定参照线后，纯黑盒、零显存的几何非提示词机制（Layer A + Layer B）能达到内部/灰盒干预效果的百分之多少？
 
 ---
 
@@ -36,35 +45,49 @@
 
 ---
 
-## 3. 双层正交实验因子矩阵（Two-Tier Factorial Design）
+## 3. 三层正交实验因子矩阵（Three-Tier Factorial & Reference Design）
 
-### 3.1 Layer A：黑盒非提示词显影通道（Channel Attribution）
+### 3.1 Layer A：黑盒非提示词显影通道（Channel Attribution，通用云 API 100% 可用）
 
 | 因子编号 | 通道名称（专业术语） | 干预形式（严守零情绪散文） | 检验假设 |
 | --- | --- | --- | --- |
 | **`C0`** | 静态核基线（Static Core Baseline） | 仅保留 `IDENTITY/CORE.md` 字节恒等前缀 | 零动态干预参照组 |
 | **`C1`** | 尾部客观记忆碎片注入（Passive Episodic Tail Recall, `order:90`） | 紧贴用户提问前放置 ≤2 条客观历史事实碎片 | 检验 Recency 槽位注意力条件化效应 |
 | **`C2a`** | 单句自言切片（Answer-Only Self-Exemplar, `order:92`） | 仅按历史回答 `A_hist` 检索并置入 ≤2 条历史自言 | 现行 V2.3 基线对照 |
-| **`C2b`** | 上下文配对自示范（Paired `Q→A` In-Context Exemplar） | 按混合键 `0.65·Q_hist + 0.35·A_hist` 检索并置入 `(Q, A)` 短对 | 检验 Wave 1/2 离线 `+MRR` 是否转化为端到端风格增益 |
-| **`C3`** | 渠道无关节拍与留白包络（Channel-Agnostic Cadence Envelope） | API 层 `max_tokens` 软包络与最小回应/留白策略门控 | 检验输出长度与信息密度分布的独立效应 |
-| **`C4`** | 滚动历史漂移修剪（Sliding-Window History Drift Curation） | 对多轮上下文中偏离角色基线或重复句式的历史助手回合执行选择性掩蔽/截断 | 检验阻断「自回归风格漂移（Self-Drift）」的贡献度 |
-| **`C5`** | 潜态离散度耦合采样调制（Dispersion-Coupled Decoding Modulation） | 将无相流形离散度 `σ_t` 映射为有界解码温度/核采样微调（如 `ΔT ∈ [-0.15, +0.15]`） | 检验纯粹非文本解码参数干预的可辨识度 |
+| **`C2b`** | 上下文配对自示范（Paired `Q→A` In-Context Exemplar） | 按混合键 `0.65·Q_hist + 0.35·A_hist` 检索并置入 `(Q, A)` 短对 | 检验 Wave 1/2 离线 `+MRR` 与试点正增益（`+0.188`）的跨语料稳健性 |
+| **`C2c`** | 对比自示范 / 客观反例锚定（Contrastive ICL / Anti-Exemplars） | 在尾部置入 1 条正向 `(Q, A)` 历史对 + 1 条客观标注的已淘汰/出戏答法反例（零说教形容词） | 检验正负对比边界对压制 OOC 与模板化客服腔的额外锐度 |
+| **`C3-soft`** | 软上限与语境触发的渠道无关节拍包络（Soft Channel-Agnostic Cadence Envelope） | 仅在适合短应答语境施加温和篇幅软上限与留白门控（替代试点证伪的硬中位数版 **`C3-hard`**：`-0.656`, `p = 0.013`） | 检验「保完整度 + 去冗长」的独立分布效应与协同增益 |
+| **`C4`** | 滚动历史漂移修剪（Sliding-Window History Drift Curation） | 基于 Li et al. (2024) 揭示的 ≥8 轮注意力衰减与自回归漂移机制，在窗口滑动时优先折叠高事务噪声/偏移回合、保留高共鸣锚点轮 | 检验长对话中「做减法」阻断 Self-Drift 的独立贡献度 |
+| **`C5`** | 潜态离散度耦合采样调制（Dispersion-Coupled Decoding Modulation） | 将无相流形离散度 `σ_t` 映射为有界解码温度/核采样微调（如 `ΔT ∈ [-0.15, +0.15]`）；**须按端点能力分层**（标记忽略采样参数的思考/推理模型） | 检验纯粹非文本解码参数干预的可辨识度与适用边界 |
+| **`C6`** | 潜态引导测试时重排（Latent-Guided Best-of-N / MBR Reranking） | 针对低频高价值回合（主动问候、久别重逢、关系拐点）并行采 `K = 3` 候选，用 0-GPU 1024D 流形 + Rank-8 黎曼度规（`<1 ms`）选择最贴近流形且远离禁忌子空间的一条 | 检验可控低频输出开销换取的高一致性/低 OOC 净增益 |
 
-**部分析因设计（Fractional Factorial Design）**：全面覆盖 `C0`、`C1`–`C5` 单因子消融、成对交互项及核心组合，避免 `2⁶` 全析因组合膨胀同时保证主效应与二阶交互项可辨识（Resolution IV/V 设计）。
+> **注**：保留 `C3` 原始编号映射自 Stage II-1 试点记录（[RESEARCH-V3.0-STUDY2-PILOT.md](RESEARCH-V3.0-STUDY2-PILOT.md)），Stage II-2 正式实验一律采用修订后的 **`C3-soft`**。
+
+**部分析因设计（Fractional Factorial Design）**：全面覆盖 `C0`、核心单因子消融、关键二阶交互项及最小充分组合（如 `C1 + C2b`、`C1 + C2c + C3-soft`、`C1 + C2b + C6`），避免全析因组合膨胀同时保证主效应与关键交互项可辨识（Resolution IV/V 设计）。
 
 ### 3.2 Layer B：上游数学构造端到端传导消融（Mathematical Construction Ablation）
 
-固定 Layer A 最优尾部槽位形态（如 `C1 + C2b`），仅替换上游索引/演化算子以测量数学构造方法对最终 LLM 回复质量的实际传导效率：
+固定 Layer A 最优尾部槽位形态（如 `C1 + C2b` 或 `C1 + C2c`），仅替换上游索引/演化算子以测量数学构造方法对最终 LLM 回复质量的实际传导效率：
 
 | 因子编号 | 上游数学构造 | 对照意图 |
 | --- | --- | --- |
 | **`M0`** | 均匀随机/近邻时间基线（Random / Recency-Only） | 排除「只要往尾部塞点东西就有效」的安慰剂效应（Placebo Control） |
 | **`M1`** | 纯字面稀疏检索（BM25 Lexical Baseline） | 经典信息检索强基线 |
 | **`M2`** | 稠密确定性哈希投影（`hashTextToUnitVector`, 1024D） | 检验无共现几何基线 |
-| **`M3`** | `IDF²` 加权一跳随机索引（1-hop Term-RI Semantic Bridge） | 检验纯内存共现桥对端到端回答关联度的净增益 |
+| **`M3`** | `IDF²` 加权一跳随机索引（1-hop Term-RI Semantic Bridge） | 检验纯内存共现桥及融合排序（`Hyb50 / RRF55`）对端到端回答关联度的净增益 |
 | **`M4`** | VSA-MAP 结构化角色-填充绑定（`role ⊗ filler + permute`） | 检验极性/施受事绑定是否降低角色与归属混淆 |
-| **`M5`** | Predict–Update 三层球面流形（`decohereField` + `warmup30`） | 检验时间语义解耦后在多会话/长沉默重逢场景下的平滑度增益 |
+| **`M5`** | Predict–Update 三层球面流形（`decohereField` + `warmup30` + `charNormCap`） | 检验时间语义解耦与拆泡不变性修正后在长沉默重逢场景下的平滑度增益 |
 | **`M6`** | Rank-8 对数欧氏黎曼度规 + 负曲率禁忌避让（Log-Euclidean SPD + Taboo） | 检验非事务过滤与禁忌抑制是否显著降低 OOC / 僵硬台词率 |
+| **`M7`** | 预测编码惊奇度门控（Predictive-Coding Surprise Gate） | **受 *Res-JEPA* 与 Rao & Ballard 启发但避开 Paper I `v1.1` 负结果**：不直接用切空间残差替换状态坐标，而是以预测误差模长 `e_t = 1 - cos(x_t, u_{t\|t-1})` 动态门控状态更新步长与尾部联想唤醒灵敏度（日常寒暄低扰动、语境拐点高响应） |
+
+### 3.3 Layer C：灰盒与白盒天花板参照系（Optional Reference Tracks — 不进入 `@arupa/core` 通用必选依赖）
+
+> **定位声明**：Layer C 的作用是科学标尺，**绝不绑架跨生态通用基座**。所有跨厂商必选路径严格限定于 Layer A + Layer B。
+
+| 因子编号 | 参照干预 | 适用边界与技术现实 | 对照科学问题 |
+| --- | --- | --- | --- |
+| **`G1`** | 灰盒 `logit_bias` 禁忌词负偏置（`-3 ~ -8`） | **跨厂商支持严重割裂**：Anthropic Claude API 与 Google Gemini / Vertex AI **均不支持 `logit_bias`**；DeepSeek 官方 API 已弃用 `frequency_penalty` / `presence_penalty`，且思考模式明确忽略采样参数；仅 OpenAI Chat Completions 与本地推理引擎（vLLM / llama.cpp / Ollama）完整支持。另受限于模型专属 `token_id` 词表绑定与中文 byte-level BPE 子词碎片化风险。仅在支持的端点上作为可选对照。 | 「词表级硬压制（零 KV Cache 破坏、零额外延迟）」vs「尾部 `C2b / C2c` 语境软牵引」，谁压制 AI 腔更有效且更不伤自然度？ |
+| **`W1`** | 白盒内部干预天花板：`Split-Softmax` 注意力加权 + `Activation Steering`（Persona Vectors） | 仅适用于本地开源权重模型（如 7B–14B 开源中文模型），闭源云 API 不可触及。作为独立可选参照实验轨运行。 | 回答 RQ6：纯黑盒、零显存的几何非提示词系统（无相 3.0）到底能追上白盒内部干预的百分之多少？ |
 
 ---
 
@@ -88,9 +111,9 @@
 ### 4.2 效应量与贡献度分解（Effect-Size & Shapley Decomposition）
 
 1. **单因子与交互项显著度**：对连续响应指标建立线性混合效应模型（以对话/角色为随机截距），报告 **ANOVA 偏 η²（`η_p²`）**、参数效应量 **Cohen's `d`**（非正态指标同步报告 **Cliff's `δ`**）及 **Benjamini–Hochberg FDR 校正后 `q` 值**（显著性阈值 `α = 0.05`）。
-2. **Shapley 值边际方差贡献分解**：将「可辨识度 / 偏好胜率 / 目标分布偏移 `R²`」视为联盟值函数 `v(S)`，计算每个非提示词通道 `i ∈ {C1, C2a, C2b, C3, C4, C5}` 在全部子集排列上的平均边际贡献：
+2. **Shapley 值边际方差贡献分解**：将「可辨识度 / 偏好胜率 / 目标分布偏移 `R²`」视为联盟值函数 `v(S)`，计算核心黑盒通道集合 `i ∈ {C1, C2a, C2b, C2c, C3-soft, C4, C5, C6}` 在联盟子集排列上的平均边际贡献：
    `φ_i = Σ_{S ⊆ N\{i}} [ |S|! · (|N| - |S| - 1)! / |N|! ] · [ v(S ∪ {i}) - v(S) ]`
-   确保 `Σ φ_i = v(N) - v(∅)`，彻底避免「先放进去的模块虚高、后放进去的模块归零」的顺序偏差。
+   确保 `Σ φ_i = v(N) - v(∅)`，彻底避免「先放进去的模块虚高、后放进去的模块归零」的顺序偏差。若因子总数造成联盟数过大（`2⁸ = 256`），采用**语义分组 Shapley（`C2 = {C2a, C2b, C2c}` 与独立单因子）**或置换采样 Monte Carlo Shapley（报告 bootstrap 95% CI），并在正文显式注明估算方差。
 
 ---
 
@@ -122,9 +145,24 @@
 
 ---
 
-## 7. 执行阶段划分与依赖关系
+## 7. 执行阶段划分与「施工 ↔ 研究」交替推进路线
 
-- **Stage II-0（零推理脚本就绪）**：构建双层正交实验 harness、自动 `uniquePrefixSha256` 校验器、AB/BA 位置互换盲评封装与 BH-FDR + Shapley 统计脚本（纯 CPU 验证）。
-- **Stage II-1（小规模试点 Pilot）**：每组条件抽取 `n = 40` 探针，核验跨家族裁判一致性（目标 `Cohen's κ ≥ 0.60`）与解析稳定性。
-- **Stage II-2（正式析因实测）**：按第 5 节样本量跑完 Layer A + Layer B 主矩阵并输出 Study II 完整实证报告。
-- **Stage II-3（架构回填）**：仅将通过第 6 节淘汰线的通道与数学构造纳入 V3.0 正式默认链路。
+采用**半成品架构反哺实验**的交替咬合节奏，避免在脱离主仓的玩具脚本里闭门造车：
+
+- **Stage II-0（已完成）**：构建双层正交实验 harness、自动 `uniquePrefixSha256` 校验器、AB/BA 位置互换盲评封装与统计脚本。
+- **Stage II-1（试点已完成）**：小规模跨家族盲评试点（`416/416` 洁净调用，见 [RESEARCH-V3.0-STUDY2-PILOT.md](RESEARCH-V3.0-STUDY2-PILOT.md)），已实证 `C2b` 增益、`C3-hard` 证伪及 `M3` 传导效率。
+- **工程交替节点 · Phase 3.0-A2（待启动）**：在原仓落地 5 个 Core Ports（`LlmPort` / `StoragePort` / `ClockPort` / `ToolRegistryPort` / `TurnGatePort`）与 `latent-events.ndjson` 确定性回放，同步合入 Paper I `v1.1` 已证实的纯数学/检索修复（P0 时间增益解耦、`charNormCap` 拆泡不变性、`Hyb50` 融合检索、`codeDensity v2`）。完成后即获得与真实线上引擎 **1:1 同构的实验台**。
+- **Stage II-2（正式析因实测，挂载于 3.0-A2 核心引擎）**：按第 5 节样本量直接驱动 3.0-A2 引擎跑完扩展矩阵（Layer A `C0–C6` + Layer B `M0–M7` + 可选 Layer C `G1 / W1` 参照轨），输出完整 Study II 实证报告与负结果墓碑。
+- **Stage II-3（架构回填 → Phase 3.0-B/C）**：仅将通过第 6 节预登记淘汰线的新通道与数学构造（如 `C2c`、`C4`、`C6`、`M7`）纳入 V3.0 默认主干；未达标者原样归档 [EXPERIMENTS-LEDGER.md](EXPERIMENTS-LEDGER.md)。
+
+---
+
+## 8. 参考文献（Selected References）
+
+1. Li, K., Liu, T., Bashkansky, N., Bau, D., Viégas, F., Pfister, H., & Wattenberg, M. (2024). *Measuring and Controlling Instruction (Especially Persona) Drift in Language Models*. Harvard University / arXiv:2402.10962.
+2. Chen, R., Arditi, A., Sleight, H., Evans, O., & Lindsey, J. (2025). *Persona Vectors: Monitoring and Controlling Character Traits in Language Models*. Anthropic.
+3. Rao, R. P. N., & Ballard, D. H. (1999). *Predictive coding in the visual cortex: a functional interpretation of some extra-classical receptive-field effects*. Nature Neuroscience, 2(1), 79–87.
+4. *Res-JEPA: Residual Latent State Modeling for World Models* (2026). NTU & SUSTech, arXiv:2612.30832.
+5. Wu, D., Wang, H., Yu, W., Zhang, Y., Chang, K.-W., & Yu, D. (2025). *LongMemEval: Benchmarking Chat Assistants on Long-Term Interactive Memory*. ICLR 2025.
+6. Tu, Q., Fan, S., Tian, Z., Shen, T., Shang, S., Gao, X., & Yan, R. (2024). *CharacterEval: A Chinese Benchmark for Role-Playing Conversational Agent Evaluation*. ACL 2024.
+7. Chen, Y., Fan, W., Xing, X., Pang, J., Huang, M., Han, W., Tie, Q., & Xu, X. (2022). *CPED: A Large-Scale Chinese Personalized and Emotional Dialogue Dataset for Conversational AI*. arXiv:2205.14727.
