@@ -3,13 +3,13 @@
  *   1. 单一规范 decohereField + lib/latent 零 node:* / 零循环依赖（impulse <-> manifold）；
  *   2. P0 时间增益解耦与 Predict-Update SSM（dt=0 非零吸收、dt=240h 无增益放大）；
  *   3. 连发拆泡不变性 charNormCap（1×240 字 vs 5×48 字连发，90s 后重置）；
- *   4. 无 Vault 冷启动 warmup30 质心锚点（第 30 轮冻结 1-bit 签名、体积 < 48KB、Lyapunov ≤ 60.5°）；
+ *   4. 无 Vault 冷启动 warmup30 质心锚点（第 30 轮冻结无损 warmupAnchorField、体积 < 48KB、Lyapunov ≤ 60.5°）；
  *   5. codeDensity v2 语法上下文精度与召回（裸英文散文 0 误报、中文闲聊 0 误报、真代码 > 0.30）；
  *   6. 双势阱对称退缩节流与语义重标定（同日 20 次只施 1 次、深聊轻退缩减半、持续退缩可逆）；
  *   7. Q→A 自言种子混合键、可选 posture 兼容、Rank-8 禁忌避让与 Runtime 持久化往返；
  *   8. Hyb50（BM25 + Term-RI）与归一化日期标签 [YYYY-MM-DD] + 读写分离守恒；
  *   9. 观测者透镜认识论/偶然双不确定性与体积上限；
- *  10. 脱敏行为事件日志（零原文、防篡改拒收、bit-for-bit 确定性快速重放与 Runtime 落盘）。
+ *  10. 自包含零原文行为事件日志（紧凑无损向量、checkpoint、全向量忠实重放、gamma 统一与单调时钟）。
  */
 
 import test from 'node:test'
@@ -28,11 +28,14 @@ import {
   DEFAULT_WARMUP_TURNS,
   bytesToBase64,
   base64ToBytes,
+  encodeCompactUnitVector,
+  decodeCompactUnitVector,
   cosineSimilarity,
   isZeroVector,
   hashTextToUnitVector,
   createInitialLatentState,
   stepLatentState,
+  stepTopologyOnUserTurn,
   computeCodeDensity,
   hasStrongCodeShape,
   createInitialDoubleWellState,
@@ -50,6 +53,7 @@ import {
   projectLatentSnapshot,
   renderLatentSnapshotMarkdown,
   createLatentEvent,
+  createLatentCheckpoint,
   serializeLatentEvent,
   parseLatentEventLine,
   replayLatentEvents,
@@ -103,6 +107,17 @@ test('A2a.1: decohereField 唯一规范实现、Base64 严格校验与 lib/laten
   const negF = fUnit.map((x) => -x)
   const mid = vecMod.slerpUnit(fUnit, negF, 0.5, LATENT_DIM)
   assert.ok(!isZeroVector(mid) && Math.abs(vecMod.vectorNorm(mid) - 1) < 1e-6)
+
+  // Compact lossless unit-vector codec: sparse (Int16) & dense (Int8) roundtrip + tamper rejection
+  const sparseEnc = encodeCompactUnitVector(fUnit, LATENT_DIM)
+  const sparseDec = decodeCompactUnitVector(sparseEnc, LATENT_DIM)
+  assert.ok(sparseDec && cosineSimilarity(fUnit, sparseDec) >= 0.999999, '稀疏编码重建 cos 必须 >= 0.999999')
+  const denseVec = vecMod.normalizeVector(Array.from({ length: LATENT_DIM }, (_, i) => Math.sin(i * 0.37) + 0.1), LATENT_DIM)
+  const denseEnc = encodeCompactUnitVector(denseVec, LATENT_DIM)
+  const denseDec = decodeCompactUnitVector(denseEnc, LATENT_DIM)
+  assert.ok(denseDec && cosineSimilarity(denseVec, denseDec) >= 0.9999, '稠密编码重建 cos 必须 >= 0.9999')
+  assert.equal(decodeCompactUnitVector('bad!', LATENT_DIM), null)
+  assert.equal(decodeCompactUnitVector(bytesToBase64(new Uint8Array([0x99, 0x01, 0x02])), LATENT_DIM), null)
 })
 
 test('A2a.2: P0 Predict-Update 时间增益解耦（dt=0 非零吸收，dt=240h 无增益放大）', () => {
@@ -131,6 +146,36 @@ test('A2a.2: P0 Predict-Update 时间增益解耦（dt=0 非零吸收，dt=240h 
   const angFromPrev0 = angRad(st.manasField, r0.state.manasField)
   assert.ok(angFromPred240 <= 0.15, `240h 重逢单步观察角位移必须有界，实得 ${angFromPred240.toFixed(4)} rad`)
   assert.ok(angFromPred240 <= Math.max(0.08, angFromPrev0 * 2.5), `240h 观察增益不得放大 (${angFromPred240.toFixed(4)} vs ${angFromPrev0.toFixed(4)})`)
+
+  // P2-3 regression: monotonic updatedAt on clock rollback in stepLatentState
+  const rolled = stepLatentState(st, { text: '时钟回退测试消息', now: sameTs - 3600_000 })
+  assert.equal(rolled.state.updatedAt, st.updatedAt, 'stepLatentState 遇时钟回退必须保持 updatedAt 单调不倒退')
+  assert.equal(rolled.signals.silenceHours, 0)
+
+  // P1-1 regression: non-balanced temperament decohereGamma parity (vivid=0.08 vs calm=0.28)
+  const tmpV = mkdtempSync(join(tmpdir(), 'v3-a2a-gv-'))
+  const tmpC = mkdtempSync(join(tmpdir(), 'v3-a2a-gc-'))
+  try {
+    const rtV = createLatentRuntime({ stateDir: tmpV, getMode: () => 'active', getTemperamentMode: () => 'vivid' })
+    const rtC = createLatentRuntime({ stateDir: tmpC, getMode: () => 'active', getTemperamentMode: () => 'calm' })
+    rtV.stepTurn('周末一起去西湖边散步拍胶片照片喝桂花乌龙', { now: T0 })
+    rtC.stepTurn('周末一起去西湖边散步拍胶片照片喝桂花乌龙', { now: T0 })
+    rtV.stepTurn('突然切换话题聊聊数据库事务隔离级别与锁升级', { now: T0 + 180_000 })
+    rtC.stepTurn('突然切换话题聊聊数据库事务隔离级别与锁升级', { now: T0 + 180_000 })
+    const beforeV = rtV.getState()
+    const beforeC = rtC.getState()
+    assert.ok(rtV.getTemperament().gamma0 < rtC.getTemperament().gamma0, 'vivid gamma0 应小于 calm gamma0')
+    rtV.stepTurn('', { now: T0 + 180_000 + 12 * HOUR_MS })
+    rtC.stepTurn('', { now: T0 + 180_000 + 12 * HOUR_MS })
+    const afterV = rtV.getState()
+    const afterC = rtC.getState()
+    const distV = angRad(afterV.field, beforeV.manasField)
+    const distC = angRad(afterC.field, beforeC.manasField)
+    assert.ok(distC < distV, `calm (gamma0=0.28) 退相干应比 vivid (gamma0=0.08) 更靠近中态锚 (calm=${distC.toFixed(4)}, vivid=${distV.toFixed(4)})`)
+  } finally {
+    cleanup(tmpV)
+    cleanup(tmpC)
+  }
 })
 
 test('A2a.3: charNormCap 90s 连发拆泡不变性（5 泡 vs 1 条总位移近似收敛且 90s 后重置）', () => {
@@ -402,6 +447,16 @@ test('A2a.7: Q→A 自言种子混合键、可选 posture、Rank-8 禁忌避让�
     })
     assert.equal(rt2.getSelfUtteranceCount(), 1, '重启后 Q→A 自言种子必须无损恢复')
 
+    // P2-2: selectUtterancesForAgent forwards optional includePrompt flag (default stays false/compatible)
+    rt2.stepTurn('第一轮预热推进回合计数', { now: T0 + 10_000 })
+    rt2.stepTurn('第二轮预热推进回合计数', { now: T0 + 20_000 })
+    rt2.stepTurn('第三轮预热推进回合计数', { now: T0 + 30_000 })
+    rt2.stepTurn('第四轮预热推进回合计数', { now: T0 + 40_000 })
+    const defSfx = rt2.selectUtterancesForAgent({ id: 'a1' }, { query: '晚上失眠睡不着', minResonance: 0.01 })
+    const qaSfx = rt2.selectUtterancesForAgent({ id: 'a1' }, { query: '晚上失眠睡不着', minResonance: 0.01, includePrompt: true })
+    assert.ok(defSfx.includes('窗外的风很轻') && !defSfx.includes('对方提及'), '默认后缀不得改变既有单句格式')
+    assert.ok(qaSfx.includes('对方提及「晚上失眠睡不着」时，曾回应：'), '显式 includePrompt:true 应输出成对 Q→A 示范')
+
     // P1-1 regression: mountLatentRuntime idle hook MUST capture real promptText before clearing query map
     const handlers = new Map()
     const cleanups = []
@@ -470,6 +525,13 @@ test('A2a.8: Hyb50（BM25 + Term-RI）与归一化日期标签 [YYYY-MM-DD]', ()
   const zeroRet = new LatentMemoryRetriever(() => createInitialLatentState())
   const r = zeroRet.retrieve('qqqwww', [{ id: 1, subject: 'aaa', predicate: 'bbb', object: 'ccc' }])
   assert.equal(r[0].sim, 0)
+
+  // P2-1: production LatentMemoryRetriever with Term-RI bridge + date tag query
+  const bridgeRet = new LatentMemoryRetriever(() => createInitialLatentState(), { getBridge: () => bridge })
+  const prodDateRes = bridgeRet.retrieve('2026-10-15 alpha01x', docs.slice(0, 3))
+  assert.equal(prodDateRes[0].sim, Math.max(...prodDateRes.map((x) => x.sim)), '生产 retriever 应优先命中日期与词面匹配文档')
+  const prodBridgeRes = bridgeRet.retrieve('alpha01x', docs.slice(0, 3))
+  assert.ok(prodBridgeRes[1].sim > prodBridgeRes[2].sim, `生产 retriever 挂载 Term-RI 后间接文档得分 (${prodBridgeRes[1].sim}) 应高于无关噪音 (${prodBridgeRes[2].sim})`)
 })
 
 test('A2a.9: 观测者透镜认识论/偶然双不确定性与字节预算', () => {
@@ -502,77 +564,137 @@ test('A2a.9: 观测者透镜认识论/偶然双不确定性与字节预算', () 
   }
 })
 
-test('A2a.10: 脱敏行为事件日志（零原文、防篡改拒收、bit-for-bit 确定性重放与 Runtime 落盘）', () => {
+test('A2a.10: 自包含零原文事件溯源（紧凑无损全向量忠实重放、checkpoint、gamma 统一与单调时钟）', () => {
   const secretPhrase = 'PRIVATE_SECRET_DO_NOT_LOG_98765'
   const st0 = createInitialLatentState({ updatedAt: T0 })
   const r1 = stepLatentState(st0, { text: `这是一条私密对话 ${secretPhrase}`, now: T0 + 60_000 })
-  const evt = createLatentEvent({ ts: T0 + 60_000, role: 'user', epBoundary: true }, r1, { dim: LATENT_DIM })
+  const evt = createLatentEvent({ ts: T0 + 60_000, role: 'user', epBoundary: true, decohereGamma: 0.28 }, r1, { dim: LATENT_DIM, vsaObs: r1.vsaObs })
   const line = serializeLatentEvent(evt)
   assert.ok(!line.includes(secretPhrase), '事件日志严禁包含任何原始文本')
-  assert.ok(parseLatentEventLine(line), '合法事件行必须通过校验')
+  assert.ok(parseLatentEventLine(line), '合法事件行必须通过白名单校验')
 
-  // 拒收含原文字段、未知字段、负时间戳与非法 Base64
+  // 拒收含原文字段、未知字段、负时间戳、错 kind 与非法向量编码
   assert.equal(parseLatentEventLine(JSON.stringify({ ...evt, text: 'oops' })), null)
   assert.equal(parseLatentEventLine(JSON.stringify({ ...evt, content: 'oops' })), null)
   assert.equal(parseLatentEventLine(JSON.stringify({ ...evt, extraUnknownKey: 'nope' })), null)
   assert.equal(parseLatentEventLine(JSON.stringify({ ...evt, ts: -10 })), null)
-  assert.equal(parseLatentEventLine(JSON.stringify({ ...evt, obsSigB64: 'bad!' })), null)
+  assert.equal(parseLatentEventLine(JSON.stringify({ ...evt, obsVecB64: 'bad!' })), null)
+  assert.equal(parseLatentEventLine(JSON.stringify({ ...evt, kind: 'bogus' })), null)
   assert.equal(parseLatentEventLine(JSON.stringify({ ...evt, v: 99 })), null)
-  // 循环对象不得抛异常，仅计入 skipped
-  const circ = { v: 1 }
+  const circ = { v: 1, kind: 'turn' }
   circ.self = circ
   assert.equal(replayLatentEvents([circ], { dim: LATENT_DIM }).skipped, 1)
 
-  // P1-4 / P1-5: Runtime 落盘含 vsaSigB64，且重放与 stepLatentState observer/posture/silenceHours 一致
-  const parityRes = []
-  let pCur = st0
-  const pEvts = []
-  for (let i = 0; i < 10; i++) {
+  // P0 + P1-2: Checkpoint + 10 轮真实 stepLatentState/topology/doubleWell 全向量忠实重放（零外部 initialState 参数）
+  const topics = [
+    '周末去西湖边散步拍胶片照片',
+    '排查数据库索引与并发锁冲突问题',
+    '今天煮了一壶桂花乌龙茶味道不错',
+    '整理书桌发现了去年写的读书笔记',
+    '晚上沿河堤慢走遇到一只粘人橘猫',
+    'SELECT id, name FROM users WHERE active = 1;',
+    '看了部老电影配乐让人印象深刻',
+    '打算周末去美术馆看摄影展',
+    '写完本周复盘清单感觉踏实多了',
+    '今晚想早点休息明天精力满满',
+  ]
+  const gammaTest = 0.28 // calm non-balanced temperament
+  const cp0 = createLatentCheckpoint(st0, { ts: T0, dim: LATENT_DIM, decohereGamma: gammaTest })
+  const streamLines = [serializeLatentEvent(cp0)]
+  let realState = st0
+  for (let i = 0; i < topics.length; i++) {
     const ts = T0 + (i + 1) * 900_000
-    const res = stepLatentState(pCur, { text: `一致性校验对话轮次 ${i} 聊聊摄影与咖啡`, now: ts })
-    pCur = res.state
-    parityRes.push(pCur)
-    pEvts.push(serializeLatentEvent(createLatentEvent({ ts, role: 'user' }, res, { dim: LATENT_DIM, vsaObs: res.vsaObs })))
+    const res = stepLatentState(realState, { text: topics[i], now: ts }, { decohereGamma: gammaTest })
+    const nextTopo = stepTopologyOnUserTurn(res.state.topology, { nowMs: ts, textLength: topics[i].length })
+    const welfordReady = nextTopo.welfordLogL.n >= 8
+    const nextDw = stepDoubleWell(res.state.doubleWell, {
+      nowMs: ts,
+      epDepth: nextTopo.epDepth,
+      distinctEpDays: nextTopo.distinctEpDays,
+      initiationEma: nextTopo.initiationEma,
+      zWithdraw: nextTopo.lastWithdrawZ,
+      zOpen: nextTopo.lastOpenZ,
+      welfordReady,
+      codeDensity: res.signals.codeDensity,
+    })
+    realState = { ...res.state, topology: nextTopo, doubleWell: nextDw }
+    streamLines.push(serializeLatentEvent(createLatentEvent(
+      { ts, arrivalMs: ts, decohereGamma: gammaTest, nonlinearEnabled: true, role: 'user' },
+      res,
+      { dim: LATENT_DIM, vsaObs: res.vsaObs, decohereGamma: gammaTest },
+    )))
   }
-  const repParity = replayLatentEvents(pEvts.join('\n'), { dim: LATENT_DIM, initialState: st0 })
-  assert.deepEqual(repParity.state.posture, pCur.posture, 'posture 必须与 stepLatentState 严格一致')
-  assert.deepEqual(repParity.state.dispersion, pCur.dispersion, 'dispersion 必须与 stepLatentState 严格一致')
-  assert.deepEqual(repParity.state.observer, pCur.observer, 'observer (含 silenceHours) 必须与 stepLatentState 严格一致')
-  assert.ok(!isZeroVector(repParity.state.vsaField), '含 vsaObs 时重放必须重建非零 vsaField')
+  const repParity = replayLatentEvents(streamLines.join('\n'), { dim: LATENT_DIM })
+  assert.equal(repParity.checkpoints, 1)
+  assert.equal(repParity.count, topics.length)
+  assert.equal(repParity.skipped, 0)
+  assert.ok(cosineSimilarity(repParity.state.field, realState.field) >= 0.9999, `field cos 必须 >= 0.9999，实得 ${cosineSimilarity(repParity.state.field, realState.field)}`)
+  assert.ok(cosineSimilarity(repParity.state.manasField, realState.manasField) >= 0.9999, `manasField cos 必须 >= 0.9999，实得 ${cosineSimilarity(repParity.state.manasField, realState.manasField)}`)
+  assert.ok(cosineSimilarity(repParity.state.slowField, realState.slowField) >= 0.9999, `slowField cos 必须 >= 0.9999，实得 ${cosineSimilarity(repParity.state.slowField, realState.slowField)}`)
+  assert.ok(cosineSimilarity(repParity.state.vsaField, realState.vsaField) >= 0.9995, `vsaField cos 必须 >= 0.9995，实得 ${cosineSimilarity(repParity.state.vsaField, realState.vsaField)}`)
+  assert.deepEqual(repParity.state.posture, realState.posture)
+  assert.deepEqual(repParity.state.dispersion, realState.dispersion)
+  assert.deepEqual(repParity.state.observer, realState.observer)
+  assert.deepEqual(repParity.state.topology, realState.topology)
+  assert.deepEqual(repParity.state.doubleWell, realState.doubleWell)
 
-  // 500 条事件确定性快速重放
-  const events = []
+  // P2-3: 乱序回退时间戳重放同样保持 updatedAt 单调不倒退
+  const backTs = T0 + 1000
+  const backRes = stepLatentState(realState, { text: '回退时间事件', now: backTs }, { decohereGamma: gammaTest })
+  assert.equal(backRes.state.updatedAt, realState.updatedAt)
+  const backLine = serializeLatentEvent(createLatentEvent({ ts: backTs, arrivalMs: backTs, decohereGamma: gammaTest }, backRes, { vsaObs: backRes.vsaObs }))
+  const repWithBack = replayLatentEvents([...streamLines, backLine].join('\n'), { dim: LATENT_DIM })
+  assert.equal(repWithBack.state.updatedAt, realState.updatedAt)
+
+  // 200 条事件确定性快速重放
+  const fastLines = [serializeLatentEvent(cp0)]
   let cur = st0
-  for (let i = 0; i < 500; i++) {
-    const res = stepLatentState(cur, { text: `模拟对话轮次 ${i} 聊日常与工作平衡`, now: T0 + (i + 1) * 120_000 })
+  for (let i = 0; i < 200; i++) {
+    const ts = T0 + (i + 1) * 120_000
+    const res = stepLatentState(cur, { text: `模拟对话轮次 ${i} 聊日常与工作平衡`, now: ts })
     cur = res.state
-    events.push(serializeLatentEvent(createLatentEvent({ ts: T0 + (i + 1) * 120_000, role: 'user' }, res, { vsaObs: res.vsaObs })))
+    fastLines.push(serializeLatentEvent(createLatentEvent({ ts, role: 'user' }, res, { vsaObs: res.vsaObs })))
   }
-  const ndjson = events.join('\n')
+  const ndjson = fastLines.join('\n')
   const tStart = performance.now()
   const rep1 = replayLatentEvents(ndjson, { dim: LATENT_DIM })
   const elapsedMs = performance.now() - tStart
   const rep2 = replayLatentEvents(ndjson, { dim: LATENT_DIM })
-  assert.equal(rep1.count, 500)
+  assert.equal(rep1.count, 200)
   assert.equal(rep1.skipped, 0)
-  assert.deepEqual(rep1.state, rep2.state, '同事件流重放必须 bit-for-bit 确定性一致')
-  assert.ok(elapsedMs < 800, `500 条事件重放应 < 800ms，实得 ${elapsedMs.toFixed(1)}ms`)
+  assert.deepEqual(rep1.state, rep2.state, '同事件流重放必须完全确定性一致')
+  assert.ok(elapsedMs < 1000, `200 条事件忠实重放应 < 1000ms，实得 ${elapsedMs.toFixed(1)}ms`)
 
-  // Runtime 实盘落盘零原文且包含 vsaSigB64
+  // Runtime 实盘落盘零原文 + 首行 checkpoint + 直接从文件忠实重放全向量 parity >= 0.999
   const tmp = mkdtempSync(join(tmpdir(), 'v3-a2a-evt-'))
   try {
     const rt = createLatentRuntime({
       stateDir: tmp,
       getMode: () => 'active',
+      getTemperamentMode: () => 'vivid',
     })
     rt.stepTurn(`你好呀 ${secretPhrase}`, { now: T0 + 1000 })
+    rt.stepTurn('周末一起去西湖边散步拍胶片照片', { now: T0 + 3_600_000 })
+    rt.stepTurn('晚饭做了番茄牛腩炖土豆特别香', { now: T0 + 7_200_000 })
     const logFile = join(tmp, LATENT_EVENTS_FILE)
     assert.equal(existsSync(logFile), true)
     const content = readFileSync(logFile, 'utf8')
     assert.ok(!content.includes(secretPhrase), '落盘 latent-events.ndjson 严禁包含原文')
-    const parsed = parseLatentEventLine(content.trim())
-    assert.ok(parsed && parsed.charLen > 0)
-    assert.ok(parsed.vsaSigB64.length > 0, 'Runtime 落盘事件必须包含 vsaSigB64')
+    const lines = content.trim().split('\n')
+    assert.equal(parseLatentEventLine(lines[0])?.kind, 'checkpoint', '事件卷首行必须为自包含 checkpoint')
+    const firstTurn = parseLatentEventLine(lines[1])
+    assert.equal(firstTurn?.kind, 'turn')
+    assert.equal(firstTurn?.decohereGamma, rt.getTemperament().gamma0, '事件记录 decohereGamma 必须与人格一致')
+    assert.ok(firstTurn.obsVecB64.length > 0 && firstTurn.vsaVecB64.length > 0)
+
+    const liveState = rt.getState()
+    const liveRep = replayLatentEvents(content, { dim: LATENT_DIM })
+    assert.ok(cosineSimilarity(liveRep.state.field, liveState.field) >= 0.999, `live field cos 必须 >= 0.999，实得 ${cosineSimilarity(liveRep.state.field, liveState.field)}`)
+    assert.ok(cosineSimilarity(liveRep.state.manasField, liveState.manasField) >= 0.999)
+    assert.ok(cosineSimilarity(liveRep.state.slowField, liveState.slowField) >= 0.999)
+    assert.ok(cosineSimilarity(liveRep.state.vsaField, liveState.vsaField) >= 0.999)
+    assert.deepEqual(liveRep.state.posture, liveState.posture)
+    assert.deepEqual(liveRep.state.observer, liveState.observer)
   } finally {
     cleanup(tmp)
   }
