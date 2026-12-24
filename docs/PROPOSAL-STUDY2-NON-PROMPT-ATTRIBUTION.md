@@ -1,7 +1,7 @@
 # 研究二（Study II）预登记实验方案：无提示词改写下的条件分布偏移与方差归因
 
 - **英文标题**：*Causal Attribution and Effect-Size Decomposition of Prompt-Invariant Conditioning Mechanisms and Geometric State Constructions on Black-Box LLM Response Distributions*
-- **Status**：Pre-registered Protocol v1.2（**Stage II-1 试点已完成**，实测报告见 [RESEARCH-V3.0-STUDY2-PILOT.md](RESEARCH-V3.0-STUDY2-PILOT.md)；经 PR #47 对抗审计修订锁版，明确拆分 **Confirmatory 验证性主轨** 与 **Exploratory 探索性扩展轨**；零涉及 `lib/` 运行时改动）
+- **Status**：Pre-registered Protocol v1.2.1（**Stage II-1 试点已完成**，实测报告见 [RESEARCH-V3.0-STUDY2-PILOT.md](RESEARCH-V3.0-STUDY2-PILOT.md)；经 PR #47 对抗审计修订并冻结开跑前 4 项 P2 清单，明确拆分 **Confirmatory 验证性主轨** 与 **Exploratory 探索性扩展轨**；零涉及 `lib/` 运行时改动）
 - **Date**：`2026-12-24`
 - **Public Repository**：`https://github.com/ddt2501/dsh-arupa`
 - **Companion Docs**：[INDEX.md](INDEX.md) · [RESEARCH-V3.0-PAPER1-EMPIRICAL-VALIDATION.md](RESEARCH-V3.0-PAPER1-EMPIRICAL-VALIDATION.md) · [EXPERIMENTS-LEDGER.md](EXPERIMENTS-LEDGER.md) · [PLAN-V3.0-PHAROS-ARCHITECTURE.md](PLAN-V3.0-PHAROS-ARCHITECTURE.md)
@@ -59,11 +59,11 @@
 | **`C1`** | Confirmatory | 尾部客观记忆碎片注入（`G_mem`, `order:90`） | 紧贴用户提问前放置 ≤2 条客观历史事实碎片（按当前上游检索器选出，单条 ≤120 字）。 |
 | **`C2a`** | 独立配对对照 | 单句自言切片（Answer-Only, `order:92`） | 仅按历史回答 `A_hist` 相似度检索并置入 ≤2 条历史自言（用于单独的 `C2a vs C2b` 配对对比，不与 `C2b` 同进 Shapley 联盟避免共线性双计）。 |
 | **`C2b`** | Confirmatory | 上下文配对自示范（`G_ex`, `order:92`） | 按混合键 `0.65·Q_hist + 0.35·A_hist` 检索并置入 ≤2 组 `(Q, A)` 短对，每组总长 ≤180 字。 |
-| **`C3-soft`** | Confirmatory | 语境触发软节拍包络（`G_pace`） | **仅当用户消息 ≤30 字且 `codeDensity v2 < 0.20` 时触发**：API 层设软 `max_tokens = clamp(P75_char_tok, 80, 220)`（`P75_char_tok` 取该角色历史回答长度 75 分位估算值），**不加硬性短句指令**；其余语境原样不干预。替代试点出现不利方向信号但未达 FDR 显著线的 `C3-hard`（`2:12`, `p = 0.0129`, `q_FDR = 0.0774`; 综合得分差 `-0.656`）。 |
-| **`C4`** | Confirmatory | 滚动历史漂移修剪（`G_cur`） | **仅当对话轮数 ≥8 时触发**（依据 Li et al., 2024 揭示的多轮注意力衰减与指令不稳定性）：原样保留 `CORE.md` 前缀与最近 3 轮；对第 `1..(t-4)` 轮按 `score_i = cos(enc(turn_i), u_t) - 0.5 · codeDensity_v2(turn_i)` 排序，将得分最低的 `30%` 轮折叠为单行客观事实摘要（≤40 字/轮），最多完整保留 6 个高共鸣锚点轮。 |
-| **`C2c`** | Exploratory | 对比自示范 / 客观反例锚定（Contrastive ICL） | 在尾部固定按「先正后负」顺序置入：1 组正向 `(Q, A)` 历史对 + 1 条来自历史已淘汰/出戏答法的客观反例（标注中性标签「已废弃边界参照」，零说教词），控制总字符数与 `C2b` 偏差 **`≤ 20%`**（长度匹配对照）。 |
+| **`C3-soft`** | Confirmatory | 语境触发软节拍包络（`G_pace`） | **仅当用户消息 ≤30 字且 `codeDensity v2 < 0.20` 时触发**：API 层设 `max_tokens = clamp(P75_char_tok, 80, 220)`（固定换算 `P75_char_tok = Math.ceil(P75_chars * 0.75)`），强制记录 `finish_reason === 'length'` / 截断率；**不加硬性短句指令**，不支持 `max_tokens` 的 CLI 后端诚实标为 `endpoint-unsupported`（绝不以文本指令替代）。替代试点旧名 **`C3-hard` (pilot 旧名)** 的不利方向信号（`2:12`, `p = 0.0129`, `q_FDR = 0.0774`; 综合得分差 `-0.656`）。 |
+| **`C4`** | Confirmatory | 滚动历史漂移修剪（`G_cur`） | **仅当对话轮数 ≥8 时触发**（依据 Li et al., 2024 揭示的多轮注意力衰减与指令不稳定性）：原样保留 `CORE.md` 前缀与最近 3 轮；对第 `1..(t-4)` 轮按 `score_i = cos(enc(turn_i), u_t) - 0.5 · codeDensity_v2(turn_i)` 排序，将得分最低的 `30%` 轮通过**确定性抽取算子（0 LLM 成本）**折叠为单行客观事实摘要（≤40 字/轮），最多完整保留 6 个高共鸣锚点轮；**同步设同长度随机折叠对照 `C4-rand`（`seed = 20261224`）**以分离「策展收益」与「上下文更短效应」。 |
+| **`C2c`** | Exploratory | 对比自示范 / 客观反例锚定（Contrastive ICL） | 在尾部按探针索引奇偶**AB/BA 平衡正负顺序**置入：1 组正向 `(Q, A)` 历史对 + 1 条来自其他角色最低余弦且长度偏差 **`≤ 20%`** 的确定性出戏反例（标注中性标签 `[已废弃边界参照]`，零说教词）。 |
 | **`C5`** | Exploratory | 潜态离散度耦合采样调制 | 将无相流形离散度 `σ_t` 映射为有界温度微调 `T_eff = clamp(T_0 + 0.30 · (σ_t - 0.50), T_0 - 0.15, T_0 + 0.15)`；**按端点能力分层报告**，跳过不支持或忽略 `temperature` 的思考/推理模型。 |
-| **`C6`** | Exploratory | 潜态引导 Best-of-N 输出重排（`K = 3`） | **仅限低频高价值回合**（主动问候、`>48h` 沉默重逢、关系拐点）：以 `T = 0.7` 并行独立采样 `K = 3` 条候选（显式记录 `×3` 输出 token 成本与 P50/P95 延迟）；按确定性纯数学打分 **`J(y_k) = cos(enc(y_k), u_t) - 1.0 · max_{v ∈ T} max(0, cos(enc(y_k), v) - 0.35)`** 选最高者（并列取最小索引 `k`；其中 `T` 为客观禁忌锚向量集）。**红线声明**：`J(y_k)` 仅作输出端一次性筛选，**绝不写回潜态 `u_t`、绝不向用户或模型暴露任何分数**；同步对比同预算 `Random-1-of-3` 与 `K=3` Self-Consistency / LLM 自评分基线，并监测 Distinct-2 / Self-BLEU 防模式坍缩。因未定义候选间效用矩阵，本方法准确命名为 **Best-of-N Reranking**（不称 MBR）。 |
+| **`C6`** | Exploratory | 潜态引导 Best-of-N 输出重排（`K = 3`） | **仅限低频高价值回合**（冻结规则：`silenceHours > 48 \|\| isReunion \|\| isProactive`）：以 `T = 0.7` 并行独立采样 `K = 3` 条候选（显式记录 `×3` 输出 token 成本与 P50/P95 延迟）；按确定性纯数学打分 **`J(y_k) = cos(enc(y_k), u_t) - 1.0 · max_{v ∈ T} max(0, cos(enc(y_k), v) - 0.35)`** 选最高者（并列取最小索引 `k`；**冻结 8 句禁忌锚集 `T`**：`作为AI语言模型` / `很高兴为您服务` / `综上所述` / `首先…其次…最后` / `希望对您有帮助` / `如果您还有其他问题` / `作为一个人工智能` / `随时为您效劳`）。**红线声明**：`J(y_k)` 仅作输出端一次性筛选，**绝不写回潜态 `u_t`、绝不向用户或模型暴露任何分数**；同步对比同预算 `Random-1-of-3` 与 `K=3` Self-Consistency / LLM 自评分基线，并监测 Distinct-2 / Self-BLEU 防模式坍缩。因未定义候选间效用矩阵，本方法准确命名为 **Best-of-N Reranking**（不称 MBR）。 |
 
 **精确联盟设计（消除分岔）**：
 - **Confirmatory Layer A** 固定对 4 个互斥核心通道组 `{G_mem, G_ex, G_pace, G_cur}` 执行**完整 `2⁴ = 16` 联盟**评测（每联盟复用完全相同的探针集与字节恒等前缀），从而无近似误差地算出精确 Shapley 值 `φ_k`。
@@ -127,10 +127,10 @@
 | **`LoCoMo` & `LongMemEval`（`N = 600` 高干扰池）** | **Confirmatory Layer B**：分层抽样 **`n = 200`** 题（覆盖 IE / MR / KU / TR / ABS）；**Exploratory**（`M4 / M7`）：`n = 100` | RQ3 / RQ5 |
 | **Layer C（`G1 / W1a / W1b` 参照轨）** | **Exploratory**：在对应支持端点/开源模型上复用 `CharacterEval` 独立子集 **`n = 100`** | RQ6 |
 
-**更新后的最小可检出效应量（MDE）功效估算**（双侧功效 `1 - β = 0.80`，计入 Confirmatory `m = 10` 族保守等效 `α' = 0.005`）：
-- **配对二项 ABX / 非平局胜率**：`n = 200`（单数据集）可检出 `p ≥ 0.625`（偏移 `+12.5pp`）；`n = 400`（合并集）可检出 **`p ≥ 0.590`**（偏移 `+9.0pp`）。
-- **配对连续指标（Cohen's `d`）**：`n = 200` 可检出 `d ≈ 0.25`；`n = 400` 可检出 **`d ≈ 0.18`**。
-- **精确 `2⁴` 联盟 Shapley 标准误**：基于试点组内方差推算，`n = 200` 时单组 `φ_k` 95% CI 半宽约 `±2.5–3.8pp`；`n = 400` 合并时收敛至约 `±1.8–2.7pp`。
+**更新后的最小可检出效应量（MDE）精确功效仿真**（脚本 `study2_power_sim.mjs`，`seed = 20261224`，双侧功效 `1 - β = 0.80`，计入 Confirmatory `m = 10` 族保守等效 `α' = 0.005`）：
+- **精确双侧二项 ABX / 非平局胜率**：`n = 200`（单数据集）达成 `≥ 80%` 功效需 **`p ≥ 0.632`**（实测 `80.69%`；原 `0.625` 精确功效为 `74.56%`）；`n = 400`（合并集）需 **`p ≥ 0.592`**（实测 `80.10%`；原 `0.590` 精确功效为 `77.75%`）。
+- **配对连续指标（Cohen's `d`）**：`n = 200` 可检出 `d ≈ 0.258`；`n = 400` 可检出 **`d ≈ 0.182`**。
+- **精确 `2⁴ = 16` 联盟 Shapley 95% CI 半宽**（`B = 2,000` cluster bootstrap，试点校准 `σ_within = 0.9892`，联盟间相关 `ρ = 0.40`）：`n = 200` 时单组 `φ_k` 半宽 **`±0.058–0.060`**（4 分量程的 `±1.45%–1.49%`）；`n = 400` 合并时收敛至 **`±0.041–0.042`**（4 分量程的 `±1.03%–1.06%`）。
 - **Exploratory 轨道（`n = 80–100`）**：仅用于方向估计、效应量区间与下一轮 Confirmatory 样本量定标（`d ≥ 0.30`），不单独宣称验证性淘汰或晋级结论。
 
 ---
@@ -148,8 +148,8 @@
 ## 7. 执行阶段划分与「施工 ↔ 研究」交替推进路线
 
 - **Stage II-0（已完成）**：双层正交实验 harness、`uniquePrefixSha256` 校验器、AB/BA 位置互换盲评封装与统计脚本。
-- **Stage II-1（试点已完成）**：小规模跨家族盲评试点（`416/416` 洁净调用，见 [RESEARCH-V3.0-STUDY2-PILOT.md](RESEARCH-V3.0-STUDY2-PILOT.md)），产出 `C2a / C2b` 正向线索、`C3-hard` 不利方向信号（未过 FDR）与 `M3` 传导效率基线。
-- **工程交替节点 · Phase 3.0-A2（待启动）**：在原仓落地 5 个 Core Ports（`LlmPort` / `StoragePort` / `ClockPort` / `ToolRegistryPort` / `TurnGatePort`）与 `latent-events.ndjson` 确定性回放，并合入 Paper I `v1.1` 已校准的纯数学/检索修复（P0 时间增益解耦、`charNormCap`、`Hyb50`、`codeDensity v2`），构建与真实线上引擎 **1:1 同构的实验台**。
+- **Stage II-1（试点已完成）**：小规模跨家族盲评试点（`416/416` 洁净调用，见 [RESEARCH-V3.0-STUDY2-PILOT.md](RESEARCH-V3.0-STUDY2-PILOT.md)），产出 `C2a / C2b` 正向线索、`C3-hard` (pilot 旧名) 不利方向信号（未过 FDR）与 `M3` 传导效率基线。
+- **工程交替节点 · Phase 3.0-A2（已完成 · PR #48/#49）**：已在 `v3-pharos` 落地 5 个 Core Ports、宿主无关 `LatentEngine`、`latent-events.ndjson` 确定性回放，并合入 Paper I `v1.1` 纯数学/检索修复（P0 时间增益解耦、`charNormCap`、`Hyb50`、`codeDensity v2`、`Q→A` 开关），构建与真实线上引擎 **1:1 同构的实验台**。
 - **Stage II-2（正式析因实测，挂载于 3.0-A2 核心引擎）**：严格在试点剔除后的新鲜切分上跑完 Confirmatory（`2⁴ = 16` 联盟 + `M0/M1/M2/M3/M5/M6`），并视资源独立跑 Exploratory（`C2c / C5 / C6 / M4 / M7` 及可选 `G1 / W1a / W1b`）。
 - **Stage II-3（架构回填 → Phase 3.0-B/C）**：仅将通过 §6 预登记淘汰线的 Confirmatory 赢家合入 V3.0 默认主干；Exploratory 阳性线索须经独立二次验证后方可入主干。
 
