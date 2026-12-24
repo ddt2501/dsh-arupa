@@ -50,6 +50,8 @@ import {
 import { Config, resolveDefaultLlmModel, migrateConfig, CONFIG_SCHEMA_VERSION } from '../lib/config.js'
 import { apply as plugin } from '../lib/index.js'
 import { mount as mountMemorySystem, bindingPath } from '../lib/memory-system.js'
+import { mountFactMemoryTools } from '../lib/memory/tools.js'
+import { collectDayConversations } from '../lib/ingest/sessions.js'
 import * as themesMod from '../lib/proactive/themes.js'
 import { makeHostCtx } from './support/host-doubles.js'
 
@@ -104,19 +106,58 @@ test('A2b.1 TurnGatePort: 严格 fail-closed 权限语义与 DSH 来源映射', 
   assert.throws(() => assertMemoryReadAllowed(null), (e) => e.code === PERMISSION_DENIED_CODE)
 
   const throwingGate = createTurnGate(() => { throw new Error('boom') })
-  assert.deepEqual(throwingGate.getContext(), { role: 'readonly', source: 'fail-closed' })
+  assert.deepEqual(throwingGate.getContext(), { valid: false, role: 'readonly', source: 'fail-closed' })
   assert.throws(() => assertOwnerTurn(throwingGate), (e) => e.code === PERMISSION_DENIED_CODE)
 
   const rawThrowGate = { getContext: () => { throw new Error('raw-boom') } }
   assert.equal(resolveTurnContext(rawThrowGate).valid, false)
   assert.throws(() => assertMemoryReadAllowed(rawThrowGate), (e) => e.code === PERMISSION_DENIED_CODE)
 
-  const unknownRoleGate = createStaticTurnGate({ role: 'admin', source: 'evil' })
-  assert.equal(unknownRoleGate.getContext().role, 'readonly')
-  assert.throws(() => assertOwnerTurn(unknownRoleGate), (e) => e.code === PERMISSION_DENIED_CODE)
+  // P1-2 回归：包装后的 static / dynamic / DSH 未知、抛错、空上下文一律保留 valid:false 并拒绝读写！
+  const wrappedBadGates = [
+    createStaticTurnGate(null),
+    createStaticTurnGate({ role: 'admin', source: 'evil' }),
+    createStaticTurnGate({}),
+    createTurnGate(() => { throw new Error('boom') }),
+    createTurnGate(() => null),
+    createTurnGate(() => ({ role: 'admin' })),
+    createTurnGate(() => ({ valid: 0, role: 'owner' })),
+    createTurnGate(() => ({ valid: 'false', role: 'owner' })),
+    createDshTurnGate(() => ({ role: 'guest', sourceKind: 'user' })),
+    createDshTurnGate(() => ({ role: 'admin', isPhaseAgent: true })),
+    createDshTurnGate(() => ({ role: 'admin', sourceKind: 'schedule' })),
+    createDshTurnGate(() => ({ role: 'owner', sourceKind: 123 })),
+    createDshTurnGate(() => ({ role: 'owner', sourceKind: '   ' })),
+    createDshTurnGate(() => ({ role: 123, sourceKind: 'user' })),
+    createDshTurnGate(() => ({ role: '   ', sourceKind: 'user' })),
+    createDshTurnGate(() => ({ sourceKind: 'unknown-custom-source' })),
+    createDshTurnGate(() => ({})),
+    createDshTurnGate(() => { throw new Error('dsh-boom') }),
+  ]
+  for (const g of wrappedBadGates) {
+    const ctx = resolveTurnContext(g)
+    assert.equal(ctx.valid, false, `预期 valid:false，实得 ${JSON.stringify(ctx)}`)
+    assert.equal(ctx.role, 'readonly')
+    assert.throws(() => assertOwnerTurn(g), (e) => e.code === PERMISSION_DENIED_CODE)
+    assert.throws(() => assertMemoryReadAllowed(g), (e) => e.code === PERMISSION_DENIED_CODE)
+  }
+
+  // 合法 readonly（显式 readonly / phaseAgent / 已知宿主合成源）允许读、拒绝写
+  for (const validReadonly of [
+    createStaticTurnGate({ role: 'readonly', source: 'preview' }),
+    createDshTurnGate(() => ({ role: 'owner', isPhaseAgent: true })),
+    createDshTurnGate(() => ({ sourceKind: 'manas-proactive' })),
+    createDshTurnGate(() => ({ role: 'owner', sourceKind: 'schedule' })),
+  ]) {
+    const ctx = resolveTurnContext(validReadonly)
+    assert.equal(ctx.valid, true)
+    assert.equal(ctx.role, 'readonly')
+    assert.equal(assertMemoryReadAllowed(validReadonly).role, 'readonly')
+    assert.throws(() => assertOwnerTurn(validReadonly), (e) => e.code === PERMISSION_DENIED_CODE)
+  }
 
   // P1-1 回归：原始未归一未知角色/大小写/空白绕过必须 valid:false 并被读写双重拦截
-  for (const rawCtx of [{}, { role: 'admin' }, { role: 'PEER_BOT' }, { role: 'peer_bot ' }, { role: 'HANDOFF' }]) {
+  for (const rawCtx of [{}, { role: 'admin' }, { role: 'PEER_BOT' }, { role: 'peer_bot ' }, { role: 'HANDOFF' }, { valid: false, role: 'readonly' }]) {
     const rawGate = { getContext: () => rawCtx }
     assert.equal(resolveTurnContext(rawGate).valid, false)
     assert.equal(resolveTurnContext(rawGate).role, 'readonly')
@@ -128,6 +169,7 @@ test('A2b.1 TurnGatePort: 严格 fail-closed 权限语义与 DSH 来源映射', 
   assert.equal(createDshTurnGate(() => ({ sourceKind: 'user' })).getContext().role, 'owner')
   assert.equal(createDshTurnGate(() => ({ role: 'owner' })).getContext().role, 'owner')
   assert.equal(createDshTurnGate(() => ({})).getContext().role, 'readonly')
+  assert.equal(createDshTurnGate(() => ({})).getContext().valid, false)
   assert.equal(createDshTurnGate(() => ({ role: 'owner', isPhaseAgent: true })).getContext().role, 'readonly')
   assert.equal(createDshTurnGate(() => ({ role: 'owner', isPhaseAgent: 1 })).getContext().role, 'readonly')
   assert.equal(createDshTurnGate(() => ({ role: 'owner', sourceKind: 'schedule' })).getContext().role, 'readonly')
@@ -136,7 +178,7 @@ test('A2b.1 TurnGatePort: 严格 fail-closed 权限语义与 DSH 来源映射', 
   assert.equal(createDshTurnGate(() => ({ sourceKind: 'PEER_BOT' })).getContext().role, 'peer_bot')
   assert.equal(createDshTurnGate(() => ({ role: 'PEER_BOT', sourceKind: 'user' })).getContext().role, 'peer_bot')
   assert.equal(createDshTurnGate(() => ({ role: 'HANDOFF', sourceKind: 'user' })).getContext().role, 'handoff')
-  assert.equal(createDshTurnGate(() => ({ role: 'guest', sourceKind: 'user' })).getContext().role, 'readonly')
+  assert.equal(createDshTurnGate(() => ({ role: 'guest', sourceKind: 'user' })).getContext().valid, false)
   assert.equal(createDshTurnGate(() => ({ sourceKind: 'handoff', role: 'owner' })).getContext().role, 'handoff')
 })
 
@@ -250,6 +292,30 @@ test('A2b.2 LlmPort: 主模型成功、不可用/空响应降级链与结构化�
   await assert.rejects(() => port.call({ user: 'hi', signal: {} }), (e) => e.code === LLM_PORT_ERROR_CODES.INVALID_ARGUMENT)
   const msgFallback = await port.call({ user: '', messages: [{ role: 'user', content: 'from-messages' }] })
   assert.equal(msgFallback.text, '平静而清晰。')
+
+  // P2 stream() 一致性：折叠 system 至 messages[0]（与 lib/core/llm.js 同形），并将字符串 content 规整为 ContentBlock[]
+  const streamReqs = []
+  const streamCtx = {
+    llm: {
+      stream(req) {
+        streamReqs.push(req)
+        return fakeStream([{ type: 'text-delta', text: 'ok' }])
+      },
+    },
+  }
+  const streamPort = createDshLlmPort(streamCtx, { model: { provider: 'p', model: 'm' }, maxTokens: 128, temperature: 0.3 })
+  assert.throws(() => streamPort.stream({ system: ' ', user: '' }), (e) => e.code === LLM_PORT_ERROR_CODES.INVALID_ARGUMENT)
+  assert.throws(() => streamPort.stream({ messages: [{ role: 'user', content: [] }] }), (e) => e.code === LLM_PORT_ERROR_CODES.INVALID_ARGUMENT)
+  assert.throws(() => streamPort.stream({ user: 'hi', signal: {} }), (e) => e.code === LLM_PORT_ERROR_CODES.INVALID_ARGUMENT)
+  const ac3 = new AbortController()
+  ac3.abort()
+  assert.throws(() => streamPort.stream({ user: 'hi', signal: ac3.signal }), (e) => e.code === LLM_PORT_ERROR_CODES.ABORTED)
+  for await (const _ of streamPort.stream({ system: 'SYS', messages: [{ role: 'user', content: 'U1' }] })) { /* consume */ }
+  assert.equal('system' in streamReqs[0], false)
+  assert.equal(streamReqs[0].messages.length, 1)
+  assert.deepEqual(streamReqs[0].messages[0].content, [{ type: 'text', text: 'SYS\n\n' }, { type: 'text', text: 'U1' }])
+  assert.equal(streamReqs[0].maxTokens, 128)
+  assert.equal(streamReqs[0].temperature, 0.3)
 })
 
 test('A2b.3 SessionSourcePort: 无服务/异常 fail-soft，过滤与消息规范化截断', async () => {
@@ -290,21 +356,148 @@ test('A2b.3 SessionSourcePort: 无服务/异常 fail-soft，过滤与消息规�
 
   const msgs = await port.readMessages('s1', { limit: 2 })
   assert.deepEqual(msgs, [
-    { role: 'assistant', text: 'm2', timestampMs: 200, sourceKind: '' },
+    { role: 'assistant', text: 'm2', timestampMs: 200, sourceKind: null },
     { role: 'user', text: 'm3', timestampMs: 300, sourceKind: 'user' },
   ])
+
+  // P1-3 真实 DSH 宿主 API 形状契约测试：{ header, live } + readSession → { events } + projectionCache
+  const wStart = Date.parse('2026-12-20T00:00:00Z')
+  const wEnd = Date.parse('2026-12-21T00:00:00Z')
+  const realDshServices = {
+    sessionQuery: {
+      listSessions: async () => ([
+        { header: { id: 'dsh-s1', cwd: '/work/app', createdAt: wStart + 1000 }, live: false },
+        { header: { id: 'dsh-sub', cwd: '/work/app', createdAt: wStart + 2000, origin: 'subagent', delegationDepth: 1 }, live: false },
+      ]),
+      readSession: async (id) => id === 'dsh-s1' ? {
+        events: [
+          { type: 'user/message', time: wStart + 5000, data: { content: [{ type: 'text', text: '早安，昨天聊到海边了' }], source: { kind: 'user' } } },
+          { type: 'assistant/message', time: wStart + 6000, data: { message: { content: [{ type: 'text', text: '记得，今天天气正好。' }] } } },
+          { type: 'user/message', time: wEnd + 1000, data: { content: [{ type: 'text', text: '越界消息' }], source: { kind: 'user' } } },
+        ],
+      } : { events: [] },
+    },
+    projectionCache: {
+      cachedSnapshot: (header, keys) => {
+        if (header.id !== 'dsh-s1') return null
+        if (keys.includes('sessionListMetadata')) {
+          return { values: { sessionListMetadata: { lastPromptAt: wStart + 5000 }, title: '海边闲聊' } }
+        }
+        return null
+      },
+    },
+  }
+  const realPort = createDshSessionSourcePort(realDshServices)
+  const realSessions = await realPort.listSessions({ sinceMs: wStart, excludeKinds: ['subagent'], limit: 10 })
+  assert.equal(realSessions.length, 1)
+  assert.equal(realSessions[0].id, 'dsh-s1')
+  assert.equal(realSessions[0].title, '海边闲聊')
+  assert.equal(realSessions[0].updatedAtMs, wStart + 5000)
+
+  const realMsgs = await realPort.readMessages('dsh-s1', { sinceMs: wStart, untilMs: wEnd, limit: 0 })
+  assert.deepEqual(realMsgs, [
+    { role: 'user', text: '早安，昨天聊到海边了', timestampMs: wStart + 5000, sourceKind: 'user' },
+    { role: 'assistant', text: '记得，今天天气正好。', timestampMs: wStart + 6000, sourceKind: null },
+  ])
+
+  // 验证生产 ingest/sessions.js 已真实经由 SessionSourcePort 读取
+  const collected = await collectDayConversations({
+    services: realDshServices,
+    dataRoot: '/persona',
+    windowStartMs: wStart,
+    windowEndMs: wEnd,
+  })
+  assert.equal(collected.available, true)
+  assert.equal(collected.sessions.length, 1)
+  assert.equal(collected.sessions[0].id, 'dsh-s1')
+  assert.equal(collected.sessions[0].messages.length, 2)
+
+  // R2 回归：扁平 sessionSource 缺 hasActivityMs、带 kind:'subagent' 与越界消息时仍须严格过滤
+  const flatCollected = await collectDayConversations({
+    sessionSource: {
+      listSessions: async () => ([
+        { id: 'flat-ok', title: 'multi-day', kind: 'chat', cwd: '/work', createdAtMs: wStart - 86_400_000 * 3, updatedAtMs: wStart + 5000, header: null },
+        { id: 'flat-sub', title: 'sub', kind: 'subagent', cwd: '/work', createdAtMs: wStart + 1000, updatedAtMs: wStart + 5000, header: null },
+      ]),
+      readMessages: async () => ([
+        { role: 'user', text: '窗口内消息', timestampMs: wStart + 5000, sourceKind: null },
+        { role: 'user', text: '窗口外消息', timestampMs: wEnd + 5000, sourceKind: 'user' },
+      ]),
+    },
+    dataRoot: '/persona',
+    windowStartMs: wStart,
+    windowEndMs: wEnd,
+  })
+  assert.equal(flatCollected.sessions.length, 1)
+  assert.equal(flatCollected.sessions[0].id, 'flat-ok')
+  assert.equal(flatCollected.sessions[0].messages.length, 1)
+  assert.equal(flatCollected.stats.skippedDerived, 1)
+  // 坏事件（time: null）必须被丢弃
+  const badEvtPort = createDshSessionSourcePort({
+    sessionQuery: {
+      readSession: async () => ({
+        events: [{ type: 'user/message', time: null, data: { content: [{ type: 'text', text: 'bad' }], source: { kind: 'user' } } }],
+      }),
+    },
+  })
+  assert.deepEqual(await badEvtPort.readMessages('x', { limit: 0 }), [])
 })
 
 test('A2b.4 ChannelDeliveryPort: 投递 fail-soft、原子状态持久化与防路径穿越校验', async () => {
   const dir = mkTmp('arupa-a2b-channel-')
   try {
     const delivered = []
-    const rootAgent = { followup: async (text, meta) => { delivered.push({ text, meta }) } }
+    const rootAgent = { followup: async (msg) => { delivered.push(msg) } }
     const port = createDshChannelDeliveryPort({ agents: { roots: () => [rootAgent] } }, { stateDir: dir })
 
     assert.deepEqual(await port.deliver({ text: '   ' }), { delivered: false, reason: 'empty-text' })
-    assert.deepEqual(await port.deliver({ text: '你好', meta: { tag: 't' } }), { delivered: true })
-    assert.deepEqual(delivered, [{ text: '你好', meta: { tag: 't' } }])
+    const delRes = await port.deliver({
+      text: '你好',
+      meta: { id: 'manas-proactive-1', source: { kind: 'manas-proactive', form: 'notice', summary: '助手主动搭讪' } },
+    })
+    assert.equal(delRes.delivered, true)
+    assert.equal(delRes.id, 'manas-proactive-1')
+    // P1-3 真实 DSH UserMessage 契约断言
+    assert.deepEqual(delivered, [{
+      id: 'manas-proactive-1',
+      role: 'user',
+      content: [{ type: 'text', text: '你好' }],
+      source: { kind: 'manas-proactive', form: 'notice', summary: '助手主动搭讪' },
+    }])
+
+    // TurnGate 门禁：peer_bot / handoff / 非法 gate 必须拒绝投递；调用级 owner gate 不得覆写端口级受限 gate
+    for (const deniedGate of [
+      createStaticTurnGate({ role: 'peer_bot' }),
+      createStaticTurnGate({ role: 'handoff' }),
+      createStaticTurnGate({ role: 'admin' }),
+    ]) {
+      assert.deepEqual(
+        await port.deliver({ text: 'blocked', turnGate: deniedGate }),
+        { delivered: false, reason: 'permission-denied' },
+      )
+    }
+    const restrictedPort = createDshChannelDeliveryPort(
+      { agents: { roots: () => [rootAgent] } },
+      { turnGate: createStaticTurnGate({ role: 'peer_bot' }) },
+    )
+    assert.deepEqual(
+      await restrictedPort.deliver({ text: 'override-attempt', turnGate: createStaticTurnGate({ role: 'owner' }) }),
+      { delivered: false, reason: 'permission-denied' },
+    )
+    // message 直通对象必须满足 DSH UserMessage 契约（id / role==='user' / ContentBlock[] / source.kind）
+    assert.deepEqual(
+      await port.deliver({ message: { id: 'm1', role: 'user', content: 'plain-string', source: { kind: 'manas-proactive' } } }),
+      { delivered: false, reason: 'empty-text' },
+    )
+    assert.deepEqual(
+      await port.deliver({ message: { id: '', role: 'user', content: [{ type: 'text', text: 'x' }], source: { kind: 'manas-proactive' } } }),
+      { delivered: false, reason: 'invalid-message' },
+    )
+    assert.deepEqual(
+      await port.deliver({ message: { id: 'm2', role: 'assistant', content: [{ type: 'text', text: 'x' }], source: { kind: 'manas-proactive' } } }),
+      { delivered: false, reason: 'invalid-message' },
+    )
+    assert.equal(delivered.length, 1)
 
     const noTargetPort = createDshChannelDeliveryPort({})
     assert.deepEqual(await noTargetPort.deliver({ text: '你好' }), { delivered: false, reason: 'no-target' })
@@ -355,15 +548,64 @@ test('A2b.5 ToolRegistryPort: DSH 异常隔离注册与纯内存注册表', asyn
   assert.deepEqual(dshPort.register({ name: 'bad name', handler: () => {} }), { registered: false, reason: 'invalid-tool-name' })
   assert.deepEqual(dshPort.register({ name: 'no_fn' }), { registered: false, reason: 'missing-handler' })
   assert.equal(dshPort.register({ name: 'boom_tool', handler: () => {} }).registered, false)
+  const testRender = (_args, value) => [{ type: 'text', text: value.text }]
+  const outputDef = { schema: { type: 'object', required: ['text'] }, render: testRender }
   const ok = dshPort.register({
     name: 'echo_tool',
     description: 'echo',
     inputSchema: { type: 'object' },
+    output: outputDef,
     handler: async (args) => ({ echo: args }),
   })
   assert.equal(ok.registered, true)
   assert.equal(registered.length, 1)
   assert.equal(registered[0].name, 'echo_tool')
+  // P1-3 真实 DSH output: { schema, render } 必须原样透传
+  assert.deepEqual(registered[0].output, outputDef)
+  assert.equal(registered[0].output.render, testRender)
+  assert.equal(dshPort.register({ name: 'bad_output', inputSchema: { type: 'object' }, output: 'bad', handler: () => {} }).reason, 'invalid-output')
+
+  // 验证生产 lib/memory/tools.js 真实经由 ToolRegistryPort 注册全部 4 个工具并支持可选 TurnGatePort
+  const memToolsReg = createMemoryToolRegistry()
+  mountFactMemoryTools(
+    { systemPrompt: { section: () => () => {} } },
+    () => null,
+    null,
+    null,
+    { toolRegistry: memToolsReg, turnGate: createStaticTurnGate({ role: 'peer_bot' }) },
+  )
+  assert.deepEqual(
+    memToolsReg.list().map((t) => t.name),
+    ['recall_memory', 'memory_get', 'memory_remember', 'memory_revise'],
+  )
+  assert.equal(memToolsReg.get('recall_memory').output.schema.type, 'object')
+  assert.equal(typeof memToolsReg.get('recall_memory').output.render, 'function')
+  await assert.rejects(() => memToolsReg.invoke('recall_memory', { query: 'x' }), (e) => e.code === PERMISSION_DENIED_CODE)
+  await assert.rejects(() => memToolsReg.invoke('memory_remember', {}), (e) => e.code === PERMISSION_DENIED_CODE)
+
+  // R2 回归：缺 scope.tools 时非异常失败（registry-unavailable）仍须记 error 日志
+  const logDir = mkTmp('arupa-a2b-toollog-')
+  try {
+    const regLog = join(logDir, 'tools.log')
+    mountFactMemoryTools({ systemPrompt: { section: () => () => {} } }, () => null, null, regLog)
+    const logged = readFileSync(regLog, 'utf8')
+    assert.ok(logged.includes('fact-memory-tool-register'))
+    assert.ok(logged.includes('registry-unavailable'))
+  } finally {
+    rmSync(logDir, { recursive: true, force: true })
+  }
+
+  // 验证 5 个生产模块均已真实引用 ports/index.js
+  for (const prodRel of [
+    'lib/memory/tools.js',
+    'lib/proactive/index.js',
+    'lib/proactive/llm.js',
+    'lib/ingest/sessions.js',
+    'lib/index.js',
+  ]) {
+    const src = readFileSync(join(ROOT, prodRel), 'utf8')
+    assert.ok(src.includes("ports/index.js'"), `${prodRel} 应真实接入 ports/index.js`)
+  }
 
   const mem = createMemoryToolRegistry()
   const reg1 = mem.register({ name: 'add', description: 'add numbers', inputSchema: { type: 'object' }, handler: (a) => a.x + a.y })
