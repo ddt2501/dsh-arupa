@@ -108,7 +108,7 @@
   ],
   "notes": [
     "本 REGISTRY 是 phase 定义的唯一真相源（phase / cron / time_zone / title / promptFile）。加/改 phase = 改本文件 + 对应 prompt，不改代码。",
-    "phase 按 `phase` 名键控（ingest / wiki / lint / reflect）；`id` 恒为 null——旧 schedule-<uuid> 是 DSH schedule 注册路径的产物，2026-11-28 起废弃，不再回填。",
+    "phase 按 `phase` 名键控（当前活跃 3 phase：ingest / wiki / lint；历史 reflect 已于 V3.0 A1b 退役见 removedPhases）；`id` 恒为 null——旧 schedule-<uuid> 是 DSH schedule 注册路径的产物，2026-11-28 起废弃，不再回填。",
     "默认执行路径 = 插件自带 phase 服务（lib/phases/service.js：headless 子进程，静默、无审批，phase-runs.json / phase-logs 可审计），phases.enabled=true 时启用。",
     "DSH schedule 注册（lib/memory-system.js mount）只是 phases.enabled=false 的回退路径，保留不删；phase 服务启用时会自动清掉旧 schedule 任务，两条路不同时跑。",
     "phaseModel.custom 仅对 schedule 回退路径有效（agent/created + 会话标题前缀匹配）；headless 子进程不经过宿主 agent/created，custom 对其无效。",

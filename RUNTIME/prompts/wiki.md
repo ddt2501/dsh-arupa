@@ -126,8 +126,7 @@ CLI 旗标（--min-importance 等）仍最高优先。反复被用到且沉淀�
 
 ### 与 manas 的关系
 
-reflect 的输入 #2（wiki 当前主题）读的就是这些页 ⇒ 记忆经 wiki 抽象后**自动**进入
-manas 的材料链，不需要 reflect 直接读 SQLite。
+这些 Wiki 页直接作为 V3.0 零 LLM 几何种子流形与 5 天几何沉淀（`manas-latent`）的输入源，不再经由旧版 LLM `reflect` 任务直接读 SQLite。
 
 ## 跳过
 

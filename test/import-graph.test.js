@@ -184,7 +184,8 @@ test('各域 facade 公开入口齐全（wiring 与跨域调用只经 facade）'
     // C2 续做（2026-11-29）：ingest 宿主内管线域 facade（reflect 已在 V3.0 A1b 退役）
     'ingest/index.js': ['runIngestPipeline', 'mountIngestInHost', 'collectDayConversations', 'buildIngestPrompt', 'parseIngestJson', 'renderRawReport'],
     'persona/index.js': ['generatePersonaFiles', 'hasPersonaContent', 'mountPersonaPrompt', 'classifyPersonaDir', 'listPersonas', 'resolveActivePersona', 'writeOrigin'],
-    'latent/index.js': ['LATENT_DIM', 'foldFieldSpectrum', 'compileSeedManifold', 'projectTurnOntoSeeds', 'createInitialLatentState', 'stepLatentState', 'projectLatentSnapshot', 'LatentMemoryRetriever'],
+    'latent/index.js': ['LATENT_DIM', 'foldFieldSpectrum', 'compileSeedManifold', 'projectTurnOntoSeeds', 'createInitialLatentState', 'stepLatentState', 'projectLatentSnapshot', 'renderCollapseProse', 'LatentMemoryRetriever'],
+    'ports/index.js': ['createTurnGate', 'assertOwnerTurn', 'assertMemoryReadAllowed', 'assertMemoryWriteAllowed', 'PERMISSION_DENIED_CODE', 'createDshLlmPort', 'createDshSessionSourcePort', 'createDshChannelDeliveryPort', 'createDshToolRegistryPort', 'createMemoryToolRegistry'],
   }
   for (const [rel, names] of Object.entries(expect)) {
     const mod = await import(pathToFileURL(join(LIB, rel)).href)
