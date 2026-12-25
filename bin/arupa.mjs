@@ -5,6 +5,8 @@
  * 子命令：
  *   arupa migrate ...         透传至 bin/arupa-migrate.mjs（原地升级 / 回滚 / --from-dsh 克隆）
  *   arupa mcp ...             透传至 bin/arupa-mcp.mjs（Stdio / Streamable HTTP MCP 服务）
+ *   arupa deploy ...          部署 AGY 原生插件（global / workspace，共享外置 dataRoot）
+ *   arupa turn-step ...       执行单轮潜态步进并返回脱敏瞬态后缀
  *   arupa health [--data-root <path>] [--no-jepa] [--jepa-dir <path>] [--json]
  *   arupa jepa-status [--jepa-dir <path>] [--json]
  *   arupa --version | --help
@@ -16,6 +18,7 @@ import { fileURLToPath } from 'node:url'
 import { resolve, dirname, join } from 'node:path'
 import { createArupaMcpCore } from '../lib/mcp/index.js'
 import { resolveJepaRuntimeDir, createPragmaticEncoderPort, createStaticTurnGate } from '../lib/ports/core.js'
+import { arupaTurnStep, deployAgyPlugin, resolveAgyTurnGate } from '../lib/agy/index.js'
 
 const BIN_DIR = dirname(fileURLToPath(import.meta.url))
 const PKG_ROOT = resolve(BIN_DIR, '..')
@@ -28,7 +31,7 @@ function readVersion() {
   }
 }
 
-function parseSimpleArgs(argv) {
+function parseFlags(argv, boolAllow, valueAllow) {
   const flags = new Set()
   const values = {}
   for (let i = 0; i < argv.length; i++) {
@@ -36,12 +39,12 @@ function parseSimpleArgs(argv) {
     if (!arg.startsWith('--')) throw new Error(`Unexpected argument: ${arg}`)
     const eq = arg.indexOf('=')
     const name = eq >= 0 ? arg.slice(2, eq) : arg.slice(2)
-    if (name === 'json' || name === 'no-jepa' || name === 'help') {
+    if (boolAllow.has(name)) {
       if (eq >= 0) throw new Error(`Flag --${name} does not accept a value`)
       flags.add(name)
       continue
     }
-    if (name !== 'data-root' && name !== 'jepa-dir') throw new Error(`Unknown flag: --${name}`)
+    if (!valueAllow.has(name)) throw new Error(`Unknown flag: --${name}`)
     const val = eq >= 0 ? arg.slice(eq + 1) : argv[++i]
     if (!val || !val.trim() || val.startsWith('--')) throw new Error(`Missing value for --${name}`)
     if (Object.hasOwn(values, name)) throw new Error(`Duplicate flag: --${name}`)
@@ -50,12 +53,18 @@ function parseSimpleArgs(argv) {
   return { flags, values }
 }
 
+function parseSimpleArgs(argv) {
+  return parseFlags(argv, new Set(['json', 'no-jepa', 'help']), new Set(['data-root', 'jepa-dir']))
+}
+
 function printHelp() {
   console.log(`arupa v${readVersion()} — Arupa 3.0 (Pharos) Unified CLI`)
   console.log('')
   console.log('Commands:')
   console.log('  migrate ...        Zero-loss v2->v3 layout migration, rollback & --from-dsh clone')
   console.log('  mcp ...            Zero-dependency MCP server (--stdio / --http)')
+  console.log('  deploy             Deploy native AGY plugin (--target agy --scope global|workspace --data-root)')
+  console.log('  turn-step          Step latent state once and emit sanitized suffix (--data-root --text)')
   console.log('  health             Sanitized health & degraded-mode check (--data-root, --json)')
   console.log('  jepa-status        Check shared JEPA sidecar runtime status (--jepa-dir, --json)')
   console.log('  --version          Print package version')
@@ -82,6 +91,57 @@ try {
     const script = join(BIN_DIR, 'arupa-mcp.mjs')
     const r = spawnSync(process.execPath, [script, ...rest], { stdio: 'inherit' })
     process.exit(r.status ?? 1)
+  }
+  if (cmd === 'deploy') {
+    const { flags, values } = parseFlags(
+      rest,
+      new Set(['dry-run', 'no-init', 'json', 'help']),
+      new Set(['target', 'scope', 'workspace', 'target-dir', 'data-root', 'jepa-dir']),
+    )
+    if (flags.has('help')) {
+      console.log('Usage: arupa deploy --target agy [--scope global|workspace] [--workspace <path>] [--target-dir <path>] [--data-root <path>] [--jepa-dir <path>] [--dry-run] [--no-init] [--json]')
+      process.exit(0)
+    }
+    const target = (values.target ?? 'agy').toLowerCase()
+    if (target !== 'agy') throw new Error(`Unsupported deploy target: ${target} (only 'agy' is supported)`)
+    const res = deployAgyPlugin({
+      scope: values.scope ?? 'global',
+      workspaceDir: values.workspace,
+      targetDir: values['target-dir'],
+      dataRoot: values['data-root'],
+      jepaDir: values['jepa-dir'],
+      dryRun: flags.has('dry-run'),
+      initDataRoot: !flags.has('no-init'),
+    })
+    if (flags.has('json')) console.log(JSON.stringify(res, null, 2))
+    else console.log(`[arupa deploy] ok=${res.ok} dryRun=${res.dryRun} scope=${res.scope} pluginDir=${res.pluginDir} dataRoot=${res.dataRoot} jepaMode=${res.jepa.mode}`)
+    process.exit(0)
+  }
+  if (cmd === 'turn-step') {
+    const { flags, values } = parseFlags(
+      rest,
+      new Set(['json', 'help']),
+      new Set(['data-root', 'text', 'conv-id', 'step', 'turn-key']),
+    )
+    if (flags.has('help')) {
+      console.log('Usage: arupa turn-step --data-root <path> --text <msg> [--conv-id <id>] [--step <n>] [--turn-key <key>] [--json]')
+      process.exit(0)
+    }
+    if (!values.text) throw new Error('Missing required --text')
+    const stepIdx = values.step !== undefined ? Number(values.step) : undefined
+    if (stepIdx !== undefined && !Number.isInteger(stepIdx)) throw new Error(`Invalid --step: ${values.step}`)
+    const envGate = resolveAgyTurnGate(process.env)
+    const res = await arupaTurnStep({
+      dataRoot: values['data-root'],
+      turnGate: envGate.turnGate,
+      userText: values.text,
+      conversationId: values['conv-id'],
+      stepIdx,
+      turnKey: values['turn-key'],
+    })
+    if (flags.has('json')) console.log(JSON.stringify(res, null, 2))
+    else console.log(res.suffix || `[arupa turn-step] turnCount=${res.turnCount} skipped=${res.skipped}`)
+    process.exit(0)
   }
   if (cmd === 'health') {
     const { flags, values } = parseSimpleArgs(rest)

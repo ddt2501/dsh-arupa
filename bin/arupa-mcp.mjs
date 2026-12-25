@@ -25,6 +25,7 @@ import {
   MIN_TOKEN_LENGTH,
 } from '../lib/mcp/index.js'
 import { createStaticTurnGate, createPragmaticEncoderPort, TURN_GATE_ROLES } from '../lib/ports/core.js'
+import { resolveAgyDataRoot, resolveAgyTurnGate } from '../lib/agy/index.js'
 
 const BOOL_FLAGS = new Set(['stdio', 'http', 'no-jepa', 'help'])
 const VALUE_FLAGS = new Set(['data-root', 'host', 'port', 'role', 'jepa-dir', 'token-env', 'token-file', 'assistant', 'user'])
@@ -149,9 +150,15 @@ try {
   if (useHttp && flags.has('stdio')) {
     throw new Error('Flags --stdio and --http are mutually exclusive')
   }
-  const role = values.role ?? 'owner'
-  if (!ALLOWED_ROLES.has(role)) {
-    throw new Error(`Invalid --role: ${role} (allowed: ${[...ALLOWED_ROLES].join(', ')})`)
+  let turnGate
+  if (values.role !== undefined) {
+    if (!ALLOWED_ROLES.has(values.role)) {
+      throw new Error(`Invalid --role: ${values.role} (allowed: ${[...ALLOWED_ROLES].join(', ')})`)
+    }
+    turnGate = createStaticTurnGate({ role: values.role, source: 'mcp-cli' })
+  } else {
+    // Respect ARUPA_TURN_ROLE / ARUPA_DISABLED env gate (defaults to local 'owner' when unset; invalid fails closed)
+    turnGate = resolveAgyTurnGate(process.env).turnGate
   }
 
   let httpOpts = null
@@ -186,13 +193,15 @@ try {
     httpOpts = { host, port, token }
   }
 
-  const turnGate = createStaticTurnGate({ role, source: 'mcp-cli' })
+  const resolvedDataRoot = values['data-root']
+    ? values['data-root']
+    : (process.env.ARUPA_DATA_ROOT ? resolveAgyDataRoot({}, process.env) : undefined)
   const pragmaticEncoder = createPragmaticEncoderPort({
     enabled: !flags.has('no-jepa'),
     ...(values['jepa-dir'] ? { runtimeDir: values['jepa-dir'] } : {}),
   })
   const core = createArupaMcpCore({
-    dataRoot: values['data-root'],
+    dataRoot: resolvedDataRoot,
     assistantName: values.assistant,
     userName: values.user,
     turnGate,

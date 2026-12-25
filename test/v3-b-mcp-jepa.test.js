@@ -517,7 +517,7 @@ test('B5: Stdio JSON-RPC 2.0 端到端、损坏 SQLite 无损降级与 bin/ CLI 
     core.dispose()
     assert.equal(lines.length, 3)
     assert.equal(lines[0].result.protocolVersion, MCP_PROTOCOL_VERSION)
-    assert.equal(lines[1].result.tools.length, 6)
+    assert.equal(lines[1].result.tools.length, 7)
     assert.deepEqual(lines[2].result, {})
 
     // 2) Corrupt SQLite degrades gracefully without crashing
