@@ -10,6 +10,7 @@
     "./client": "./lib/client.js",
     "./core": "./lib/core.js",
     "./mcp": "./lib/mcp/index.js",
+    "./agy": "./lib/agy/index.js",
     "./icon": "./assets/icon.svg",
     "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json"
@@ -56,8 +57,8 @@
     "test:baseline": "node scripts/check-baseline.mjs"
   },
   "testBaseline": {
-    "tests": 660,
-    "pass": 660,
+    "tests": 668,
+    "pass": 668,
     "failures": [],
     "failureReasons": {}
   },

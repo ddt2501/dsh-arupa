@@ -187,6 +187,7 @@ test('各域 facade 公开入口齐全（wiring 与跨域调用只经 facade）'
     'latent/index.js': ['LATENT_DIM', 'foldFieldSpectrum', 'compileSeedManifold', 'projectTurnOntoSeeds', 'createInitialLatentState', 'stepLatentState', 'projectLatentSnapshot', 'renderCollapseProse', 'LatentMemoryRetriever'],
     'ports/index.js': ['createTurnGate', 'assertOwnerTurn', 'assertMemoryReadAllowed', 'assertMemoryWriteAllowed', 'PERMISSION_DENIED_CODE', 'createDshLlmPort', 'createDshSessionSourcePort', 'createDshChannelDeliveryPort', 'createDshToolRegistryPort', 'createMemoryToolRegistry', 'createPragmaticEncoderPort', 'createNoopPragmaticEncoder', 'resolveJepaRuntimeDir', 'extractIntrinsic13', 'fuseM3AndPragmaticScores'],
     'mcp/index.js': ['MCP_PROTOCOL_VERSION', 'isLoopbackHost', 'generateAuthToken', 'verifyBearerToken', 'validateHttpRequest', 'createArupaMcpCore', 'createJsonRpcDispatcher', 'startStdioServer', 'startHttpServer'],
+    'agy/index.js': ['withArupaWriterLock', 'readHookCursor', 'recordHookTurnKey', 'resolveAgyTurnGate', 'resolveAgyDataRoot', 'detectClientSurface', 'arupaTurnStep', 'handleSessionStart', 'handlePreInvocation', 'handleStop', 'buildObserveUserMarkdown', 'deployAgyPlugin'],
   }
   for (const [rel, names] of Object.entries(expect)) {
     const mod = await import(pathToFileURL(join(LIB, rel)).href)
@@ -224,7 +225,7 @@ test('core 共享底座导出完整且 V3.0 A1b 退役路径不得复活', async
 
 test('V3.0-B 宿主无关护栏：core / mcp / latent / pragmatic-encoder 传递闭包零 DSH / Cordis 依赖', () => {
   const forbiddenTargets = new Set(['index.js', 'client.js', 'agent-utils.js', 'memory-system.js', 'config.js'])
-  const entryRoots = ['core.js', 'mcp/index.js', 'ports/core.js', 'memory/core.js', 'latent/index.js', 'ports/pragmatic-encoder.js']
+  const entryRoots = ['core.js', 'mcp/index.js', 'agy/index.js', 'ports/core.js', 'memory/core.js', 'latent/index.js', 'ports/pragmatic-encoder.js']
   const visited = new Set()
   const queue = [...entryRoots]
   const violations = []
