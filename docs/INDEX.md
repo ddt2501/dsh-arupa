@@ -34,13 +34,7 @@
 | `arupa-banner.svg` · `arupa-architecture.png` · `arupa-v23-pulsar-card.png` | 视觉资产 | 现役品牌版头、架构全景图与理念卡片（3.0-D 按 7 面同步规范重渲染） |
 | **`ARUPA-3.0-USER-GUIDE.pdf`** | **规划中（3.0-D 发版后）** | **带实机截图与原理图解的 V3.0 详细 PDF 用户指南**（待正式版界面与 CLI 定型后撰写） |
 
-### 暂留的 V1 历史兼容参考（受 `RUNTIME/prompts/` 与单测强绑定）
-
-> 以下 3 份文档已加「V1 历史兼容参考」横幅，待 **Phase 3.0-A3 / 3.0-B** 完成 1 核 3 域与新 prompt 迁移后统一移入 `archive/docs/`：
-
-- [LLM_WIKI_DSH.md](LLM_WIKI_DSH.md)
-- [PLAN-P1-P2-P3-IMPLEMENTATION.md](PLAN-P1-P2-P3-IMPLEMENTATION.md)
-- [WikiMeta-Schema.md](WikiMeta-Schema.md)
+> 原 3 份 V1 历史兼容参考文档（`LLM_WIKI_DSH.md`、`PLAN-P1-P2-P3-IMPLEMENTATION.md`、`WikiMeta-Schema.md`）已于 **Phase 3.0-A3** 解除全部强绑定并归档至本地 `archive/docs/`（不随公开仓与发布包分发）。
 
 ---
 
@@ -57,7 +51,7 @@
 
 | 目录 | 数量 | 内容 |
 | --- | ---: | --- |
-| `archive/docs/` | 20 文件 | 历代退役设计稿、施工单、内部研发复盘与阶段交接手记 |
+| `archive/docs/` | 23 文件 | 历代退役设计稿、施工单、V1 兼容参考（3.0-A3 迁入 3 份）、内部研发复盘与阶段交接手记 |
 | `archive/benchmarks/` | 8 脚本 + 1 实证归档集 | V2.2 / V2.3 合成消融基准脚本，以及 V3.0 Pharos（Study II Stage II-2 + Arupa-JEPA E0–E5.2）汇总统计、复现脚本与离线产物 SHA-256 封存清单（索引见 [EXPERIMENTS-LEDGER.md](EXPERIMENTS-LEDGER.md) §6 / §11） |
 | `archive/legacy-scripts/` | 17 文件 | 自 `RUNTIME/scripts/` 迁出的早期独立手工测试脚本（保留冒烟覆盖，不随生产包发布） |
 | `archive/python-legacy/` | 14 文件 | 最早期 Python 住相 / 末那识原型 |

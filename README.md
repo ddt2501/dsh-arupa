@@ -69,4 +69,4 @@ node RUNTIME/scripts/check-update.mjs --json
 - **V3.0 架构与先行研究（星炬 / Pharos）**：[架构蓝图](docs/PLAN-V3.0-PHAROS-ARCHITECTURE.md) · [先行研究](docs/RESEARCH-V3.0-PHAROS-PRELIMINARY.md) · [哲学与数学深研](docs/RESEARCH-V3.0-PHILOSOPHY-AND-MATH.md)
 - **演化编年史与实验总账**：[编年史](docs/CHRONICLE.md) · [实验总账与负结果墓碑](docs/EXPERIMENTS-LEDGER.md)
 - **更新日志**：[CHANGELOG.md](CHANGELOG.md)
-- **专题参考**：[Wiki 元数据规范](docs/WikiMeta-Schema.md) · [隔离安装说明](docs/INSTALL-ISOLATION.md)
+- **专题参考**：[隔离安装说明](docs/INSTALL-ISOLATION.md) · [更新与升级清单](docs/UPDATE.md)

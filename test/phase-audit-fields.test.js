@@ -273,5 +273,5 @@ test('F6 时间基: 三份活跃 prompt 的 LLM 写产物时间戳强制带 +08:
   const wikiMd = readFileSync(join(PACKAGE_ROOT, 'RUNTIME', 'prompts', 'wiki.md'), 'utf8')
   assert.ok(wikiMd.includes('## [YYYY-MM-DD HH:MM+08:00] wiki'), 'wiki LOGS 段标题带偏移')
   assert.ok(!wikiMd.includes('../../../DESIGN/WikiMeta-Schema.md'), 'wiki 不应再有 DESIGN 相对链接')
-  assert.ok(wikiMd.includes('{PKG}\\docs\\WikiMeta-Schema.md'), 'WikiMeta-Schema 指向包 docs/')
+  assert.ok(wikiMd.includes('{PKG}\\docs\\PLAN-V3.0-PHAROS-ARCHITECTURE.md'), 'wiki 协议指向现役包 docs/PLAN-V3.0-PHAROS-ARCHITECTURE.md')
 })

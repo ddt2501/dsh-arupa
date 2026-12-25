@@ -205,9 +205,9 @@ test('F2: {PKG} 展开成包内存在的路径，且不会被改写成 dataRoot 
 
 test('F2: 各 phase 的关键机制路径（docs / scripts / manas 协议）都指向包根', () => {
   const expected = {
-    wiki: ['docs\\LLM_WIKI_DSH.md', 'RUNTIME\\scripts\\memory-export.mjs'],
-    lint: ['docs\\PLAN-P1-P2-P3-IMPLEMENTATION.md', 'docs\\WikiMeta-Schema.md', 'RUNTIME\\scripts\\memory-decay.mjs'],
-    ingest: ['docs\\LLM_WIKI_DSH.md'],
+    wiki: ['docs\\PLAN-V3.0-PHAROS-ARCHITECTURE.md', 'RUNTIME\\scripts\\memory-export.mjs'],
+    lint: ['docs\\PLAN-V3.0-PHAROS-ARCHITECTURE.md', 'RUNTIME\\scripts\\memory-decay.mjs'],
+    ingest: ['docs\\PLAN-V3.0-PHAROS-ARCHITECTURE.md'],
   }
   for (const [name, rels] of Object.entries(expected)) {
     const task = taskOf(PHASE[name], PATHS, CFG)

@@ -1,7 +1,7 @@
 # Wiki Phase Prompt 模板
 
 > 每周日 22:00 跑（cron `0 22 * * 0`，按 REGISTRY.time_zone 墙钟判定）——把本周 7 份 daily 摘要提炼进 `VAULT/0N-XXX/` 页面。
-> 完整协议：`{PKG}\docs\LLM_WIKI_DSH.md` §5.2。
+> 现役架构与目录约定：`{PKG}\docs\PLAN-V3.0-PHAROS-ARCHITECTURE.md` §5.4（原 V1 文档已于 3.0-A3 退役归档）。
 >
 > **时间基（item7）**：触发头 `ISO 时间戳` 占位符 = UTC 瞬时（带 Z，机器口径）；
 > `08-LOGS` 段标题等人类日历墙钟一律宿主本地 + 偏移（`YYYY-MM-DD HH:MM+08:00`，见正文）。
@@ -14,7 +14,7 @@
 
 你的身份：{ASSISTANT}，DSH 守护。
 当前 phase：**Wiki（周提炼）**。
-完整协议：`{PKG}\docs\LLM_WIKI_DSH.md` §5.2。
+现役架构与目录约定：`{PKG}\docs\PLAN-V3.0-PHAROS-ARCHITECTURE.md` §5.4。
 
 ## 读什么（按顺序）
 
@@ -85,7 +85,7 @@
 - `#gene:平等-被尊重-不容忍贬低` — 平等关系中需要尊重
 - `#gene:信任-安全感-验证后才给` — 信任需要先验证
 
-**注意**：`断言` 是冲突检测的比对单位——写法见 `{PKG}\docs\WikiMeta-Schema.md` §1.3。一条断言一个可验证事实，主谓完整，≤ 8 条/页。
+**注意**：`断言` 是冲突检测的比对单位——一条断言一个可验证事实，主谓完整，≤ 8 条/页（详见现役蓝图 `{PKG}\docs\PLAN-V3.0-PHAROS-ARCHITECTURE.md` §5.4）。
 
 ## 从记忆抽象（v1.1.0 · SQLite → wiki）
 
@@ -141,7 +141,7 @@ CLI 旗标（--min-importance 等）仍最高优先。反复被用到且沉淀�
 
 **新增页面**只在该分类"主题空缺"时——参考 `VAULT\07-INDEX.md` 已有清单。
 
-**新页必须带 frontmatter**（元数据规范见 `{PKG}\docs\WikiMeta-Schema.md`）：
+**新页必须带 frontmatter**（字段模板如下；V3.0 3 域约定见 `{PKG}\docs\PLAN-V3.0-PHAROS-ARCHITECTURE.md` §5.4）：
 ```yaml
 ---
 类型: wiki

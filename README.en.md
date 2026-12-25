@@ -69,4 +69,4 @@ Full architecture, verified metrics & rollback guide → [`docs/ARUPA-2.0-GUIDE.
 - **V3.0 Architecture & Research (Pharos, ZH)**: [Architecture Spec](docs/PLAN-V3.0-PHAROS-ARCHITECTURE.md) · [Preliminary Research](docs/RESEARCH-V3.0-PHAROS-PRELIMINARY.md) · [Philosophy & Math Deep Dive](docs/RESEARCH-V3.0-PHILOSOPHY-AND-MATH.md)
 - **Chronicle & Experiment Ledger (ZH)**: [Chronicle](docs/CHRONICLE.md) · [Experiments & Negative Results](docs/EXPERIMENTS-LEDGER.md)
 - **Changelog**: [CHANGELOG.md](CHANGELOG.md)
-- **Deep Dives**: [Wiki Metadata Schema](docs/WikiMeta-Schema.md) · [Install Isolation](docs/INSTALL-ISOLATION.md)
+- **Deep Dives**: [Install Isolation](docs/INSTALL-ISOLATION.md) · [Upgrade Guide](docs/UPDATE.md)
