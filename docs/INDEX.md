@@ -27,11 +27,11 @@
 | [RESEARCH-V3.0-STUDY2-PILOT.md](RESEARCH-V3.0-STUDY2-PILOT.md) | **研究二试点报告（Stage II-1）** | **跨家族黑盒 LLM 试点实测**：`Gemini Carbon → Claude Sonnet 5.5`（`416/416` 洁净调用、`uniquePrefixSha256 = 1`），Layer A 通道归因协同与 Layer B `1.21×–1.43×` 端到端传导效率 |
 | [RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md](RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md) | **V3.0 实证基石专论（结项定稿）** | **Study II 全量盲评 Shapley 归因 + Arupa-JEPA 去话题语用表征结项专论**：`5,800` 次跨家族盲评确立 `K_110 (C1+C2b)` 与 `M3` 双塔统治力（砍除 `C4/C2c/C6`）；冻结 4 出口 `SPLINCE` + 同话题硬负例 + `E1` 韵律波形残差达成零重叠 `Hit@10 = 0.3600` 与 `147.19 MB` `Selective-INT8 ONNX`（`P50 6.76 ms`，保真 `99.13%`） |
 | [RESEARCH-V2.3-PULSAR.md](RESEARCH-V2.3-PULSAR.md) | **学术报告** | V2.3 脉冲星数学推导、合成消融实验、负结果与文献引用 |
-| [ARUPA-2.0-GUIDE.md](ARUPA-2.0-GUIDE.md) | 待 3.0-D 升级 | 现役用户使用手册（V2.2/V2.3 基线） |
+| [ARUPA-2.0-GUIDE.md](ARUPA-2.0-GUIDE.md) | **现役手册（V3.0.0）** | 无相 · Arupa V3.0 星炬（Pharos）总手册（1 核 3 域、零损迁移、MCP、AGY 双端接入与 JEPA 侧载） |
 | [UPDATE.md](UPDATE.md) | 现役运维 | 通用只读更新检查脚本与 Agent 安全升级清单 |
 | [INSTALL-ISOLATION.md](INSTALL-ISOLATION.md) | 现役运维 | 开发仓与 DSH 安装目录隔离规范 |
 | [DETAIL.zh.md](DETAIL.zh.md) · [DETAIL.md](DETAIL.md) | 商店契约 | DSH 插件商店详情页（由 `test/docs-contract.test.js` 校验） |
-| `arupa-banner.svg` · `arupa-architecture.png` · `arupa-v23-pulsar-card.png` | 视觉资产 | 现役品牌版头、架构全景图与理念卡片（3.0-D 按 7 面同步规范重渲染） |
+| `arupa-banner.svg` · `arupa-architecture.png` | **视觉资产（Pharos）** | V3.0 星炬正式版品牌版头与 3200×2080 架构全景图（`arupa-v23-pulsar-card.png` 仅作 V2.3 历史留档） |
 | **`ARUPA-3.0-USER-GUIDE.pdf`** | **规划中（3.0-D 发版后）** | **带实机截图与原理图解的 V3.0 详细 PDF 用户指南**（待正式版界面与 CLI 定型后撰写） |
 
 > 原 3 份 V1 历史兼容参考文档（`LLM_WIKI_DSH.md`、`PLAN-P1-P2-P3-IMPLEMENTATION.md`、`WikiMeta-Schema.md`）已于 **Phase 3.0-A3** 解除全部强绑定并归档至本地 `archive/docs/`（不随公开仓与发布包分发）。

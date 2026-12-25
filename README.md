@@ -1,62 +1,76 @@
-![无相 · Arupa V2.3 — 脉冲星 / Pulsar](docs/arupa-banner.svg)
+![无相 · Arupa V3.0 — 星炬 / Pharos](docs/arupa-banner.svg)
 
 # 无相 · Arupa
 
 中文 · [English](README.en.md) · [Latest Release](https://github.com/ddt2501/dsh-arupa/releases/latest) · MIT · [GitHub](https://github.com/ddt2501/dsh-arupa) · [Gitee](https://gitee.com/hamapiface/dsh-arupa)
 
 > 「凡有所相，皆为虚妄。」——《瑜伽师地论》：一切法离言自性。  
-> 用 **1024 维无模型潜态流形（0 显存）** 替代三千字提示词扮演，让 AI 人格凭真实记忆自然显影。
+> 用 **1024 维潜态流形（0 显存）** 与 **一核多壳跨生态架构** 替代三千字提示词扮演，让同一人格在 DSH、AGY 与任意 MCP 宿主间凭真实记忆自然显影。
 
 ---
 
-## 安装
+## 安装与多生态接入
 
-### 方式一：复制给你的 Agent（推荐，Desktop / Web 通用）
+### 1. DSH 插件端（Desktop / Web 通用）
+
+复制给你的 Agent（推荐）：
 
 > 帮我把 https://github.com/ddt2501/dsh-arupa 装到我正在用的 DSH。先检查是否已有旧版 `dsh-doubao-memory`（如有，保留现有人格目录与手写文件原地升级）；装好后告诉我实际版本与 profile，重启由我自己操作。
 
-### 方式二：一行命令安装（CLI `web` / `tui` profile）
+或一行命令安装（CLI `web` / `tui` profile，要求 Node >= 22.19.0 且 pnpm 在 PATH 中）：
 
 ```powershell
-# 要求 Node >= 22.19.0 且 pnpm 在 PATH 中
 dsh plugin --profile web add github:ddt2501/dsh-arupa
 ```
 
-> **Desktop 桌面版**：独立 `dsh` CLI 不直接管理 Electron `desktop` profile。请在桌面端「插件 → 添加插件」填入仓库地址，或直接把上方提示词发给本机 Agent。
-
-### 检查更新（通用只读，任意 Agent 适用）
+### 2. AGY Desktop + CLI 原生插件（共享外置人格库）
 
 ```powershell
-node RUNTIME/scripts/check-update.mjs --json
+# 一键部署到 ~/.gemini/config/plugins/arupa/（Desktop 与 CLI 共用插件，读写同一外置 dataRoot）
+arupa deploy --target agy --scope global --data-root ~/.arupa/personas/default
+
+# 可选：从既有 DSH 人格库无损克隆一份独立 AGY 人格库（绝不修改原 DSH 目录）
+arupa migrate --from-dsh <dshDataRoot> --to ~/.arupa/personas/default --apply
 ```
 
-默认优先查询 GitHub Releases，失败或超时自动回退 Gitee；零外部依赖、纯只读、不改动人格记忆文件。完整升级清单与可复制的 Agent 升级提示词见 [docs/UPDATE.md](docs/UPDATE.md)。
+### 3. 任意支持 MCP 的宿主（零外部依赖）
 
-### 装完 30 秒上手
+```powershell
+# Stdio 模式（默认读取 ARUPA_TURN_ROLE / ARUPA_DISABLED 权限闸门）
+arupa mcp --stdio --data-root ~/.arupa/personas/default
 
-1. 在 DSH 插件页启用 `doubao-memory/arupa`（兼容老版本 ID，零迁移成本）；
-2. 打开设置页 → 展开「人格详细设定」→ 填称呼、名字、一句话定位并保存（自动生成 `IDENTITY/CORE.md`、`VAULT/` 初始种子并点亮 1024D 星环）；
-3. 已有手写人格文件**不会被覆盖**；默认 `shadow` 伴跑，随时可热切 `active`。
+# Streamable HTTP (2025-03-26) 回环模式（强制要求 --token-env 或 --token-file）
+arupa mcp --http --port 3847 --data-root ~/.arupa/personas/default --token-file ~/.arupa/mcp.token
+```
+
+### 4. V2 → V3 零损迁移 & 检查更新
+
+```powershell
+arupa migrate --data-root <path> --dry-run    # 只读预览
+arupa migrate --data-root <path> --apply      # 整包备份 + 原子切换 WIKI/ 三域
+arupa migrate --data-root <path> --rollback <archiveName>
+node RUNTIME/scripts/check-update.mjs --json  # 通用只读更新检查
+```
+
+完整升级清单见 [docs/UPDATE.md](docs/UPDATE.md)。
 
 ---
 
 ## 核心原理
 
-![无相 · Arupa V2.3 架构全景图](docs/arupa-architecture.png)
+![无相 · Arupa V3.0 架构全景图](docs/arupa-architecture.png)
 
-<p align="center">
-  <img src="docs/arupa-v23-pulsar-card.png" alt="无相 · Arupa V2.3 脉冲星理念卡片" width="680"/>
-</p>
-
-| 维度 | 传统提示词扮演 | 无相 · Arupa V2.3（脉冲星 / Pulsar） |
+| 维度 | 传统提示词扮演 | 无相 · Arupa V3.0（星炬 / Pharos） |
 |---|---|---|
-| **前缀开销** | 2,500–4,000 字设定小作文 | **~130 字 `CORE.md` 静态核（`-95.9%`）** |
-| **心境表示** | 每轮重写情绪散文 | **1024D 无模型流形 + 双势阱滞后 + Log-Euclidean Rank-8 度规（0 VRAM）** |
-| **记忆关联** | 平面关键词 / 外挂向量库 | **SQLite v4 128B 1-bit TCM 情境复现 + 纯内存 `IDF²` Term-RI 语义桥（删改即忘）** |
-| **主动开口** | 定时掷骰 / 盲目后台囤料 | **轮询无关 NHPP Cox + 双核 Hawkes + 衰减有效质量圆谐波 + 执念四态势阱** |
-| **隐私与边界** | 黑盒打分 | **本地 SQLite + 白盒 Markdown，相层永不打分，`/dev` 一键静音** |
+| **架构形态** | 绑定单一聊天框架 | **单包多入口（`.` / `./client` / `./core` / `./mcp` / `./agy`）+ 6 端口契约** |
+| **前缀开销** | 2,500–4,000 字设定小作文 | **~130 字 `IDENTITY/CORE.md` 静态核（`-95.9%`），Prefix Cache 恒等** |
+| **白盒布局** | 散落多目录易冲突 | **1 核 3 域 `WIKI/{01-SELF,02-BOND,03-INSIGHTS}` + SQLite v4 单真源 + 零损迁移** |
+| **潜态与显影** | 每轮重写情绪散文 | **1024D Predict–Update 流形 + 5 天几何沉淀 + 观测者效应透镜（0 VRAM）** |
+| **尾部增强** | 无依据塞入大量摘要 | **Study II `K_110 (C1 + C2b)` 实证减法：客观碎片 + `Q→A` 成对自示范** |
+| **语用表征** | 强依赖重型向量服务 | **可选 `PragmaticEncoderPort`（JEPA INT8 侧载 6.76ms），缺模无损回退 `M3`** |
+| **安全边界** | 黑盒打分 / 越权读取 | **跨进程单写者锁 + `ARUPA_TURN_ROLE` fail-closed + 回环 Bearer MCP** |
 
-架构详解、实测数据与回滚指南 → [`docs/ARUPA-2.0-GUIDE.md`](docs/ARUPA-2.0-GUIDE.md)
+架构详解、迁移教程与回滚指南 → [`docs/ARUPA-2.0-GUIDE.md`](docs/ARUPA-2.0-GUIDE.md)
 
 ---
 
@@ -64,9 +78,9 @@ node RUNTIME/scripts/check-update.mjs --json
 
 - **文档总目录**：[docs/INDEX.md](docs/INDEX.md)
 - **设计哲学（涂抹书写版）**：[PHILOSOPHY.md](PHILOSOPHY.md)（[English](PHILOSOPHY.en.md)）
-- **V2.2 总手册（星环 + 新星）**：[docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md)
-- **V2.3 研究报告（脉冲星 / Pulsar · 含参考文献）**：[docs/RESEARCH-V2.3-PULSAR.md](docs/RESEARCH-V2.3-PULSAR.md)
-- **V3.0 架构与先行研究（星炬 / Pharos）**：[架构蓝图](docs/PLAN-V3.0-PHAROS-ARCHITECTURE.md) · [先行研究](docs/RESEARCH-V3.0-PHAROS-PRELIMINARY.md) · [哲学与数学深研](docs/RESEARCH-V3.0-PHILOSOPHY-AND-MATH.md)
+- **V3.0 总手册（星炬 / Pharos）**：[docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md)
+- **V3.0 实证基石专论 & 架构蓝图**：[实证基石专论](docs/RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md) · [论文一（独立复现校准版）](docs/RESEARCH-V3.0-PAPER1-EMPIRICAL-VALIDATION.md) · [架构蓝图](docs/PLAN-V3.0-PHAROS-ARCHITECTURE.md) · [先行研究](docs/RESEARCH-V3.0-PHAROS-PRELIMINARY.md) · [哲学与数学深研](docs/RESEARCH-V3.0-PHILOSOPHY-AND-MATH.md)
 - **演化编年史与实验总账**：[编年史](docs/CHRONICLE.md) · [实验总账与负结果墓碑](docs/EXPERIMENTS-LEDGER.md)
+- **历史学术报告**：[V2.3 脉冲星研究报告](docs/RESEARCH-V2.3-PULSAR.md)
 - **更新日志**：[CHANGELOG.md](CHANGELOG.md)
 - **专题参考**：[隔离安装说明](docs/INSTALL-ISOLATION.md) · [更新与升级清单](docs/UPDATE.md)

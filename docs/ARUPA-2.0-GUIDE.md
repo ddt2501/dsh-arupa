@@ -1,128 +1,114 @@
-# 无相 · Arupa V2.2 总手册（新星 / Nova）
+# 无相 · Arupa V3.0 使用手册（星炬 / Pharos）
 
-> **适用版本**：`v2.2.0`（正式版 · 新星 / Nova）  
-> **核心定位**：近零上下文人格显影引擎 · 0 GPU / 0 VRAM / 0 本地模型权重 / 0 原生依赖  
-> **说明**：本文为当前架构的统一总手册（为兼容已有链接与书签，保留 `ARUPA-2.0-GUIDE.md` 文件名）；历史 1.x 与 Beta 1 时期文档已归档移出公共主页。
-
----
-
-## 1. 核心跃迁：近零上下文的人格显影
-
-![无相 · Arupa V2.2 架构全景图](arupa-architecture.png)
-
-传统方案把人格写成数千字提示词塞进每轮上下文；无相 · Arupa 改为**「一线三层」解耦架构**：
-
-1. **硬锚层 · `IDENTITY/CORE.md`（`order: 5`，静态前缀，≤ 200 字）**
-   - 只放客观锚点：名字、称呼、关系定位、最多 2 条可验证硬边界、固定反劫持锚与按需查阅路径。
-   - 不含情绪散文、不随轮次变动 → **Prefix Cache 100% 恒等**，实测较 2,649 字全文压缩 **`-95.9%`**。
-   - 若目录中不存在 `CORE.md`，自动回退至零额外文件的 4 行默认模板（逐字节兼容老用户）。
-2. **白盒记忆层 · `VAULT/` Wiki 种子 & SQLite 事实记忆**
-   - `VAULT/` 中每篇 `.md` 采用标准首行 YAML frontmatter（`断言:`），人类可读可改；
-   - SQLite 事实记忆通过 `recall_memory` / `memory_get` / `memory_remember` / `memory_revise` 工具按需存取；
-   - **即使开启 `/dev` 专注模式，上述记忆工具也 100% 放行可用**。
-3. **潜态本体层 · 1024D 无模型 VSA-MAP（`lib/latent/`，零 `node:*` / 零外部依赖）**
-   - 编码：`mix32`（Murmur3 `fmix32`）稠密双极向量（有界 LRU 4096）+ `bind / permute / bundle`；
-   - 三时间尺度：快态 `u_t`、中态 `m_t`（5 天）、慢态 `c_t`（60 天，OU 回归 + `lyapunovClamp ≤ π/3`）；
-   - 单步护栏：`slerpClamp` 信任域（`0.35 rad`，正交切向量反极点安全回退）；内存保持精确单位范数，仅落盘 `roundVec4`；
-   - 观测遥测：4D 对角卡尔曼 `state.observer`（严格只读，拒绝 `null`/`''`/`bool` 伪观测，绝不进入 Prompt）；
-   - 自适应记忆策展：`computeControlSurface().memory` 输出 `budgetScale ∈ [0.75, 1.25]`、`maxPool ∈ [48, 80]`、`windowDays ∈ {14, 60, 180}`。
+> **适用版本**：`v3.0.0`（正式版 · 星炬 / Pharos）  
+> **核心定位**：跨生态近零上下文人格记忆引擎 · 0 GPU / 0 VRAM 必选 · 单包多入口 · 零外部依赖 MCP  
+> **说明**：为兼容已有书签与外部链接，保留 `ARUPA-2.0-GUIDE.md` 文件名；内容已完整升级至 V3.0 星炬正式版。
 
 ---
 
-## 2. 潜态调度与 KV Cache 保护
+## 1. 架构全景：一核多壳，六端口解耦
 
-| 通道 | 挂载槽位 | 作用与防噪护栏 |
-|---|---|---|
-| **记忆召回重排** | `recall_memory`（`retriever='latent'`） | `probe = norm((1-w)*qVec + w*u_t)` + `p[3]` 时间性偏置；工具结果追加消息末尾，零伤缓存 |
-| **无声联想 V2** | `order: 90`（`systemPrompt.context()`） | 平滑 Lucene-IDF（`tau1=0.18` / `minHighIdf=2.0`）、停用词过滤、U 型后缀位序、**跨重启 10 轮持久化冷却** |
-| **历史自言种子** | `order: 92`（`systemPrompt.context()`） | 仅在 `hadPendingHuman` 的 `idle` 经 `agent.session.deriveMessages()` 采集，过滤冷启动自述失忆切片，MMR 去重 |
-| **主动搭讪共振** | `proactive/themes.js` | `seedResonance` 对称偏置 `[-10, +10]`；与 JitRL `baseScore` 拆离记日志，零奖励反传 |
+![无相 · Arupa V3.0 架构全景图](arupa-architecture.png)
 
-- **真实宿主时序**：监听 `agent/inbox/claimed`（兼容单条 emit 与尾随合成消息）在 `assemble` 之前预写人类 query，根治首步空渲染。
-- **Dev / 专注模式静音**：`config.latent.devMode`、`config.devMode.enabled` 或实时 `isDevMode()`（`/dev` 斜杠命令）任一为真，立即静音 `order: 90/92`，主对话保留 `recall_memory`，子代理天生 0 注入。
+无相 · Arupa 3.0 将「人格记忆内核」与具体聊天宿主彻底解耦为**单包多入口**与**六大端口契约**：
 
----
-
-## 3. V2.2（新星 / Nova）：双轨主动开口动力学与执念势阱
-
-在 V2.1「潜态显影」之上，V2.2 引入 **Arupa-Impulse** 主动开口动力学引擎（默认保持 `legacy` 关闭，按需热切换启用），由「一主一副」两条独立轨道协同驱动，彻底告别孤立的随机能量骰子与盲目后台囤料：
-
-1. **性格热力学先验（`lib/latent/temperament.js`）**
-   - 从初始人设锚点确定性编译热涨落温度 `T_0 ∈ [0.10, 0.35]` 与相干阻尼 `γ_0 ∈ [0.05, 0.35]`；
-   - 支持 `auto`（从人设推导）以及 `calm` / `balanced` / `lively` / `vivid` 四档预设，遮蔽否定前缀防止禁忌词反转。
-2. **主轨 · 退相干引力 × 随机共振（`lib/latent/impulse.js`）**
-   - 静默期连续时间指数退相干：`u_t(Δt) = slerp(u_t, m_t, 1 - exp(-γ_0 · Δt / fastTauHours))`，破解无对话时的向量静止死锁；
-   - 将「记忆峰值共振 + 余温未尽张力 + 临在/共在姿态偏置 + 性格化学势 + `T_0` 有界高斯热涨落」合成点火势能（默认阈值 `thetaImpulse = 0.50`）；
-   - `impulseEngine = 'active'` 时停用常规盲目囤料，无共振线索即安静陪伴，不硬凑话题。
-3. **副轨 · 执念势阱四态闭环（`lib/latent/obsession.js`）**
-   - 状态机：`dormant → incubating → preparing → burst → dormant`（单槽生命周期，求而不得才触发稀有筹备）；
-   - 硬护栏齐全：全局单槽、硬 TTL（`ttlDays` 默认 10 天，`3..21` 夹紧）、爆发后不应期（`refractoryDays` 默认 7 天，`1..30` 夹紧）、`unansweredCount >= 2` 强制衰减且阻断筹备；
-   - 零额外 LLM 搭车感知：回响线索通过既有后台抽取管道 `cueEcho` 字段回馈，**严禁将 `ψ`、势能分数或“执念”标签注入 Prompt**。
-4. **剧透封印 UI**
-   - 设置页内置**「窥视当前执念（可能剧透）」**封印按钮，点击前 DOM 中绝不渲染线索文本；
-   - 解封后仅展示定性阶段、脱敏客观线索与自然消散窗口，且不混入「共在手记」Markdown 导出。
-
-> **注**：当前 `v2.2.0` 仍保持 `24h` 同动机保守去重；日内多频节律（至多 3 次/天）的历史规划见 [../archive/docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md](../archive/docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md)。
+- **导出入口（`package.json` `exports`）**：
+  - `.` / `./client`：DSH 原生插件与设置页（保持既有包名与控件索引，零新增 React Hook）；
+  - `./core`：宿主无关纯内核（潜态引擎、1 核 3 域布局、零损迁移、SQLite v4、六端口）；
+  - `./mcp`：零外部依赖 MCP Server（Stdio + Streamable HTTP `2025-03-26`，7 工具 / 4 Resources / 3 Prompts）；
+  - `./agy`：AGY Desktop + CLI 原生接入域（跨进程单写者锁、`ARUPA_TURN_ROLE` 闸门、Lifecycle Hooks 与插件部署器）。
+- **统一 CLI（`bin/`）**：`arupa migrate`、`arupa mcp`、`arupa deploy`、`arupa turn-step`、`arupa health`、`arupa jepa-status`。
 
 ---
 
-## 4. 关键配置速查
+## 2. 数据布局：1 核 3 域 + SQLite 单真源
 
-| 配置键 | 默认值 | 说明 |
-|---|---|---|
-| `persona.promptMode` | `'full'` | `'full'` 完整节选 / `'core'` 极简关系事实核（优先读 `IDENTITY/CORE.md`）/ `'none'` 对照 |
-| `latent.mode` | `'shadow'` | `'off'` / `'shadow'` 伴跑观测 / `'active'` 控制面生效 |
-| `latent.suppressProseSnapshot` | `false` | `active` 下关闭每轮文字住相（零散文执行，省每轮小模型调用） |
-| `latent.associativePriming` | `false` | `order: 90` 尾部无声联想开关（实验项） |
-| `latent.selfUtteranceSeeds` | `false` | `order: 92` 尾部自言种子开关（「以行显相」） |
-| `latent.devMode` | `false` | 手动专注静音开关（与 `/dev` 顶层开关实时同步） |
-| `latent.sedimentEnabled` | `true` | 每 5 天零 LLM 几何沉淀 |
-| `factMemory.retriever` | `'lexical'` | `'lexical'` / `'latent'`（`'semantic'` 为可选静态词向量预留） |
-| `proactive.impulseEngine` | `'legacy'` | V2.2 主动点火引擎：`'legacy'` 旧能量曲线 / `'shadow'` 伴跑观测 / `'active'` 潜态引力接管 |
-| `proactive.temperamentMode` | `'auto'` | 性格热力学先验：`'auto'` / `'calm'` / `'balanced'` / `'lively'` / `'vivid'` |
-| `proactive.obsession.enabled` | `false` | 执念势阱子函数开关（仅 `impulseEngine = 'active'` 时生效） |
-| `proactive.obsession.ttlDays` | `10` | 执念硬 TTL（天，`3..21`） |
-| `proactive.obsession.refractoryDays` | `7` | 执念爆发后不应期（天，`1..30`） |
-
----
-
-## 5. 新安装「一句话起念」与存量升级/回滚
-
-### 5.1 新安装 / 新建人格
-1. 设置页展开「人格详细设定」，填写 `你的称呼`、`我的名字` 与 `一句话自我定位` 并保存；
-2. `lib/persona-genesis.js` 自动写入 `IDENTITY/CORE.md`（带 `GENERATED_MARK`）与 `VAULT/<category>/seed-*.md`（标准首行 YAML `---`），并立即编译 1024D 先验流形点亮星环；
-3. 支持可选一次性轻量 LLM JSON 拆解与超时零 LLM 规则兜底，内建脱敏、去情绪词、`realpathSync` 祖先软链逃逸防护。
-
-### 5.2 存量老用户升级前冷备
-- 备份 `<dataRoot>/RUNTIME/state/`（含 `latent-state.json`、`latent-cycle-samples.json`、`latent-self-utterances.json`、`latent-obsession.json`、`views/`）与 `<dataRoot>/RUNTIME/memory/memory.db*`。
-- 所有无 `GENERATED_MARK` 的手写 `SOUL.md` / `IDENTITY.md` / `CORE.md` 默认受保护，绝不静默覆盖（仅显式 `force: true` 时先生成毫秒级 `.bak-<ts>` 备份再写入）。
-
-### 5.3 回滚方式
-- 热回滚（无需重启）：设置页将 `latent.mode` 切回 `shadow`、`suppressProseSnapshot` 取消勾选、`persona.promptMode` 切回 `full`；如已启用 V2.2 动力学，同步将 `proactive.impulseEngine` 切回 `'legacy'` 并关闭 `proactive.obsession.enabled`。
-- 文件回滚：停 DSH 后用冷备恢复 `RUNTIME/state/` 与 `RUNTIME/memory/`。
-
----
-
-## 6. 只读诊断与验证命令
-
-```bash
-# 查看潜态几何与控制面摘要（严格只读、零路径泄露）
-node RUNTIME/scripts/inspect-latent.mjs --state-dir <STATE_DIR>
-
-# 导出纯净 Markdown「共在手记」（相层不打分，不含未揭封执念线索）
-node RUNTIME/scripts/export-presence-journal.mjs --data-root <DATA_ROOT>
-
-# 插件工程门禁
-npm run test:baseline
-node scripts/test-client-page.mjs
-npm pack --dry-run --ignore-scripts
+```text
+<dataRoot>/
+├── IDENTITY/CORE.md               # ~130 字静态关系核与硬边界（Prefix Cache 恒等）
+├── WIKI/
+│   ├── 01-SELF/                   # 人格边界与稳定风格
+│   ├── 02-BOND/                   # 关系偏好与共同语境
+│   └── 03-INSIGHTS/               # 跨周期洞察与模式
+└── RUNTIME/
+    ├── memory/memory.db           # SQLite v4 事实库（128B TCM + 日期戳 + WAL 现开只读）
+    ├── state/                     # latent-state.json / latent-events.ndjson / 单写者锁 / 游标
+    └── manas-system/data/         # 5 天 0 LLM 几何沉淀 manas-latent/*.json
 ```
 
+### 零损迁移与回滚（`arupa migrate`）
+
+```powershell
+# 1. 只读预览（0 写入）
+arupa migrate --data-root <path> --dry-run --json
+
+# 2. 原地升级（先整包 SHA-256 备份至 ARCHIVE/，再原子切换 WIKI/）
+arupa migrate --data-root <path> --apply
+
+# 3. 一键回滚
+arupa migrate --data-root <path> --rollback <archiveName>
+
+# 4. 跨端无损克隆（例如从 DSH 人格库克隆一份独立 AGY 人格库，原库 100% 零改动）
+arupa migrate --from-dsh <dshDataRoot> --to ~/.arupa/personas/default --apply
+```
+
+> 若在已有非空 V2 `VAULT/` 的目录上直接运行 `arupa deploy`，系统会主动拦截并提示 `V2_VAULT_NEEDS_MIGRATION`（绝不创建空 `WIKI/` 覆盖 V2 读取优先级）；确需保留 V2 只读回退可显式加 `--no-init`。
+
 ---
 
-## 7. 相关文档
+## 3. 潜态引擎、Study II `K_110` 与观测者效应透镜
 
-- [PLAN-V2.2-IMPULSE-AND-OBSESSION.md](../archive/docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md)（已归档） — V2.2 动力学设计论证、消融基准与 Beta 3 多频节律规划
-- [PHILOSOPHY.md](../PHILOSOPHY.md) — 项目设计哲学与科学边界声明
-- [CHANGELOG.md](../CHANGELOG.md) — 完整版本变更记录
-- [PLAN-V3.0-PHAROS-ARCHITECTURE.md](PLAN-V3.0-PHAROS-ARCHITECTURE.md) — V3.0 星炬架构蓝图与 1 核 3 域约定（原 V1 `WikiMeta-Schema.md` 已于 3.0-A3 归档）
+- **1024D Predict–Update 流形**：拆分退相干预测与观测更新，采用 `warmup30` 锚点、`α_m = 0.05` 与双势阱对称退缩节流，根治长沉默误放大增益与单句覆写；连续 `codeDensity` 软调制替代三档台阶。
+- **零原文事件溯源与快速重放**：`latent-events.ndjson` 以 `128B` 1-bit 指纹 + 预分配 `Float64Array` 缓冲记录脱敏行为事件（`7,472` 轮重放 `298 ms`）。
+- **Study II `K_110 (C1 + C2b)` 尾部增强**：经 `5,800` 次跨家族盲评确认，尾部瞬态槽仅保留「客观碎片 + `Q→A` 成对自示范」，剔除高开销的 `C4` / `C2c` / `C6`，零伤前方 KV Prefix Cache。
+- **观测者效应双档透镜**：旧 `lib/reflect/`、`lib/snapshot/`、`lib/jitrl/` 与 V1 囤料已彻底退役；后台管线收敛为纯净 **3 相（Ingest / Wiki / Lint）**。查看状态时经 `arupa_observe`（Tier 0 几何 0 LLM，Tier 1 随笔阅后即散）或 AGY `metadata.user_markdown`（用户可见、模型 0 token）按需投影。
+
+---
+
+## 4. 第 6 端口：可选 `PragmaticEncoderPort`（JEPA 侧载）
+
+- 默认探测共享只读目录 `~/.arupa/runtime/jepa-win-x64/` 或 `~/.arupa/models/jepa-e52-int8/`（可通过 `ARUPA_JEPA_DIR` 或 `--jepa-dir` 显式指定）。
+- 动态 `import()` 前强制校验 `manifest.json`（`O_NOFOLLOW` + inode 复核）及 `node_modules/` 全依赖树 SHA-256（含 `.js/.cjs/.mjs/.node/.dll/.so/.so.<ver>/.dylib/.wasm/.json`）。
+- **缺模型、缺依赖、哈希不符或推理异常时一律无损回退纯代数 `M3`**（零崩溃、零阻塞）。
+
+---
+
+## 5. 零依赖 MCP Server（`arupa mcp`）
+
+```powershell
+# Stdio（推荐本地宿主直连；未传 --role 时自动读取 ARUPA_TURN_ROLE / ARUPA_DISABLED）
+arupa mcp --stdio --data-root ~/.arupa/personas/default
+
+# Streamable HTTP (2025-03-26)，仅限回环地址，强制 --token-env 或 --token-file（自动生成并在退出时清理）
+arupa mcp --http --port 3847 --data-root ~/.arupa/personas/default --token-file ~/.arupa/mcp.token
+```
+
+- **7 个工具**：`recall_memory`（每次现开只读 SQLite 防 WAL stale）、`memory_get`、`memory_remember`（强制非空原话 `quote` 与 `source_ref`）、`memory_revise`（`supersede` 强制 `quote`/`source_ref`，`archive`/`pin`/`unpin` 非破坏操作）、`arupa_observe`、`arupa_health`、`arupa_turn_step`。
+- **4 个 Resources**：`arupa://core`、`arupa://wiki/index`、`arupa://observe/snapshot`、`arupa://observe/manas`。
+- **3 个 Prompts**：`observe`、`remember`、`dev-focus`。
+- **安全红线**：拒非回环绑定、256-bit Bearer 恒时校验、拒 `Origin` / 伪造 `Host`、拒旧版 `GET /sse`（`405`）、强制 `Content-Type: application/json`（`415`）、1 MB 请求体上限（`413`）。
+
+---
+
+## 6. AGY Desktop + CLI 原生接入（`arupa deploy`）
+
+```powershell
+# 全局安装（AGY Desktop 与 CLI 自动共用 ~/.gemini/config/plugins/arupa/）
+arupa deploy --target agy --scope global --data-root ~/.arupa/personas/default
+
+# 或仅安装到某个项目工作区
+arupa deploy --target agy --scope workspace --workspace <projectDir> --data-root ~/.arupa/personas/default
+```
+
+- **为何外置 `dataRoot`**：AGY Desktop（`~/.gemini/antigravity/plugin_data/`）与 CLI（`~/.gemini/antigravity-cli/plugin_data/`）物理分离；Arupa 绝不使用 `$PLUGIN_DATA`，确保双端共享同一份 `memory.db` 与潜态状态。
+- **跨进程互斥与幂等**：`.arupa-writer.lock`（死 PID 回收、绝不按墙钟抢占活进程）+ `agy-hook-cursor.json` 去重游标。
+- **严格权限闸门**：`ARUPA_TURN_ROLE=owner|peer_bot|handoff|readonly`（非法/空值 fail-closed）、`ARUPA_DISABLED=1`。`PreInvocation` 正向严格门控 `invocationNum === 0/'0'`，`Stop` 仅接受允许目录内的 `.jsonl` 并异步拉起 detached worker 收尾。
+
+---
+
+## 7. 延伸阅读
+
+- [实证基石专论（Study II + Arupa-JEPA）](RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md)
+- [实证验证论文一（独立复现校准版）](RESEARCH-V3.0-PAPER1-EMPIRICAL-VALIDATION.md)
+- [V3.0 架构蓝图](PLAN-V3.0-PHAROS-ARCHITECTURE.md) · [文档总目录](INDEX.md) · [更新日志](../CHANGELOG.md)
+- [升级检查与安全清单](UPDATE.md) · [安装隔离规范](INSTALL-ISOLATION.md)

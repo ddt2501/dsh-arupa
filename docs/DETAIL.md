@@ -2,21 +2,21 @@
 
 ## Arupa
 
-A near-zero-context persona emergence engine. It decouples presence and state from multi-thousand-word prompts, evolving a 1024D model-free latent manifold, spatiotemporal interaction topology, and white-box memory on pure CPU (0 VRAM).
+A cross-ecosystem, near-zero-context persona and memory engine. Combining a **1024D model-free latent manifold**, **1-core / 3-domain white-box memory**, an **observer-effect lens**, and **zero-dependency MCP / native AGY plugins**, it evolves consistent persona state on pure CPU (0 VRAM).
 
 | Core layer | Role | Properties |
 |---|---|---|
 | **`IDENTITY/CORE.md`** | ~130-char static identity anchor & hard boundaries | `-95.9%` prefix compression; byte-stable for KV Cache |
-| **1024D latent manifold** | `u_t / m_t / c_t` three-timescale dynamics | Animated Nebula Ring · double-well hysteresis & Log-Euclidean Rank-8 metric · 0 VRAM |
-| **Topology & NHPP outreach** | Turn-taking latency + decayed effective-mass harmonics + dual-kernel Hawkes | Polling-invariant · withdrawal-gated · spoiler-sealed · opt-in by default |
-| **SQLite v4 + Wiki memory** | 128B 1-bit TCM reinstatement + in-memory `IDF²` Term-RI semantic bridge | O(1) FTS5-safe revision · forget-on-delete · on-demand `recall_memory` |
+| **1-Core / 3-Domain `WIKI/` + SQLite v4** | `01-SELF / 02-BOND / 03-INSIGHTS` + single-source fact DB | `arupa migrate` zero-loss upgrade/rollback/`--from-dsh` clone · V2 read-only fallback |
+| **1024D Predict–Update manifold** | `u_t / m_t / c_t` three-timescale dynamics + 5-day geometric sedimentation | Symmetric double-well withdrawal · 128B event replay · dual-uncertainty observer lens |
+| **Multi-host shells & optional JEPA sidecar** | DSH / 0-dep MCP (7 tools) / AGY Desktop+CLI | `ARUPA_TURN_ROLE` fail-closed · automatic lossless `M3` fallback |
 
 ## Quick start
 
-- **One-line genesis**: Expand persona details, enter your names and a one-line self-description, and save to generate `CORE.md`, seed wiki files, and ignite the Nebula Ring.
-- **Progressive opt-in**: Runs in `shadow` telemetry by default; hot-switch to `active` when ready, then opt into `core` mode, associative priming, context reinstatement, Term-RI semantic bridge, or nonlinear dynamics.
-- **Focus / Dev mode**: Toggle from the settings page or via `/dev` and `/chat` to mute tail priming and protect long-task KV Cache while keeping `recall_memory` fully available.
+- **DSH Plugin**: Expand persona details, enter your names and a one-line self-description, and save to generate `CORE.md` and seed files. Existing V2 layouts can be previewed with `arupa migrate --dry-run`.
+- **Cross-ecosystem MCP / AGY**: Run `arupa deploy --target agy --scope global --data-root ~/.arupa/personas/default` to wire AGY Desktop and CLI to one shared external `dataRoot`, or run `arupa mcp --stdio --data-root <path>` for any MCP host.
+- **Focus / Dev mode**: Toggle from the settings page or via `/dev` and `/chat` to mute tail priming and protect long-task KV Cache while keeping `recall_memory` available.
 
 ---
 
-Memory stays exclusively in your `dataRoot` and never ships in the package; the presence layer is never scored. Research report (ZH): [RESEARCH-V2.3-PULSAR.md](RESEARCH-V2.3-PULSAR.md) · Guide: [ARUPA-2.0-GUIDE.md](ARUPA-2.0-GUIDE.md).
+Memory stays exclusively in your `dataRoot` and never ships in the package; the presence layer is never scored. Empirical monograph (ZH): [RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md](RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md) · Guide (ZH): [ARUPA-2.0-GUIDE.md](ARUPA-2.0-GUIDE.md).

@@ -2,6 +2,33 @@
 
 本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [3.0.0] - 2026-12-25 · 无相 · Arupa 3.0（星炬 / Pharos）
+
+### 里程碑总览（跨生态一核多壳 · 六端口解耦 · 零外部依赖 MCP · AGY 原生接入）
+- **Phase 3.0-A1 · 历史资产物理退役与基线清零（PR #46）**：
+  - 解绑并物理退役 `lib/jitrl/`、`lib/snapshot/`、`lib/reflect/` 与 V1 囤料 `proactive/{gather,stash}.js`（及旧定时 Reflect 任务自动清理），后台管线收敛为纯净 **3 相（Ingest / Wiki / Lint）**；
+  - 清除唯一已知红（`stashSends=0`），实现全量测试基线 **100% PASS**；新增顶层 `llm.defaultModel / fallbackModels` 自动回退旧 `snapshot.model`。
+- **Phase 3.0-A2 · 五端口抽离、P0 Predict–Update 修正与观测者效应透镜（PR #48 / #49）**：
+  - 落地 `lib/ports/`（`LlmPort` / `SessionSourcePort` / `ChannelDeliveryPort` / `ToolRegistryPort` / `TurnGatePort` fail-closed 读写拦截），拆分宿主无关 `LatentEngine`；
+  - 修复 `manifold.js` P0 时间增益错误耦合缺陷（Predict–Update 拆分、`warmup30` 锚点 + `α_m=0.05`）、双势阱对称退缩节流、连续 `codeDensity` 软调制；
+  - 补齐 128B 零原文事件溯源与预分配缓冲快速重放、5 天 0 LLM 几何末那识沉淀、双不确定性观测透镜与阅后即散 `renderCollapseProse()`。
+- **Phase 3.0-A3 · 1 核 3 域双布局与零损迁移引擎（PR #50）**：
+  - 落地 `WIKI/{01-SELF,02-BOND,03-INSIGHTS}` 优先、V2 `VAULT/` 只读回退的双布局扫描与会话日期戳 `[YYYY-MM-DD]`；
+  - 新增 `lib/migrate.js` / `bin/arupa-migrate.mjs`（原地升级整包 SHA-256 备份 + 一键回滚 + `--from-dsh` 无损克隆源库零改动 + 混合源保护），归档最后 3 份 V1 参考文档至本地 `archive/docs/`。
+- **Phase 3.0-B · 单包多入口、零依赖 MCP 与第 6 端口 JEPA（PR #51）**：
+  - 根 `package.json` 增开 `./core`、`./mcp` 出口与 `bin` 入口（`arupa` / `arupa-mcp`），并随 `bin/` 分发 `bin/arupa-migrate.mjs`（由 `arupa migrate` 调用）；全链路 BFS 传递闭包锁死零 DSH / Cordis 依赖；
+  - 新增第 6 端口 `PragmaticEncoderPort`（默认探测共享侧载 `Selective-INT8 JEPA`，`O_NOFOLLOW` + 全依赖树 SHA-256 校验含 `*.so.<ver>` 与 `.wasm`，缺模/异常自动无损回退纯代数 `M3`）；
+  - 交付零外部依赖 MCP Server（Stdio + Streamable HTTP `2025-03-26`，回环绑定、256-bit Bearer 恒时校验、拒 `Origin`/伪造 `Host`/旧版 `GET /sse`、强制 `Content-Type: application/json`、`1 MB` 上限、现开只读 SQLite 防 WAL stale）。
+- **Phase 3.0-C1 · AGY Desktop + CLI 原生插件与跨进程单写者锁（PR #52）**：
+  - 新增 `./agy` 出口（`lib/agy/` + `bin/arupa-agy-hook.mjs`），交付 `arupa deploy --target agy --scope global|workspace` 与 `arupa turn-step`，通过真实 `agy plugin validate --strict --json`；
+  - 外置共享 `dataRoot`（明确绝不使用分离的 `$PLUGIN_DATA`）、`.arupa-writer.lock` 跨进程单写者互斥锁（活 PID 绝不按墙钟抢占）+ 幂等游标、`ARUPA_TURN_ROLE` / `ARUPA_DISABLED` fail-closed 闸门、`PreInvocation` 严格 `invocationNum === 0/'0'` 门控、`Stop` 异步 detached worker + 允许根目录 `.jsonl` 限制，以及第 7 个 MCP 工具 `arupa_turn_step`。
+- **Phase 3.0-D · 7 面视觉与元数据同步（星炬 / Pharos）**：
+  - 同步升级 `assets/icon.svg`、`docs/arupa-banner.svg`、`docs/arupa-architecture.png`（3200×2080 重渲染并目视复检）、`locale/*.json`、`docs/DETAIL*.md`、`README*.md`、`docs/ARUPA-2.0-GUIDE.md`、`docs/INDEX.md`、`lib/client.js` Hero 版头（零新增 React Hook、零控件索引变动）、`package.json` 与 `CHANGELOG.md`；
+  - `test/docs-contract.test.js` 新增常青品牌面无旧代号/旧版本号残留及 `CHANGELOG.md` 顶标题与 `package.json.version` 精确一致断言。
+
+### 实证基石
+- **Study II 全量盲评 Shapley 归因 + Arupa-JEPA 去话题语用表征**：`5,800` 次跨家族盲评锁定 `K_110 (C1 + C2b)` 最优尾部减法组合（砍除 `C4 / C2c / C6`）；`E5.1` 零重叠 `Hit@10 = 0.3600`，`E5.2` 冻结 `147.19 MB` `Selective-INT8 ONNX`（`P50 6.76 ms`、保真 `99.13%`），详见 `docs/RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md`。
+
 ## [2.3.4] - 2026-12-22 · 脉冲星版头回归、设置页去重收折与通用更新检查
 
 ### 新增与优化

@@ -1,7 +1,7 @@
 {
   "name": "dsh-doubao-memory",
-  "version": "2.3.4",
-  "description": "无相 · Arupa 2.3（代号 脉冲星 / Pulsar）：双层记忆（SQLite v4 + Wiki）× 无模型 1024 维潜态住相（0 显存 / 星云环可视化 / 尾部瞬态注入）× 时空交互拓扑 NHPP 主动搭讪 + 128B 1-bit TCM 情境复现 + 纯内存 IDF² Term-RI 语义桥 + 双势阱滞后与 Rank-8 黎曼度规 + 工具式按需召回 + Wiki 四相 + 末那识。",
+  "version": "3.0.0",
+  "description": "无相 · Arupa 3.0（代号 星炬 / Pharos）：跨生态近零上下文人格记忆引擎 — 单包多入口（DSH / ./core / ./mcp / ./agy）× 1 核 3 域白盒记忆（WIKI/ + SQLite v4 + 零损迁移）× 1024D Predict–Update 潜态流形与观测者效应透镜 × 零依赖 MCP（Stdio + Streamable HTTP）× AGY Desktop/CLI 共享外置库与跨进程单写者锁 × 可选 JEPA 侧载无损回退 M3。",
   "type": "module",
   "main": "lib/index.js",
   "icon": "./assets/icon.svg",
