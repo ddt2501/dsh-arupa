@@ -3,7 +3,7 @@
  * Arupa 3.0 (Pharos) 统一 CLI 入口（零外部依赖）。
  *
  * 子命令：
- *   arupa migrate ...         透传至 scripts/arupa-migrate.mjs（原地升级 / 回滚 / --from-dsh 克隆）
+ *   arupa migrate ...         透传至 bin/arupa-migrate.mjs（原地升级 / 回滚 / --from-dsh 克隆）
  *   arupa mcp ...             透传至 bin/arupa-mcp.mjs（Stdio / Streamable HTTP MCP 服务）
  *   arupa health [--data-root <path>] [--no-jepa] [--jepa-dir <path>] [--json]
  *   arupa jepa-status [--jepa-dir <path>] [--json]
@@ -74,7 +74,7 @@ try {
     process.exit(0)
   }
   if (cmd === 'migrate') {
-    const script = join(PKG_ROOT, 'scripts', 'arupa-migrate.mjs')
+    const script = join(BIN_DIR, 'arupa-migrate.mjs')
     const r = spawnSync(process.execPath, [script, ...rest], { stdio: 'inherit' })
     process.exit(r.status ?? 1)
   }

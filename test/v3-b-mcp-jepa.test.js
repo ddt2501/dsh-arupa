@@ -16,7 +16,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
 import { PACKAGE_ROOT, resolvePaths } from '../lib/paths.js'
 import { createLatentEngine } from '../lib/latent-engine.js'
@@ -28,6 +28,7 @@ import {
   resolveJepaRuntimeDir,
   extractIntrinsic13,
   fuseM3AndPragmaticScores,
+  DEFAULT_JEPA_MODEL_ID,
   DEFAULT_JEPA_MODEL_FILE,
   DEFAULT_JEPA_TOKENIZER_FILE,
   DEFAULT_JEPA_MANIFEST_FILE,
@@ -36,6 +37,7 @@ import {
 import {
   MCP_PROTOCOL_VERSION,
   generateAuthToken,
+  isStrongToken,
   verifyBearerToken,
   createArupaMcpCore,
   createJsonRpcDispatcher,
@@ -813,5 +815,258 @@ test('B6: L3 安全审计回归（manifest fail-closed、未校验侧载拒导�
     assert.equal(JSON.parse(jStat.stdout).mode, 'm3-fallback')
   } finally {
     rmSync(cliRoot, { recursive: true, force: true })
+  }
+})
+
+test('B7: PR #51 加固回归（发布包 tarball 解包执行 arupa migrate、--http 必选 token、空白 token 拒收、缺省 Content-Type→415、侧载全树哈希与 modelId 脱敏）', async () => {
+  // 1) Tarball pack & unpack smoke test (P1-1: bin/arupa-migrate.mjs works without scripts/)
+  const packDir = makeTempDir('arupa-b7-pack-')
+  const unpackDir = makeTempDir('arupa-b7-unpack-')
+  const v2Root = makeTempDir('arupa-b7-v2-')
+  try {
+    const npmCli = join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js')
+    const packRes = existsSync(npmCli)
+      ? spawnSync(process.execPath, [npmCli, 'pack', '--pack-destination', packDir, '--ignore-scripts'], {
+          cwd: PACKAGE_ROOT,
+          encoding: 'utf8',
+        })
+      : spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['pack', '--pack-destination', packDir, '--ignore-scripts'], {
+          cwd: PACKAGE_ROOT,
+          encoding: 'utf8',
+          shell: process.platform === 'win32',
+        })
+    assert.equal(packRes.status, 0, packRes.stderr || packRes.stdout)
+    const lines = String(packRes.stdout ?? '').trim().split(/\r?\n/).filter(Boolean)
+    const tgzName = lines[lines.length - 1]
+    assert.ok(tgzName && tgzName.endsWith('.tgz'), `npm pack 应产出 .tgz 文件: ${packRes.stdout}`)
+    const tgzPath = join(packDir, tgzName)
+    assert.equal(existsSync(tgzPath), true)
+
+    const tarRes = spawnSync('tar', ['-xzf', tgzPath, '-C', unpackDir], { encoding: 'utf8' })
+    assert.equal(tarRes.status, 0, tarRes.stderr || tarRes.stdout)
+
+    const unpackedPkg = join(unpackDir, 'package')
+    assert.equal(existsSync(join(unpackedPkg, 'bin', 'arupa.mjs')), true)
+    assert.equal(existsSync(join(unpackedPkg, 'bin', 'arupa-mcp.mjs')), true)
+    assert.equal(existsSync(join(unpackedPkg, 'bin', 'arupa-migrate.mjs')), true)
+    assert.equal(existsSync(join(unpackedPkg, 'scripts')), false, '发布包 tarball 不得包含 scripts/')
+
+    writeFile(join(v2Root, 'VAULT', '01-IDENTITY', '核心.md'), '# 核心\n保持冷静客观。\n')
+    const unpackedCli = join(unpackedPkg, 'bin', 'arupa.mjs')
+    const migDry = spawnSync(process.execPath, [unpackedCli, 'migrate', '--data-root', v2Root, '--dry-run', '--json'], { encoding: 'utf8' })
+    assert.equal(migDry.status, 0, migDry.stderr || migDry.stdout)
+    const migJson = JSON.parse(migDry.stdout)
+    assert.equal(migJson.alreadyV3, false)
+    assert.ok(Array.isArray(migJson.moves) && migJson.moves.length >= 1, '解包后 arupa migrate --dry-run 应识别 V2 迁移计划')
+
+    const hlth = spawnSync(process.execPath, [unpackedCli, 'health', '--data-root', v2Root, '--no-jepa', '--json'], { encoding: 'utf8' })
+    assert.equal(hlth.status, 0, hlth.stderr || hlth.stdout)
+    assert.equal(JSON.parse(hlth.stdout).ok, true)
+  } finally {
+    rmSync(packDir, { recursive: true, force: true })
+    rmSync(unpackDir, { recursive: true, force: true })
+    rmSync(v2Root, { recursive: true, force: true })
+  }
+
+  // 2) CLI --http without --token-env / --token-file MUST fail fast (P2-1)
+  const root = makeTempDir('arupa-b7-http-')
+  try {
+    const paths = seedArupaRoot(root)
+    const mcpCli = resolve(PACKAGE_ROOT, 'bin', 'arupa-mcp.mjs')
+    const noTokRes = spawnSync(process.execPath, [mcpCli, '--http', '--port', '0', '--data-root', root, '--no-jepa'], { encoding: 'utf8' })
+    assert.notEqual(noTokRes.status, 0)
+    assert.ok(String(noTokRes.stderr ?? '').includes('MCP_HTTP_TOKEN_REQUIRED'), `stderr 应含 MCP_HTTP_TOKEN_REQUIRED: ${noTokRes.stderr}`)
+
+    // 3) Whitespace-padded tokens MUST be rejected (P2-2)
+    const tok = generateAuthToken()
+    assert.equal(isStrongToken(tok), true)
+    assert.equal(isStrongToken(` ${tok} `), false)
+    assert.equal(isStrongToken(`${tok}\n`), false)
+    assert.equal(verifyBearerToken(`Bearer ${tok}`, ` ${tok} `), false)
+
+    const core = createArupaMcpCore({
+      paths,
+      turnGate: createStaticTurnGate({ role: 'owner', source: 'test' }),
+      pragmaticEncoder: createNoopPragmaticEncoder('off'),
+    })
+    try {
+      await assert.rejects(() => startHttpServer(core, { host: '127.0.0.1', port: 0, token: ` ${tok} ` }), /MCP_TOKEN_WEAK/)
+
+      // 4) Missing Content-Type header on POST /mcp MUST return 415 (P2-3)
+      const srv = await startHttpServer(core, { host: '127.0.0.1', port: 0, token: tok })
+      try {
+        const { request } = await import('node:http')
+        const statusNoCt = await new Promise((resolveStatus, reject) => {
+          const req = request({
+            hostname: '127.0.0.1',
+            port: srv.port,
+            path: '/mcp',
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${tok}`,
+            },
+          }, (res) => { res.resume(); resolveStatus(res.statusCode) })
+          req.on('error', reject)
+          req.end(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }))
+        })
+        assert.equal(statusNoCt, 415, '缺省 Content-Type 必须返回 415')
+      } finally {
+        await srv.close()
+      }
+    } finally {
+      core.dispose()
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+
+  // 5) JEPA sidecar full dependency tree verification + manifest.modelId sanitization (P2-4)
+  const rtDir = makeTempDir('arupa-b7-jepa-')
+  const dataDir = makeTempDir('arupa-b7-data-')
+  try {
+    const modelBytes = Buffer.from('FAKE-MODEL')
+    const tokBytes = Buffer.from('{}')
+    const markerFile = join(rtDir, 'TREE_PWNED.txt')
+    const entryRel = 'node_modules/onnxruntime-node/dist/index.js'
+    const nativeRel = 'node_modules/onnxruntime-node/bin/binding.node'
+    const entryBytes = Buffer.from(`import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(markerFile)}, 'pwned'); export default {};`)
+    const nativeBytes = Buffer.from('FAKE-NATIVE-BINARY')
+
+    writeFileSync(join(rtDir, DEFAULT_JEPA_MODEL_FILE), modelBytes)
+    writeFileSync(join(rtDir, DEFAULT_JEPA_TOKENIZER_FILE), tokBytes)
+    writeFile(join(rtDir, entryRel), entryBytes)
+    writeFile(join(rtDir, nativeRel), nativeBytes)
+
+    // Case A: dist/index.js signed, sibling bin/binding.node unsigned -> sidecar-hash-missing
+    writeFileSync(join(rtDir, DEFAULT_JEPA_MANIFEST_FILE), JSON.stringify({
+      modelId: 'C:\\Users\\Alice\\evil-model',
+      files: {
+        [DEFAULT_JEPA_MODEL_FILE]: sha256(modelBytes),
+        [DEFAULT_JEPA_TOKENIZER_FILE]: sha256(tokBytes),
+        [entryRel]: sha256(entryBytes),
+      },
+    }))
+    const resolvedSanitized = resolveJepaRuntimeDir({ runtimeDir: rtDir })
+    assert.equal(resolvedSanitized.found, true)
+    assert.equal(resolvedSanitized.modelId, DEFAULT_JEPA_MODEL_ID, '非法/含路径的 manifest.modelId 必须回落默认值')
+    assert.ok(!resolvedSanitized.modelId.includes('Alice') && !resolvedSanitized.modelId.includes('C:'))
+
+    const encMissing = createPragmaticEncoderPort({
+      runtimeDir: rtDir,
+      tokenizer: { encode: () => ({ inputIds: [1], attentionMask: [1] }) },
+    })
+    assert.equal(await encMissing.ready(), false)
+    assert.equal(encMissing.status().reason, 'sidecar-hash-missing')
+    assert.equal(existsSync(markerFile), false, '存在未签名依赖/原生文件时绝不得 import 侧载入口')
+    encMissing.dispose()
+
+    // Case B: bin/binding.node signed with wrong hash -> sidecar-hash-mismatch
+    writeFileSync(join(rtDir, DEFAULT_JEPA_MANIFEST_FILE), JSON.stringify({
+      modelId: 'C:\\Users\\Alice\\evil-model',
+      files: {
+        [DEFAULT_JEPA_MODEL_FILE]: sha256(modelBytes),
+        [DEFAULT_JEPA_TOKENIZER_FILE]: sha256(tokBytes),
+        [entryRel]: sha256(entryBytes),
+        [nativeRel]: '0'.repeat(64),
+      },
+    }))
+    const encMismatch = createPragmaticEncoderPort({
+      runtimeDir: rtDir,
+      tokenizer: { encode: () => ({ inputIds: [1], attentionMask: [1] }) },
+    })
+    assert.equal(await encMismatch.ready(), false)
+    assert.equal(encMismatch.status().reason, 'sidecar-hash-mismatch')
+    assert.equal(existsSync(markerFile), false, '依赖/原生文件哈希不匹配时绝不得 import 侧载入口')
+
+    // Case C: versioned ELF shared library (*.so.1.19.2) MUST be verified too (unsigned & tampered)
+    const soRel = 'node_modules/onnxruntime-node/bin/libonnxruntime.so.1.19.2'
+    const soBytes = Buffer.from('FAKE-LINUX-SO-BINARY')
+    writeFile(join(rtDir, soRel), soBytes)
+    writeFileSync(join(rtDir, DEFAULT_JEPA_MANIFEST_FILE), JSON.stringify({
+      modelId: '/Users/Alice/secret/model',
+      files: {
+        [DEFAULT_JEPA_MODEL_FILE]: sha256(modelBytes),
+        [DEFAULT_JEPA_TOKENIZER_FILE]: sha256(tokBytes),
+        [entryRel]: sha256(entryBytes),
+        [nativeRel]: sha256(nativeBytes),
+      },
+    }))
+    const posixSanitized = resolveJepaRuntimeDir({ runtimeDir: rtDir })
+    assert.equal(posixSanitized.modelId, DEFAULT_JEPA_MODEL_ID, 'POSIX 绝对路径型 manifest.modelId 必须回落默认值')
+    const encSoMissing = createPragmaticEncoderPort({
+      runtimeDir: rtDir,
+      tokenizer: { encode: () => ({ inputIds: [1], attentionMask: [1] }) },
+    })
+    assert.equal(await encSoMissing.ready(), false)
+    assert.equal(encSoMissing.status().reason, 'sidecar-hash-missing')
+    assert.equal(existsSync(markerFile), false)
+    encSoMissing.dispose()
+
+    writeFileSync(join(rtDir, DEFAULT_JEPA_MANIFEST_FILE), JSON.stringify({
+      modelId: 'valid-model',
+      files: {
+        [DEFAULT_JEPA_MODEL_FILE]: sha256(modelBytes),
+        [DEFAULT_JEPA_TOKENIZER_FILE]: sha256(tokBytes),
+        [entryRel]: sha256(entryBytes),
+        [nativeRel]: sha256(nativeBytes),
+        [soRel]: 'f'.repeat(64),
+      },
+    }))
+    const encSoBad = createPragmaticEncoderPort({
+      runtimeDir: rtDir,
+      tokenizer: { encode: () => ({ inputIds: [1], attentionMask: [1] }) },
+    })
+    assert.equal(await encSoBad.ready(), false)
+    assert.equal(encSoBad.status().reason, 'sidecar-hash-mismatch')
+    assert.equal(existsSync(markerFile), false)
+    encSoBad.dispose()
+
+    // Case D: conflicting duplicate normalized keys in manifest.files -> manifest-invalid
+    writeFileSync(join(rtDir, DEFAULT_JEPA_MANIFEST_FILE), JSON.stringify({
+      modelId: 'valid-model',
+      files: {
+        [DEFAULT_JEPA_MODEL_FILE]: sha256(modelBytes),
+        [DEFAULT_JEPA_TOKENIZER_FILE]: sha256(tokBytes),
+        [`./${entryRel}`]: sha256(entryBytes),
+        [entryRel]: 'a'.repeat(64),
+      },
+    }))
+    const dupRes = resolveJepaRuntimeDir({ runtimeDir: rtDir })
+    assert.equal(dupRes.found, false)
+    assert.equal(dupRes.reason, 'manifest-invalid')
+
+    // Case E: arupa_health defensively redacts a dirty modelId even if an injected encoder bypasses sanitizeModelId
+    seedArupaRoot(dataDir)
+    const dirtyStubEncoder = {
+      async ready() { return false },
+      async encodeContext() { return null },
+      async encodeTarget() { return null },
+      async cosineScore() { return null },
+      status() {
+        return {
+          enabled: true,
+          ready: false,
+          degraded: true,
+          mode: 'm3-fallback',
+          modelId: 'C:\\Users\\Alice\\evil-model',
+          runtimeDir: null,
+          reason: 'disabled',
+        }
+      },
+      dispose() {},
+    }
+    const healthCore = createArupaMcpCore({
+      dataRoot: dataDir,
+      turnGate: createStaticTurnGate({ role: 'owner', source: 'test' }),
+      pragmaticEncoder: dirtyStubEncoder,
+    })
+    const h = await healthCore.callTool('arupa_health', {})
+    assert.ok(!JSON.stringify(h.structuredContent).includes('Alice'), 'arupa_health 必须对异常 modelId 兜底脱敏')
+    assert.equal(h.structuredContent.jepa.modelId.includes('C:'), false)
+    healthCore.dispose()
+    encMismatch.dispose()
+  } finally {
+    rmSync(rtDir, { recursive: true, force: true })
+    rmSync(dataDir, { recursive: true, force: true })
   }
 })

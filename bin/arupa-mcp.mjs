@@ -4,7 +4,7 @@
  *
  * 用法：
  *   node bin/arupa-mcp.mjs --stdio --data-root <path> [--role owner] [--no-jepa] [--jepa-dir <dir>]
- *   node bin/arupa-mcp.mjs --http --port <n> [--host 127.0.0.1] --data-root <path> [--token-env VAR | --token-file <path>]
+ *   node bin/arupa-mcp.mjs --http --port <n> [--host 127.0.0.1] --data-root <path> (--token-env VAR | --token-file <path>)
  *
  * 安全红线：
  *   - 绝不打印 Bearer Token 到 stdout/stderr；
@@ -12,6 +12,7 @@
  *   - `--role` 与 `--port` 严格白名单校验。
  */
 
+import { randomBytes } from 'node:crypto'
 import { closeSync, constants, fchmodSync, fstatSync, lstatSync, openSync, renameSync, rmSync, writeSync } from 'node:fs'
 import { dirname, join, parse as parsePath, resolve } from 'node:path'
 import {
@@ -91,7 +92,7 @@ function writeTokenFileSafe(filePath, token) {
     if (existing.isSymbolicLink()) throw new Error(`TOKEN_FILE_SYMLINK_REJECTED: ${abs}`)
     if (!existing.isFile()) throw new Error(`TOKEN_FILE_INVALID: ${abs}`)
   }
-  const tmpPath = `${abs}.tmp-${process.pid}-${Date.now()}`
+  const tmpPath = `${abs}.tmp-${process.pid}-${randomBytes(6).toString('hex')}`
   const createFlags = constants.O_WRONLY
     | constants.O_CREAT
     | constants.O_EXCL
@@ -133,8 +134,8 @@ function printHelp() {
   console.error('  --role <role>          owner | peer_bot | handoff | readonly (default owner)')
   console.error('  --no-jepa              Disable JEPA PragmaticEncoderPort (force M3 fallback)')
   console.error('  --jepa-dir <path>      Explicit JEPA sidecar runtime/model directory')
-  console.error('  --token-env <NAME>     Read Bearer token from env var NAME for --http')
-  console.error('  --token-file <path>    Write generated Bearer token (mode 0o600, no symlink, written post-bind)')
+  console.error('  --token-env <NAME>     Read Bearer token from env var NAME for --http (required unless --token-file is set)')
+  console.error('  --token-file <path>    Write generated Bearer token (mode 0o600, no symlink, written post-bind; required unless --token-env is set)')
 }
 
 try {
@@ -152,19 +153,8 @@ try {
   if (!ALLOWED_ROLES.has(role)) {
     throw new Error(`Invalid --role: ${role} (allowed: ${[...ALLOWED_ROLES].join(', ')})`)
   }
-  const turnGate = createStaticTurnGate({ role, source: 'mcp-cli' })
-  const pragmaticEncoder = createPragmaticEncoderPort({
-    enabled: !flags.has('no-jepa'),
-    ...(values['jepa-dir'] ? { runtimeDir: values['jepa-dir'] } : {}),
-  })
-  const core = createArupaMcpCore({
-    dataRoot: values['data-root'],
-    assistantName: values.assistant,
-    userName: values.user,
-    turnGate,
-    pragmaticEncoder,
-  })
 
+  let httpOpts = null
   if (useHttp) {
     const host = values.host ?? '127.0.0.1'
     if (!isLoopbackHost(host)) {
@@ -181,6 +171,9 @@ try {
     if (values['token-env'] && values['token-file']) {
       throw new Error('Flags --token-env and --token-file are mutually exclusive')
     }
+    if (!values['token-env'] && !values['token-file']) {
+      throw new Error('MCP_HTTP_TOKEN_REQUIRED: --http requires either --token-env <NAME> or --token-file <path>')
+    }
     let token
     if (values['token-env']) {
       token = process.env[values['token-env']] ?? ''
@@ -190,6 +183,24 @@ try {
     } else {
       token = generateAuthToken()
     }
+    httpOpts = { host, port, token }
+  }
+
+  const turnGate = createStaticTurnGate({ role, source: 'mcp-cli' })
+  const pragmaticEncoder = createPragmaticEncoderPort({
+    enabled: !flags.has('no-jepa'),
+    ...(values['jepa-dir'] ? { runtimeDir: values['jepa-dir'] } : {}),
+  })
+  const core = createArupaMcpCore({
+    dataRoot: values['data-root'],
+    assistantName: values.assistant,
+    userName: values.user,
+    turnGate,
+    pragmaticEncoder,
+  })
+
+  if (useHttp && httpOpts) {
+    const { host, port, token } = httpOpts
     const srv = await startHttpServer(core, { host, port, token })
     let writtenTokenFile = null
     if (values['token-file']) {
