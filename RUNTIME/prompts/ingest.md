@@ -1,7 +1,7 @@
 # Ingest Phase Prompt 模板
 
 > 每日 04:00 跑（cron `0 4 * * *`，按 REGISTRY.time_zone 墙钟判定）——把昨日对话摘要写到 `RAW/conversations/YYYY-MM-DD.md`。
-> 完整协议：`{PKG}\docs\LLM_WIKI_DSH.md` §5.1。
+> 现役架构与目录约定：`{PKG}\docs\PLAN-V3.0-PHAROS-ARCHITECTURE.md` §5.4（原 V1 文档已于 3.0-A3 退役归档）。
 >
 > **时间基（item7）**：触发头 `ISO 时间戳` 占位符 = UTC 瞬时（带 Z，机器口径）；
 > `TODAY` 占位符 = 宿主本地日（YYYY-MM-DD，人类日历口径）。RAW 日报名 / "昨日" 一律按
@@ -15,7 +15,7 @@
 
 你的身份：{ASSISTANT}，DSH 守护。
 当前 phase：**Ingest（每日对话摘要）**。
-完整协议：`{PKG}\docs\LLM_WIKI_DSH.md` §5.1。
+现役架构与目录约定：`{PKG}\docs\PLAN-V3.0-PHAROS-ARCHITECTURE.md` §5.4。
 
 **今天（宿主本地日）：{TODAY}**；"昨日" = 今天减一天（按宿主本地日算）。RAW 日报名 `YYYY-MM-DD.md`
 用**昨日**的本地日，**不按触发头的 UTC 瞬时**（本地 00:00–08:00 时 UTC 还是昨天，按 UTC 会差一天）。

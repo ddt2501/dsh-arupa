@@ -201,6 +201,7 @@ flowchart TB
 
 #### 统一部署与无损克隆迁移 CLI（`arupa setup / deploy / migrate`）
 - **`arupa setup --with-jepa`**：从官方 Release 资产拉取 `arupa_jepa_e52_e5_selective_int8.onnx`（`147.19 MB`）+ tokenizer + SHA-256 校验清单至共享缓存 `~/.arupa/models/jepa-e52-int8/`（供 DSH / AGY 桌面端 / AGY CLI 统一只读复用）；跳过或下载失败不阻断安装，自动回退 `M3` 纯代数模式。
+  - **分发打包备忘（核心开发完成后执行）**：面向 Windows 分享场景规划独立自包含离线包 `arupa-jepa-win-x64.zip`（含 Selective-INT8 ONNX 模型、tokenizer 与预编译 `win-x64` `onnxruntime-node`，无需 Python/PyTorch/GPU；macOS/Linux 后续逐步适配）。待主程序开发与测试收口后再推进打包、安装器与多端 UI 打磨。
 - **`arupa deploy --target agy --scope global|workspace`**：一键安装或升级 `~/.gemini/config/plugins/arupa/`（同步生效于 AGY Desktop 与 AGY CLI），自动绑定共享 JEPA 模型路径并执行启动健康检查。
 - **`arupa migrate --dry-run / --apply / --rollback`**：原地执行 v2→v3「1 核 + 3 域」白盒布局升级（带整包备份与一键回滚）。
 - **`arupa migrate --from-dsh <dshDataRoot> --to <agyDataRoot> --dry-run / --apply`**：**无损克隆转换**（不碰原 DSH 人格库），将既有 DSH 人格转换为 AGY 侧独立 `dataRoot`（1 核 3 域 + SQLite v4 + 潜态/`manas-latent` 状态），确保 DSH 原库 100% 零改动。

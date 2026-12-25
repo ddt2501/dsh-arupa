@@ -125,4 +125,4 @@ npm pack --dry-run --ignore-scripts
 - [PLAN-V2.2-IMPULSE-AND-OBSESSION.md](../archive/docs/PLAN-V2.2-IMPULSE-AND-OBSESSION.md)（已归档） — V2.2 动力学设计论证、消融基准与 Beta 3 多频节律规划
 - [PHILOSOPHY.md](../PHILOSOPHY.md) — 项目设计哲学与科学边界声明
 - [CHANGELOG.md](../CHANGELOG.md) — 完整版本变更记录
-- [WikiMeta-Schema.md](WikiMeta-Schema.md) — 白盒 Wiki 元数据规范
+- [PLAN-V3.0-PHAROS-ARCHITECTURE.md](PLAN-V3.0-PHAROS-ARCHITECTURE.md) — V3.0 星炬架构蓝图与 1 核 3 域约定（原 V1 `WikiMeta-Schema.md` 已于 3.0-A3 归档）

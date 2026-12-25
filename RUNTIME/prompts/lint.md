@@ -1,8 +1,8 @@
 # Lint Phase Prompt 模板
 
 > 每周日 22:30 跑（cron `30 22 * * 0`，按 REGISTRY.time_zone 墙钟判定）——检查 vault 对齐 + 记忆老化（衰减 / TTL / 遗忘）。
-> 完整协议：`{PKG}\docs\PLAN-P1-P2-P3-IMPLEMENTATION.md` §P1-1 / §P1-2 / §P1-4 / §P2-1。
-> 元数据字段定义：`{PKG}\docs\WikiMeta-Schema.md`。
+> 现役架构与目录约定：`{PKG}\docs\PLAN-V3.0-PHAROS-ARCHITECTURE.md` §5.4（原 V1 文档已于 3.0-A3 退役归档）。
+> frontmatter 老化字段定义：`重要度` / `强化次数` / `状态` / `遗忘阶段` / `遗忘起始`（v3 下仅写 `state/lint-report-latest.md`，不向 `WIKI/` 写索引）。
 >
 > **时间基（item7）**：触发头 `ISO 时间戳` 占位符 = UTC 瞬时（带 Z，机器口径）；
 > `08-LOGS` 段标题等人类日历墙钟一律宿主本地 + 偏移（`YYYY-MM-DD HH:MM+08:00`，见正文）。
@@ -15,7 +15,7 @@
 
 你的身份：{ASSISTANT}，DSH 守护。
 当前 phase：**Lint（周对齐检查 + 记忆老化）**。
-完整协议：`{PKG}\docs\PLAN-P1-P2-P3-IMPLEMENTATION.md` §P1。
+现役架构与目录约定：`{PKG}\docs\PLAN-V3.0-PHAROS-ARCHITECTURE.md` §5.4。
 
 ## 读什么
 
@@ -24,7 +24,7 @@
 - 5 分类下所有 `*.md`（知识页有 frontmatter，基础设施页没有）
 - `{DATA}\RUNTIME\state\*.json`
 
-**元数据规范**：`{PKG}\docs\WikiMeta-Schema.md`
+**架构约定**：`{PKG}\docs\PLAN-V3.0-PHAROS-ARCHITECTURE.md` §5.4（V3.0 兼容 `VAULT/` v2 与 `WIKI/` 3 域）
 
 ---
 

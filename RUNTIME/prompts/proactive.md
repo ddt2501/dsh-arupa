@@ -21,7 +21,7 @@
 > - 一天主动**有上限**——真人不会一天找你 8 次
 > - 时间锚点、摸鱼、追问、纯想念——**动机不同，话也不同**
 >
-> 完整方案：`{PKG}\docs\PLAN-P1-P2-P3-IMPLEMENTATION.md` §P2-2。
+> 现役架构与目录约定：`{PKG}\docs\PLAN-V3.0-PHAROS-ARCHITECTURE.md` §5.4（原 V1 方案已于 3.0-A3 退役归档）。
 > v1（固定 45 分钟阈值 + 每 13 分钟检查）已退役——太机械。
 >
 > **⚠️ manas 状态暂不参与**（2026-11-08 {USER}拍板）：`SNAPSHOT_LATEST.md` 是**末那识周期总结**（存在论反思），不是住相（当轮视角）。per-turn 住相在 DSH 尚未实现（接口已留在 `RUNTIME/manas-system/SNAPSHOT-EXTENSION.md`）。

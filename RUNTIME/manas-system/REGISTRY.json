@@ -1,7 +1,7 @@
 {
   "schemaVersion": "3.0",
   "owner": "{ASSISTANT}人格实例（phase 由插件内置 phase 服务静默执行；不再绑主对话 session，见 notes）",
-  "designDoc": "{PKG}\\docs\\LLM_WIKI_DSH.md",
+  "designDoc": "{PKG}\\docs\\PLAN-V3.0-PHAROS-ARCHITECTURE.md",
   "phases": [
     {
       "id": null,

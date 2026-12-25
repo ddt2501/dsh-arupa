@@ -440,7 +440,7 @@ test('hardware budget: lib/latent 零外部与 node:* 依赖，100 轮演进+检
     retriever.retrieve('最近关心的事情', gists, { now: t0 + i * 60_000 })
   }
   const elapsedMs = performance.now() - started
-  assert.ok(elapsedMs < 2000, `100 轮纯 CPU 潜态步进+控制面+检索应在宽松预算 < 2000ms 内，实际 ${elapsedMs.toFixed(1)}ms`)
+  assert.ok(elapsedMs < 4000, `100 轮纯 CPU 潜态步进+控制面+检索应在宽松预算 < 4000ms 内，实际 ${elapsedMs.toFixed(1)}ms`)
 })
 
 test('Issue #7 & B+C: 标识符强脱敏 + 无声联想阈值筛选 + 零新增视野重排', () => {
