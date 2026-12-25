@@ -62,7 +62,7 @@ function mount(cfg = {}, opts = {}) {
     commands,
     settings,
     auditPath: join(dir, 'devmode-audit.log'),
-    logPath: join(dir, 'doubao-memory.log'),
+    logPath: join(dir, 'arupa.log'),
   }
 }
 
@@ -121,7 +121,7 @@ test('/dev 触发 ⇒ isDevMode() 变 true + 审计 source=command + settings.mu
   // 持久化走宿主 settings.mutate(ns, ops, expectedRevision)
   assert.equal(settingsSvc.calls.length, 1)
   const call = settingsSvc.calls[0]
-  assert.equal(call.ns, 'doubao-memory')
+  assert.equal(call.ns, 'arupa')
   assert.deepEqual(call.ops, [{ op: 'set', path: ['devMode', 'enabled'], value: true }])
   assert.equal(call.expectedRevision, 3)
 

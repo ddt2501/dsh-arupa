@@ -76,7 +76,7 @@ test('P2-F3 host: volatile 引用现读 + settings/document-updated 重写标志
     assert.equal(readGateFile(dir).solidify.minRecall, 0)
     // 设置页把 minRecall 改成 2 ⇒ 本条目更新 ⇒ 现读重写
     minRecall = 2
-    hook('doubao-memory')
+    hook('arupa')
     assert.equal(readGateFile(dir).solidify.minRecall, 2)
     assert.notEqual(readGateFile(dir).updatedAt, before)
   } finally { dispose(); cleanup(dir) }

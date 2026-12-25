@@ -179,14 +179,14 @@ export function makeCommandRegistry() {
  * 宿主 settings 服务的双打：describe() + mutate(ns, ops, expectedRevision)。
  *
  * @param {object} [options]
- * @param {string} [options.ns='doubao-memory'] - profile 条目 id
+ * @param {string} [options.ns='arupa'] - profile 条目 id
  * @param {number} [options.revision=1] - describe() 报告的当前 revision
  * @param {object} [options.value] - 当前表单值
  * @param {boolean} [options.hideFromDescribe=false] - 模拟 describe 里没有本条目（如插件还没 active）
  * @param {Error|((call: object) => void)} [options.fail] - mutate 抛错 / 自定义行为
  */
 export function makeSettings(options = {}) {
-  const ns = options.ns ?? 'doubao-memory'
+  const ns = options.ns ?? 'arupa'
   let revision = options.revision ?? 1
   let value = options.value ?? { devMode: { enabled: false } }
   /** @type {{ns: string, ops: object[], expectedRevision?: number}[]} */

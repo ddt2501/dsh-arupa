@@ -1,4 +1,4 @@
-# ============================================================================
+﻿# ============================================================================
 # setup-persona.ps1 —— 创建一个人格实例（另一个用户的"助手"）
 #
 # 从 templates/ 复制出骨架，并生成**人格入口** AGENTS.md。
@@ -82,7 +82,7 @@ if ($Workspace) {
 Say ''
 Say '接下来三件事：'
 Say "  1. 填人格：$DataRoot\IDENTITY\SOUL.md（你是谁）、USER.md（对方是谁）"
-Say "  2. 在 profile 的 cordis.patch.yml 里加一行 id: doubao-memory，并把 dataRoot 指到 $DataRoot"
+Say "  2. 在 profile 的 cordis.patch.yml 里加一行 id: arupa，并把 dataRoot 指到 $DataRoot"
 Say "  3. 重启 DSH web；之后第一次 wiki phase 会开始积累你的 VAULT"
 Say ''
 Say "诊断日志：$DataRoot\RUNTIME\state\*.log"

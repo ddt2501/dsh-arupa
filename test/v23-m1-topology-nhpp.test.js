@@ -839,7 +839,7 @@ test('P1-6: vector.js 正确区分版本/型号/单字符标签，绝不坍缩�
     assert.ok(sim < 0.85, `${x} vs ${y} 相似度过高: sim=${sim}`)
   }
   // 跨粒度子段召回（复合词与单根词保持正相关，不再因 ws: 命名空间隔离归零）
-  for (const [x, y] of [['GPT', 'GPT-4'], ['v2', 'v2.3.0'], ['memory', 'dsh-doubao-memory']]) {
+  for (const [x, y] of [['GPT', 'GPT-4'], ['v2', 'v2.3.0'], ['arupa', 'dsh-arupa']]) {
     const sim = cosineSimilarity(hashTextToUnitVector(x), hashTextToUnitVector(y))
     assert.ok(sim > 0.15, `${x} vs ${y} 跨粒度子段相似度应 > 0.15: sim=${sim}`)
   }

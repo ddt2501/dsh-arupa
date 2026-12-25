@@ -232,7 +232,7 @@ function readLog(logPath) {
 
 test('P2-2 gate：canWrite=false（锁 lost/非持有）⇒ phase tick 不起新 phase', async () => {
   const { root, state } = tempState('lock-gate-phase-')
-  const logPath = join(state, 'doubao-memory.log')
+  const logPath = join(state, 'arupa.log')
   try {
     const cfg = {
       statePath: state,
@@ -257,7 +257,7 @@ test('P2-2 gate：canWrite=false（锁 lost/非持有）⇒ phase tick 不起新
 
 test('P2-2 gate 对照：canWrite=true ⇒ tick 会进入 startPhase（证明拦下它的是 gate 而非别的原因）', async () => {
   const { root, state } = tempState('lock-gate-phase-ctl-')
-  const logPath = join(state, 'doubao-memory.log')
+  const logPath = join(state, 'arupa.log')
   try {
     const cfg = {
       statePath: state,

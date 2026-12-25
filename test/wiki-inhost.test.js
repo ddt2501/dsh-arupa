@@ -632,7 +632,7 @@ test('C2 wiki: mountWikiInHost 用裸 scope.llm（无 agents/schedule）⇒ 不�
 async function runFakeHeadlessWiki({ root, state, hooks }) {
   const dshBin = join(root, 'fake-dsh.js')
   writeFileSync(dshBin, "console.log('Wiki done · headless'); process.exit(0)", 'utf8')
-  const logPath = join(state, 'doubao-memory.log')
+  const logPath = join(state, 'arupa.log')
   let gate = true
   const cfg = {
     statePath: state, initialTickMs: 10, nodeExe: process.execPath, dshBin,
@@ -682,7 +682,7 @@ test('C2 wiki 路由: inHost 关（无 runner/有 runner 但关）⇒ 仍 headle
 test('C2 wiki 路由: inHost 开 + runner ⇒ 宿主内执行，不 spawn，审计 inHost:true；reject⇒失败退避', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'wiki-route-on-'))
   const state = join(dir, 'state'); mkdirSync(state, { recursive: true })
-  const logPath = join(state, 'doubao-memory.log')
+  const logPath = join(state, 'arupa.log')
   let gate = true
   try {
     let called = false
@@ -731,7 +731,7 @@ test('C2 wiki 路由: inHost 开 + runner ⇒ 宿主内执行，不 spawn，审�
       statePath: state2, initialTickMs: 10, nodeExe: process.execPath,
       list: [{ phase: 'wiki', cron: '0 4 * * *', task: 'wiki 任务' }],
     }
-    const dispose = mountPhaseService({}, cfg, { registry: join(dir2, 'no-registry.json') }, join(state2, 'doubao-memory.log'), {
+    const dispose = mountPhaseService({}, cfg, { registry: join(dir2, 'no-registry.json') }, join(state2, 'arupa.log'), {
       canWrite: () => gate2,
       wikiInHostEnabled: () => true,
       runWikiInHost: async () => { throw new Error('wiki in-host boom') },
@@ -763,7 +763,7 @@ async function runInHostWikiSummary({ root, state, summary }) {
     list: [{ phase: 'wiki', cron: '0 4 * * *', task: 'wiki 任务' }],
   }
   let gate = true
-  const dispose = mountPhaseService({}, cfg, { registry: join(root, 'no-registry.json') }, join(state, 'doubao-memory.log'), {
+  const dispose = mountPhaseService({}, cfg, { registry: join(root, 'no-registry.json') }, join(state, 'arupa.log'), {
     canWrite: () => gate,
     wikiInHostEnabled: () => true,
     runWikiInHost: async () => summary,

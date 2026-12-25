@@ -94,7 +94,7 @@ test('设置页钩子触发切换 ⇒ source=ui；值没变时不写审计', () 
   assert.deepEqual(auditLines(auditPath), [], 'mount 没变化就不该写审计')
 
   live.devMode.enabled = true                    // 设置页保存后 config 现读值变 true
-  handlers['settings/document-updated']('doubao-memory')
+  handlers['settings/document-updated']('arupa')
 
   assert.equal(isDevMode(), true)
   const t = lastToggle()
@@ -106,7 +106,7 @@ test('设置页钩子触发切换 ⇒ source=ui；值没变时不写审计', () 
   assert.equal(lines[0], `${t.at} | false->true | ui`)
 
   // 同一配置再触发一次（值没变）⇒ 审计仍是 1 行
-  handlers['settings/document-updated']('doubao-memory')
+  handlers['settings/document-updated']('arupa')
   assert.equal(auditLines(auditPath).length, 1)
 })
 
@@ -128,7 +128,7 @@ test('斜杠命令 /chat 关 ⇒ source=command；/dev 再开也记一行；并�
 
   // 持久化用的是宿主的 mutate(ns, ops, expectedRevision)，revision 来自 describe()
   assert.equal(settingsSvc.calls.length, 1, `mutate 应被调用一次，实际 ${settingsSvc.calls.length}`)
-  assert.equal(settingsSvc.calls[0].ns, 'doubao-memory')
+  assert.equal(settingsSvc.calls[0].ns, 'arupa')
   assert.deepEqual(settingsSvc.calls[0].ops, [{ op: 'set', path: ['devMode', 'enabled'], value: false }])
   assert.equal(settingsSvc.calls[0].expectedRevision, 5, 'revision 应取自宿主 describe()')
 
@@ -157,7 +157,7 @@ test('审计文件超 512KB ⇒ 轮转成 devmode-audit.log.1（与 log.js 同�
   // 模拟长期运行：先塞一个超 512KB 的审计文件
   writeFileSync(auditPath, `${'x'.repeat(513 * 1024)}\n`, 'utf8')
   live.devMode.enabled = true
-  handlers['settings/document-updated']('doubao-memory')
+  handlers['settings/document-updated']('arupa')
 
   assert.ok(existsSync(`${auditPath}.1`), '超限后应轮转为 devmode-audit.log.1')
   assert.ok(readFileSync(`${auditPath}.1`, 'utf8').length > 512 * 1024, '轮转出去的是旧内容')

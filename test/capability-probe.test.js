@@ -29,7 +29,7 @@ import { makeHostCtx, makeCommandRegistry, makeSettings } from './support/host-d
 function tempDir(prefix) { return mkdtempSync(join(tmpdir(), prefix)) }
 function cleanup(dir) { try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }) } catch { /* ignore */ } }
 function readLog(dir) {
-  const p = join(dir, 'doubao-memory.log')
+  const p = join(dir, 'arupa.log')
   return existsSync(p) ? readFileSync(p, 'utf8') : ''
 }
 function baseCfg(dir) {

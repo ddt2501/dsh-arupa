@@ -15,7 +15,7 @@
 
 Copy to your Agent (recommended):
 
-> Please install https://github.com/ddt2501/dsh-arupa into my active DSH profile. Check for an existing `dsh-doubao-memory` install first and upgrade in place while keeping my persona directory and hand-authored files untouched. Report the installed version and profile; I will restart DSH myself.
+> Please install https://github.com/ddt2501/dsh-arupa into my active DSH profile. Check for an existing `dsh-doubao-memory` or `dsh-arupa` install first: **if legacy `dsh-doubao-memory` is installed, ask me to uninstall/disable it first (never touch my `dataRoot` / persona directory or hand-authored files), then install `dsh-arupa` and point `dataRoot` back to the same persona directory (100% lossless inheritance)**; if `dsh-arupa` is installed, upgrade in place. Report the installed version and profile; I will restart DSH myself.
 
 Or one-line CLI (`web` / `tui` profiles; requires Node >= 22.19.0 and pnpm on PATH):
 
@@ -28,7 +28,7 @@ dsh plugin --profile web add github:ddt2501/dsh-arupa
 The AGY / MCP / migration commands below can be invoked in three ways (requires Node >= 22.19.0):
 1. **Direct from Release zip or clone**: `node <arupa-dir>/bin/arupa.mjs <command> ...`
 2. **Global `arupa` on PATH**: run `npm link` inside the package directory, or `npm install -g <arupa-tarball>.tgz`
-3. **From an existing DSH profile**: run `node <profile>/node_modules/dsh-doubao-memory/bin/arupa.mjs <command> ...`
+3. **From an existing DSH profile**: run `node <profile>/node_modules/dsh-arupa/bin/arupa.mjs <command> ...`
 
 > Path note: PowerShell examples use `"$HOME/.arupa/..."` because PowerShell does not expand `~` for native executable arguments; the Arupa CLI also expands leading `~/` internally across platforms.
 

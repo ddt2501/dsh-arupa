@@ -292,7 +292,7 @@ test('upsertMemories + runtime + tools E2E: shadow 仅观测，active 仅微调�
 
     // 关闭开关时即使 active 也不改动 field 且零日志/零写盘副作用
     enabled = false
-    const logPath = join(dir, 'doubao-memory.log')
+    const logPath = join(dir, 'arupa.log')
     const logBefore = readFileSync(logPath, 'utf8')
     const fieldFrozen = [...rtActive.getState().field]
     const offRes = rtActive.applyContextReinstatement([

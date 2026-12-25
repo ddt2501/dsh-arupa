@@ -58,7 +58,7 @@ function makeFixture({ energy = 0.8 } = {}) {
   ].join('\n'), 'utf8')
   const statePath = join(dir, 'proactive.json')
   const logPath = join(dir, 'proactive.log')
-  const mainLogPath = join(dir, 'doubao-memory.log')
+  const mainLogPath = join(dir, 'arupa.log')
   saveState(statePath, {
     ...DEFAULT_STATE,
     energy,

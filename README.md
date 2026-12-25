@@ -15,7 +15,7 @@
 
 复制给你的 Agent（推荐）：
 
-> 帮我把 https://github.com/ddt2501/dsh-arupa 装到我正在用的 DSH。先检查是否已有旧版 `dsh-doubao-memory`（如有，保留现有人格目录与手写文件原地升级）；装好后告诉我实际版本与 profile，重启由我自己操作。
+> 帮我把 https://github.com/ddt2501/dsh-arupa 装到我正在用的 DSH。先检查是否已有旧版 `dsh-doubao-memory` 或 `dsh-arupa`：**如为旧版 `dsh-doubao-memory`，请先提示我卸载/禁用旧插件（绝对不要碰我的 `dataRoot` / 人格目录与手写文件），再安装 `dsh-arupa` 并把 `dataRoot` 指回原人格目录（100% 保留历史记忆）**；如为 `dsh-arupa` 则原地升级。装好后告诉我实际版本与 profile，重启由我自己操作。
 
 或一行命令安装（CLI `web` / `tui` profile，要求 Node >= 22.19.0 且 pnpm 在 PATH 中）：
 
@@ -28,7 +28,7 @@ dsh plugin --profile web add github:ddt2501/dsh-arupa
 以下 AGY / MCP / 迁移命令提供三种等价调用方式（要求 Node >= 22.19.0）：
 1. **解压 Release 包或克隆仓库后直跑**：`node <arupa目录>/bin/arupa.mjs <子命令> ...`
 2. **注册全局 `arupa` 到 PATH**：在包目录执行 `npm link`，或安装 Release tarball：`npm install -g <arupa-tarball>.tgz`
-3. **已有 DSH 插件 profile**：可直接调用 `node <profile>/node_modules/dsh-doubao-memory/bin/arupa.mjs <子命令> ...`
+3. **已有 DSH 插件 profile**：可直接调用 `node <profile>/node_modules/dsh-arupa/bin/arupa.mjs <子命令> ...`
 
 > 路径说明：PowerShell 示例统一使用 `"$HOME/.arupa/..."`（PowerShell 不会为原生可执行文件参数展开 `~`）；Arupa CLI 本身亦会在跨平台入口自动展开前导 `~/`。
 

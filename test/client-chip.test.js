@@ -85,7 +85,7 @@ const chipOf = (registered) => registered.find((r) => r.opts.name === 'conversat
 
 test('client 加载成功，并把小标注册到 conversation.composer.dock（list slot 用 id）', () => {
   assert.ok(spec, 'window.__ModuleLoader__.load 应被调用')
-  assert.equal(spec.id, 'dsh-doubao-memory')
+  assert.equal(spec.id, 'dsh-arupa')
 
   const plugin = spec.factory((id) => {
     if (id === 'react') return ReactStub
@@ -102,7 +102,7 @@ test('client 加载成功，并把小标注册到 conversation.composer.dock（l
   assert.ok(injected.includes('conversation.composer.dock'), '应 inject 该槽位')
   const reg = chipOf(registered)
   assert.ok(reg, 'conversation.composer.dock 应有一条注册')
-  assert.equal(reg.opts.id, 'doubao-devmode-chip')
+  assert.equal(reg.opts.id, 'arupa-devmode-chip')
   assert.equal(typeof reg.opts.order, 'number')
   assert.equal(typeof reg.comp, 'function')
 })

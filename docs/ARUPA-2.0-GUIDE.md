@@ -13,12 +13,12 @@
 无相 · Arupa 3.0 将「人格记忆内核」与具体聊天宿主彻底解耦为**单包多入口**与**六大端口契约**：
 
 - **导出入口（`package.json` `exports`）**：
-  - `.` / `./client`：DSH 原生插件与设置页（保持既有包名与控件索引，零新增 React Hook）；
+  - `.` / `./client`：DSH 原生插件与设置页（包名已正式迁为 `dsh-arupa` / 条目 ID `arupa`，保持既有控件索引与零新增 React Hook）；
   - `./core`：宿主无关纯内核（潜态引擎、1 核 3 域布局、零损迁移、SQLite v4、六端口）；
   - `./mcp`：零外部依赖 MCP Server（Stdio + Streamable HTTP `2025-03-26`，7 工具 / 4 Resources / 3 Prompts）；
   - `./agy`：AGY Desktop + CLI 原生接入域（跨进程单写者锁、`ARUPA_TURN_ROLE` 闸门、Lifecycle Hooks 与插件部署器）。
 - **统一 CLI（`bin/`）**：`arupa migrate`、`arupa mcp`、`arupa deploy`、`arupa turn-step`、`arupa health`、`arupa jepa-status`。
-  - **获取与调用方式**：解压 Release 包或克隆仓库后可直接运行 `node <arupa目录>/bin/arupa.mjs <子命令> ...`；也可在包目录执行 `npm link` 或 `npm install -g <arupa-tarball>.tgz` 将 `arupa` 加入 PATH（DSH profile 内安装时位于 `<profile>/node_modules/dsh-doubao-memory/bin/arupa.mjs`）。
+  - **获取与调用方式**：解压 Release 包或克隆仓库后可直接运行 `node <arupa目录>/bin/arupa.mjs <子命令> ...`；也可在包目录执行 `npm link` 或 `npm install -g <arupa-tarball>.tgz` 将 `arupa` 加入 PATH（DSH profile 内安装时位于 `<profile>/node_modules/dsh-arupa/bin/arupa.mjs`）。
   - **路径说明**：下文 PowerShell 示例统一使用 `"$HOME/.arupa/..."`（PowerShell 不会为原生命令参数展开 `~`）；Arupa CLI 内部入口也会自动展开前导 `~/`。
 
 ---

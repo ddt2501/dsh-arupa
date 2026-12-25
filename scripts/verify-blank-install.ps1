@@ -61,8 +61,8 @@ $patch = Join-Path $ProfileDir 'cordis.patch.yml'
 #    这里测两个真正受支持的位置：persona.*（人格设定，优先）与 memory.*（老写法，仍认）。
 $cfgLines = @(
   '# blank-install verification',
-  '- id: doubao-memory',
-  '  name: dsh-doubao-memory',
+  '- id: arupa',
+  '  name: dsh-arupa',
   '  disabled: false',
   '  config:',
   "    dataRoot: '$($DataRoot -replace '\\','/')'"
@@ -148,7 +148,7 @@ Check '⑤ stderr 干净' ($errSize -eq 0) "$errSize 字节"
 # 本冒烟只做真实宿主里的一次卸载/重挂可达性验证。
 $stateDir = Join-Path $DataRoot 'RUNTIME\state'
 $ownerFile = Join-Path $stateDir 'plugin.owner.json'
-$pluginLog = Join-Path $stateDir 'doubao-memory.log'
+$pluginLog = Join-Path $stateDir 'arupa.log'
 function Count-Mounts {
   if (Test-Path $pluginLog) { @(Select-String -Path $pluginLog -Pattern '"event":"mount"').Count } else { 0 }
 }

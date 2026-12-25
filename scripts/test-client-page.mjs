@@ -111,7 +111,7 @@ currentReact = React
 
 const spec = loadClient()
 check('模块 id 是包名', () => {
-  if (spec.id !== 'dsh-doubao-memory') throw new Error(spec.id)
+  if (spec.id !== 'dsh-arupa') throw new Error(spec.id)
 })
 
 const mod = spec.factory((id) => {
@@ -150,7 +150,7 @@ const fakeForm = {
 }
 
 const fakeCtx = {
-  configForms: { get(ns) { return ns === 'doubao-memory' ? fakeForm : undefined } },
+  configForms: { get(ns) { return ns === 'arupa' ? fakeForm : undefined } },
   slots: {
     inject(slotName, fn) { return fn() },
     register(opts, Component) { registrations.push({ opts, Component }); return () => {} },
@@ -165,11 +165,11 @@ check('注册了两个配置槽 + 一个聊天小标槽', () => {
 check('槽名与 key 正确', () => {
   const byName = Object.fromEntries(registrations.map((r) => [r.opts.name, r.opts]))
   if (!byName['plugins.bundle.config']) throw new Error('缺 bundle 槽')
-  if (byName['plugins.bundle.config'].key !== 'dsh-doubao-memory') {
+  if (byName['plugins.bundle.config'].key !== 'dsh-arupa') {
     throw new Error(`bundle key=${byName['plugins.bundle.config'].key}`)
   }
   if (!byName['plugins.row.config']) throw new Error('缺 row 槽')
-  if (byName['plugins.row.config'].key !== 'dsh-doubao-memory#doubao-memory') {
+  if (byName['plugins.row.config'].key !== 'dsh-arupa#arupa') {
     throw new Error(`row key=${byName['plugins.row.config'].key}`)
   }
 })

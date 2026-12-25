@@ -173,7 +173,7 @@ test('P2.6 核心：连续 mount→dispose 3 次，单例复位/监听摘/store 
   } finally {
     for (const h of hosts) { try { h.dispose() } catch { /* ignore */ } }
     // 清掉可能 armed 的卸载清理定时器（memory 关分支会在 mount 时 arm）
-    for (const d of dirs) { try { disarmPhaseCleanup(join(d, 'doubao-memory.log')) } catch { /* ignore */ } }
+    for (const d of dirs) { try { disarmPhaseCleanup(join(d, 'arupa.log')) } catch { /* ignore */ } }
     for (const d of dirs) { try { rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }) } catch { /* ignore */ } }
     resetDevMode(); resetPhaseTitlePrefix(); resetProactiveRuntime()
   }
@@ -258,7 +258,7 @@ test('P2.6 热重载乱序：新 apply 先于旧 dispose，旧 cleanup 不清新
     try { oldHost.dispose() } catch { /* ignore */ }
     try { newHost.dispose() } catch { /* ignore */ }
     for (const d of [dirOld, dirNew]) {
-      try { disarmPhaseCleanup(join(d, 'doubao-memory.log')) } catch { /* ignore */ }
+      try { disarmPhaseCleanup(join(d, 'arupa.log')) } catch { /* ignore */ }
       try { rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }) } catch { /* ignore */ }
     }
     resetDevMode(); resetPhaseTitlePrefix(); resetProactiveRuntime()
@@ -267,7 +267,7 @@ test('P2.6 热重载乱序：新 apply 先于旧 dispose，旧 cleanup 不清新
 
 test('P2.6 pendingCleanup：dispose 装一个、remount 自动 disarm、不跨挂载累积', () => withTempHome(() => {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-remount-cleanup-'))
-  const logPath = join(dir, 'doubao-memory.log')
+  const logPath = join(dir, 'arupa.log')
   const h1 = makeHostCtx(makeServices().services)
   const h2 = makeHostCtx(makeServices().services)
   try {

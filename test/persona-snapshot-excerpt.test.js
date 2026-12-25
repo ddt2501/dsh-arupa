@@ -27,6 +27,10 @@ import {
   SOUL_EXCERPT_LIMIT, TOTAL_LIMIT, SNAPSHOT_EXCERPT_LIMIT,
 } from '../lib/persona-prompt.js'
 import { Config } from '../lib/config.js'
+import { resolvePaths } from '../lib/paths.js'
+import { GENERATED_MARK, LEGACY_GENERATED_MARK, isGeneratedFileContent, generatePersonaFiles } from '../lib/persona-generate.js'
+import { classifyPersonaDir, readOrigin, writeOrigin } from '../lib/persona-registry.js'
+import { applyGenesisToWorkspace } from '../lib/persona-genesis.js'
 import { makePersonaFixture } from './support/persona-fixture.mjs'
 
 const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -268,4 +272,80 @@ test('F5：子代理 / phase 不注入（含末那识节选）；顶层与无上
   const phaseByTitle = { session: { header: { delegationDepth: 0, title: '助手·reflect' } } }
   assert.equal(o.text({ agent: phaseByTitle }), '', 'phase 标题 ⇒ 判空')
   assert.ok(o.text({}).includes('豆包'), '无 agent 上下文 ⇒ 保留注入（不误伤主请求）')
+})
+
+test('包名迁移兼容：V2 旧标记 generated-by: dsh-doubao-memory 仍被识别且不误判为 foreign', (t) => {
+  assert.equal(GENERATED_MARK, '<!-- generated-by: dsh-arupa -->')
+  assert.equal(LEGACY_GENERATED_MARK, '<!-- generated-by: dsh-doubao-memory -->')
+  assert.equal(isGeneratedFileContent(`${GENERATED_MARK}\n# SOUL\n`), true)
+  assert.equal(isGeneratedFileContent(`${LEGACY_GENERATED_MARK}\n# SOUL\n`), true)
+  assert.equal(isGeneratedFileContent('# 手写 SOUL\n没有任何标记\n'), false)
+
+  const dir = mkdtempSync(join(tmpdir(), 'arupa-legacy-mark-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  mkdirSync(join(dir, 'IDENTITY'), { recursive: true })
+  writeFileSync(join(dir, 'IDENTITY', 'SOUL.md'), `${LEGACY_GENERATED_MARK}\n# SOUL\n旧版生成内容\n`, 'utf8')
+  const paths = { dataRoot: dir, identity: join(dir, 'IDENTITY'), templates: join(PKG_ROOT, 'templates') }
+  const cls = classifyPersonaDir(paths, dir, { userName: '用户', assistantName: '助手' })
+  assert.equal(cls.kind, 'template-only', `旧生成标记不得被误判为 foreign: ${JSON.stringify(cls)}`)
+  assert.deepEqual(cls.foreignFiles, [])
+
+  // applyGenesisToWorkspace: V2 旧标记 CORE.md 在 force=false 下可正常更新且不产生备份
+  const corePath = join(dir, 'IDENTITY', 'CORE.md')
+  writeFileSync(corePath, `${LEGACY_GENERATED_MARK}\n# CORE\n\n旧版生成关系核\n`, 'utf8')
+  const personaInput = {
+    userName: '测试用户',
+    assistantName: '星炬',
+    selfDescription: '简洁客观的工程协作伙伴',
+    coreTraits: ['克制', '实证'],
+    tone: '冷静清晰',
+    taboos: ['绝不编造'],
+  }
+  const genRes = applyGenesisToWorkspace(
+    { ...paths, vault: join(dir, 'VAULT') },
+    personaInput,
+    null,
+    { kind: 'template-only', force: false },
+  )
+  assert.equal(genRes.coreWritten, true, 'V2 旧标记 CORE.md 在 force=false 下必须允许更新')
+  assert.ok(!genRes.protectedFiles.includes('IDENTITY/CORE.md'))
+  assert.equal(genRes.backups.length, 0)
+  assert.ok(readFileSync(corePath, 'utf8').includes(GENERATED_MARK))
+
+  // 用户手写 CORE.md（无任何标记）在 force=false 下仍必须受保护
+  writeFileSync(corePath, '# CORE\n\n用户亲手写的不可覆盖内容\n', 'utf8')
+  const protRes = applyGenesisToWorkspace(
+    { ...paths, vault: join(dir, 'VAULT') },
+    personaInput,
+    null,
+    { kind: 'template-only', force: false },
+  )
+  assert.equal(protRes.coreWritten, false)
+  assert.ok(protRes.protectedFiles.includes('IDENTITY/CORE.md'))
+  assert.ok(readFileSync(corePath, 'utf8').includes('用户亲手写的不可覆盖内容'))
+
+  // generatePersonaFiles: V2 旧标记 SOUL.md 在 force=false 下正常重写且不误判 user-authored
+  const soulRes = generatePersonaFiles(
+    resolvePaths({ dataRoot: dir }),
+    personaInput,
+    { force: false },
+  )
+  assert.ok(soulRes.generated.some((p) => String(p).endsWith('SOUL.md')), `V2 旧标记 SOUL.md 应在 generated 中: ${JSON.stringify(soulRes)}`)
+  assert.ok(!soulRes.skippedFiles.some((p) => String(p).endsWith('SOUL.md')))
+  assert.equal(soulRes.backups.length, 0)
+  assert.ok(readFileSync(join(dir, 'IDENTITY', 'SOUL.md'), 'utf8').includes(GENERATED_MARK))
+
+  // readOrigin / classifyPersonaDir 兼容旧 createdBy，writeOrigin 写入新 createdBy
+  const originDir = mkdtempSync(join(tmpdir(), 'arupa-origin-compat-'))
+  t.after(() => rmSync(originDir, { recursive: true, force: true }))
+  mkdirSync(join(originDir, 'RUNTIME', 'state'), { recursive: true })
+  writeFileSync(
+    join(originDir, 'RUNTIME', 'state', 'persona-origin.json'),
+    JSON.stringify({ createdBy: 'dsh-doubao-memory', at: '2026-12-01T00:00:00.000Z', version: 1 }),
+    'utf8',
+  )
+  const clsOurs = classifyPersonaDir({ dataRoot: originDir, templates: join(PKG_ROOT, 'templates') }, originDir, personaInput)
+  assert.equal(clsOurs.kind, 'ours')
+  writeOrigin(originDir, { via: 'test' })
+  assert.equal(readOrigin(originDir)?.createdBy, 'dsh-arupa')
 })

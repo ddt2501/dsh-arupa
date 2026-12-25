@@ -6,7 +6,7 @@
  *     `memory.targetCwd`（= 活的工作区根 `D:\dsh`），被 git 跟踪、测试污染进 HEAD、
  *     双开时互相覆盖；
  *   - 现在：视图写 `<stateDir>/views/*.json`；指针索引写
- *     `os.homedir()/.doubao-memory/views.json`（与客户端 `$host.home` 同源）。
+ *     `os.homedir()/.dsh-arupa/views.json`（与客户端 `$host.home` 同源）。
  *
  * ⚠️ 索引落点是 `os.homedir()`（**不是** profileContext.home = $DSH_HOME）。
  *    本测试用 `USERPROFILE` 把 os.homedir() 指到临时目录（Windows；POSIX 用 HOME），
@@ -107,7 +107,7 @@ test('P1-1：指针索引写 os.homedir()（不是 $DSH_HOME），v2 map 指向 
   try {
     // ★ 索引在 os.homedir()（= 客户端 $host.home），**不在** profileContext.home
     const indexFile = join(osHome, DISCOVERY_REL)
-    assert.ok(existsSync(indexFile), '应写 os.homedir()/.doubao-memory/views.json 指针索引')
+    assert.ok(existsSync(indexFile), '应写 os.homedir()/.dsh-arupa/views.json 指针索引')
     assert.ok(!existsSync(join(dshHome, DISCOVERY_REL)), '不得再写 $DSH_HOME（客户端读不到的旧位置）')
 
     const idx = JSON.parse(readFileSync(indexFile, 'utf8'))
