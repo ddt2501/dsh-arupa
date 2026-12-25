@@ -35,7 +35,7 @@ const PERSONA_ROOT_FILES = new Set(['persona-generate.js', 'persona-genesis.js',
 
 /** lib 相对路径（posix）→ 域 */
 function domainOf(rel) {
-  if (rel === 'index.js') return 'wiring'
+  if (rel === 'index.js' || rel === 'core.js') return 'wiring'
   const seg = rel.split('/')
   if (seg.length > 1) return seg[0]                 // 子目录 = 组件域
   if (PERSONA_ROOT_FILES.has(rel)) return 'persona'
@@ -97,9 +97,9 @@ function edgeViolation(srcRel, tgtRel) {
   if (T === S) return null                          // 本域
   if (T === 'core' || T === 'root') return null     // core / 根共享
   if (T === 'wiring') return '不得反向依赖 wiring（lib/index.js）'
-  // T 是另一个组件域：只认 facade（index.js）
+  // T 是另一个组件域：只认 facade（index.js 或 host-agnostic core.js）
   const base = tgtRel.split('/').pop()
-  if (base === 'index.js') return null
+  if (base === 'index.js' || base === 'core.js') return null
   return `跨域 import 内部文件（应走 ${T}/index.js facade 或下沉 core）`
 }
 
@@ -185,7 +185,8 @@ test('各域 facade 公开入口齐全（wiring 与跨域调用只经 facade）'
     'ingest/index.js': ['runIngestPipeline', 'mountIngestInHost', 'collectDayConversations', 'buildIngestPrompt', 'parseIngestJson', 'renderRawReport'],
     'persona/index.js': ['generatePersonaFiles', 'hasPersonaContent', 'mountPersonaPrompt', 'classifyPersonaDir', 'listPersonas', 'resolveActivePersona', 'writeOrigin'],
     'latent/index.js': ['LATENT_DIM', 'foldFieldSpectrum', 'compileSeedManifold', 'projectTurnOntoSeeds', 'createInitialLatentState', 'stepLatentState', 'projectLatentSnapshot', 'renderCollapseProse', 'LatentMemoryRetriever'],
-    'ports/index.js': ['createTurnGate', 'assertOwnerTurn', 'assertMemoryReadAllowed', 'assertMemoryWriteAllowed', 'PERMISSION_DENIED_CODE', 'createDshLlmPort', 'createDshSessionSourcePort', 'createDshChannelDeliveryPort', 'createDshToolRegistryPort', 'createMemoryToolRegistry'],
+    'ports/index.js': ['createTurnGate', 'assertOwnerTurn', 'assertMemoryReadAllowed', 'assertMemoryWriteAllowed', 'PERMISSION_DENIED_CODE', 'createDshLlmPort', 'createDshSessionSourcePort', 'createDshChannelDeliveryPort', 'createDshToolRegistryPort', 'createMemoryToolRegistry', 'createPragmaticEncoderPort', 'createNoopPragmaticEncoder', 'resolveJepaRuntimeDir', 'extractIntrinsic13', 'fuseM3AndPragmaticScores'],
+    'mcp/index.js': ['MCP_PROTOCOL_VERSION', 'isLoopbackHost', 'generateAuthToken', 'verifyBearerToken', 'validateHttpRequest', 'createArupaMcpCore', 'createJsonRpcDispatcher', 'startStdioServer', 'startHttpServer'],
   }
   for (const [rel, names] of Object.entries(expect)) {
     const mod = await import(pathToFileURL(join(LIB, rel)).href)
@@ -219,4 +220,42 @@ test('core 共享底座导出完整且 V3.0 A1b 退役路径不得复活', async
   ]) {
     assert.equal(existsSync(join(PKG_ROOT, retired)), false, `退役资产不得复活：${retired}`)
   }
+})
+
+test('V3.0-B 宿主无关护栏：core / mcp / latent / pragmatic-encoder 传递闭包零 DSH / Cordis 依赖', () => {
+  const forbiddenTargets = new Set(['index.js', 'client.js', 'agent-utils.js', 'memory-system.js', 'config.js'])
+  const entryRoots = ['core.js', 'mcp/index.js', 'ports/core.js', 'memory/core.js', 'latent/index.js', 'ports/pragmatic-encoder.js']
+  const visited = new Set()
+  const queue = [...entryRoots]
+  const violations = []
+  while (queue.length > 0) {
+    const rel = queue.shift()
+    if (visited.has(rel)) continue
+    visited.add(rel)
+    if (forbiddenTargets.has(rel)) {
+      violations.push(`传递闭包触达宿主模块: ${rel}`)
+      continue
+    }
+    const abs = join(LIB, rel)
+    if (!existsSync(abs)) {
+      violations.push(`引用文件不存在: ${rel}`)
+      continue
+    }
+    const src = readFileSync(abs, 'utf8')
+    if (/['"]@deepseek-ai\//.test(src) || /['"]cordis['"]/.test(src)) {
+      violations.push(`${rel}: 禁止引入 DSH/Cordis 包`)
+    }
+    for (const { spec, line } of relativeImports(src)) {
+      const tgt = resolveInLib(rel, spec)
+      if (!tgt) {
+        violations.push(`${rel}:${line}: import 逃出 lib/ (${spec})`)
+      } else if (forbiddenTargets.has(tgt)) {
+        violations.push(`${rel}:${line}: 传递闭包依赖宿主模块 ${tgt} (${spec})`)
+      } else if (!visited.has(tgt)) {
+        queue.push(tgt)
+      }
+    }
+  }
+  assert.ok(visited.size >= 25, `传递闭包覆盖过小: ${visited.size}`)
+  assert.deepEqual(violations, [], `宿主无关传递闭包违规：\n${violations.join('\n')}`)
 })

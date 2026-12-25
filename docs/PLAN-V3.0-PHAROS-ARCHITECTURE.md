@@ -1,6 +1,6 @@
 # 无相 3.0 · 星炬（Pharos）跨生态解耦架构规划
 
-- **Status**: Locked Spec v1.4（已合入 Study II Stage II-2 与 Arupa-JEPA Phase 5 实证定型：一等默认开启 JEPA 第 6 端口 + `K_110` 减法契约 + AGY 桌面端/CLI 双端统一部署迁移，施工分支 `v3/pharos`）
+- **Status**: Locked Spec v1.5（Phase 3.0-A1/A2/A3 已全线收官并经 PR #46–#50 合入 `v3-pharos`；确立「单包多入口 + 纯 JS 依赖进包 + 零外部依赖 MCP + 全机共享 JEPA Windows 一体包」发行策略，施工分支 `v3/pharos`）
 - **Baseline**: `dsh-doubao-memory v2.3.4`（远程 `d08eecd` / 本地 `main` `04bb21f` / 阶段一 `03b45be`，Node `>=22.19.0`，SQLite `SCHEMA_VERSION = 4`，测试基线 `728 tests / 727 pass / 1 已知红`）
 - **Scope**: V3.0 星炬完整架构、哲学不变量、端口契约、观测者效应双档透镜、渠道无关通用节律原则、旧资产清算台账与 A1–D 可执行实施蓝图
 - **Companion Docs**: [文档总目录 INDEX.md](INDEX.md) · [先行研究报告 RESEARCH-V3.0-PHAROS-PRELIMINARY.md](RESEARCH-V3.0-PHAROS-PRELIMINARY.md) · [演化编年史 CHRONICLE.md](CHRONICLE.md) · [实验总账 EXPERIMENTS-LEDGER.md](EXPERIMENTS-LEDGER.md)
@@ -15,12 +15,13 @@
 - **2.3 脉冲星（Pulsar）**：致密定频、时空拓扑 NHPP 与 128B 1-bit TCM 情境复现
 - **3.0 星炬（Pharos）**：脱壳去宿主化，从单一 DSH 插件跃迁为「唯一致密核心信标 + 经由 MCP 标准航道直连核心的跨生态接入」
 
-### 1.2 品牌与多包结构
-去宿主前缀后独立正名为 **`Arupa（无相）`**，规划采用 Monorepo 四包结构（一核三薄壳）：
-- `@arupa/core`：纯内核（零 DSH / 飞书 / AGY 依赖，零第三方运行时依赖，冷启动 `<30ms`）
-- `@arupa/dsh`：DSH 专属适配器壳（Cordis 生命周期、设置页 UI、商店清单、vendored 依赖）
-- `@arupa/mcp`：通用 MCP 标准通道壳（Stdio + 无状态 Streamable HTTP `2025-03-26`，含 Tools / Resources / Prompts，服务 Claude Desktop / Cursor / OpenCode / `feishu-agy-bridge`）
-- `@arupa/agy`：Antigravity 原生插件壳（`plugins/arupa/`，封装 `plugin.json` + `mcp_config.json` + 根目录 `hooks.json` + `rules/AGENTS.md` + `skills/`），让用户脱离飞书桥即可在 AGY 桌面端 / AGY CLI 直享完整潜态与记忆
+### 1.2 品牌与单包多入口结构（Single Package · Multi-Entry）
+去宿主前缀后独立正名为 **`Arupa（无相）`**。为兼顾 DSH 插件市场根目录规范与离线零 `npm install` 分享体验，**不再做 `packages/*` 物理 Monorepo 拆分**，而采用**逻辑分域 + 单包多入口 + 纯 JS 依赖进包**（由 `test/import-graph.test.js` 静态锁死「核心与 MCP 零 DSH/Cordis 依赖」）：
+- **`.` / `./client`**（DSH 适配器壳）：Cordis 生命周期、设置页 UI、商店清单、vendored 纯 JS 依赖（`schemastery`、`zod`），零破坏兼容老版本安装路径；
+- **`./core`**（`lib/core.js` 纯内核出口）：零 DSH / 飞书 / AGY 依赖，零第三方运行时依赖，冷启动 `<30ms`；
+- **`./mcp`**（`lib/mcp/index.js` 零外部依赖 MCP 出口）：仅用 Node 22 原生 `node:http` / `node:readline` / `node:crypto` 实现 Stdio + 无状态 Streamable HTTP `2025-03-26`，含 Tools / Resources / Prompts；
+- **`bin/arupa.mjs` & `bin/arupa-mcp.mjs`**（统一 CLI）：面向 AGY 桌面端/CLI、Claude Code、Codex CLI、Cursor、OpenClaw 等跨生态宿主开箱即用；
+- **两件式极简发行物**：① 唯一主程序包（纯 JS 依赖随仓自带，零 `npm install`）；② 可选共享 **`arupa-jepa-win-x64.zip`**（约 `165 MB`：INT8 ONNX + tokenizer + 预编译 `onnxruntime-node`，全机只装一份 `~/.arupa/runtime/jepa-win-x64/` 供多端只读复用，缺包自动无损回退 `M3`）。
 
 ### 1.3 英文代号说明
 `Pharos` 取自古希腊亚历山大灯塔（世界七大奇迹之一），属公有历史名词，零商标/版权风险，自然承接 `Nebula → Nova → Pulsar` 的古典词根韵律，同时精确表达「核心信标（`core`）+ 标准航道（`MCP`）直连」的架构意象。
@@ -262,11 +263,11 @@ flowchart TB
   - 锁定 Study II **`K_110 (C1 + C2b)`** 减法契约（零 `C4` / `C2c` / `C6` 回流）并稳定化 `M4.4` / `hardware budget` 并行 CPU 耗时断言；
   - 验收：全量迁移/冲突/幂等/回滚单测 + 全量基线 100% 全绿 + **L3 独立只读 Diff 审计（0 P0/P1）**。
 
-### Phase 3.0-B（Monorepo 三包拆分 + `@arupa/mcp` 首版 + JEPA 第 6 端口）
-- 启用 npm/pnpm workspace 拆为 `packages/core`（`@arupa/core`，0 第三方依赖）、`packages/dsh`（`@arupa/dsh`，兼容包名/安装路径与 vendor 打包）、`packages/mcp`（`@arupa/mcp`）；
-- 落地第 6 端口 **`PragmaticEncoderPort`** 与可选侧载适配器 `JepaOnnxEncoder`（默认 `jepa.enabled: true`，支持一键开关与缺模/缺依赖无损回退 `M3`，`arupa setup --with-jepa` 共享缓存 `~/.arupa/models/jepa-e52-int8/`），接入 `M3 + JEPA 256D` 事实双塔融合与 `C2b` 跨话题原声预测召回；
-- 交付 MCP 双传输（Stdio + Streamable HTTP `2025-03-26` `POST /mcp`）与事实记忆 4 工具（每次只读现开 `readonly` 连接防 WAL stale）；
-- 落地 §5.3 全部安全红线（`127.0.0.1`、256-bit Bearer Token + `timingSafeEqual`、`Host`/`Origin` 防 DNS Rebinding、`TurnGate` fail-closed、`degraded` 无损降级）；
+### Phase 3.0-B（单包多入口 + 零依赖 `@arupa/mcp` 首版 + JEPA 第 6 端口）
+- **单包多入口**：在根 `package.json` 增开 `./core`（`lib/core.js`）、`./mcp`（`lib/mcp/index.js`）exports 与 `bin/arupa.mjs`、`bin/arupa-mcp.mjs`（纳入 `files` 白名单），保持根目录 DSH 兼容性与纯 JS 依赖随包自带，并用 `test/import-graph.test.js` 锁死核心与 MCP 零 DSH/Cordis/`@deepseek-ai/*` 依赖；
+- 落地第 6 端口 **`PragmaticEncoderPort`**（`lib/ports/pragmatic-encoder.js`：默认 `jepa.enabled: true`，自动探测 `~/.arupa/runtime/jepa-win-x64/` 或 `~/.arupa/models/jepa-e52-int8/`，强制校验 `manifest.json` SHA-256 并逐段防 symlink/junction，缺模/缺依赖/报错一律无损回退 `M3`）；`LatentEngine` 保留 `selectUtterancesForAgent` 默认单句向后兼容并支持 `includePrompt: true` 启用 `K_110 (C1 + C2b)` 配对示范；
+- 交付**零外部依赖 MCP Server**（`lib/mcp/`：Stdio + Streamable HTTP `2025-03-26` `POST /mcp`）与事实记忆 4 工具（每次只读现开 `readonly` 连接防 WAL stale）、`arupa_observe`、`arupa_health`、4 个只读 Resources 与 3 个 Prompts；
+- 落地 §5.3 全部安全红线（`127.0.0.1`、256-bit Bearer Token + SHA-256 `timingSafeEqual`、`Host`/`Origin` 防 DNS Rebinding、拒旧版 `GET /sse`、`1 MB` 请求体上限、`TurnGate` fail-closed、`degraded` 无损降级）；
 - 验收：安全对抗回归套件 + JEPA 降级/开关契约测试 + **L3 独立只读安全审计（0 P0/P1）**。
 
 ### Phase 3.0-C（`@arupa/agy` 桌面/CLI 双端统一部署迁移 + `feishu-agy-bridge` 实机对接）

@@ -19,7 +19,7 @@
 
 | 文档 | 状态 | 说明 |
 | --- | --- | --- |
-| [PLAN-V3.0-PHAROS-ARCHITECTURE.md](PLAN-V3.0-PHAROS-ARCHITECTURE.md) | **现役蓝图（Locked Spec v1.4）** | 一核多壳（`@arupa/core` / `dsh` / `mcp` / `agy`）、七条不变量（含 `K_110` 减法与默认开启 JEPA 无损降级）、6 端口契约（含 `PragmaticEncoderPort`）、1 核 3 域零损迁移、AGY 桌面端/CLI 双端统一部署与 A1–D 实施路线 |
+| [PLAN-V3.0-PHAROS-ARCHITECTURE.md](PLAN-V3.0-PHAROS-ARCHITECTURE.md) | **现役蓝图（Locked Spec v1.5）** | 单包多入口（`.` / `./client` / `./core` / `./mcp` + `bin/`）、纯 JS 依赖进包、零外部依赖 MCP、七条不变量（含 `K_110` 减法与默认开启 JEPA 无损降级）、6 端口契约（含 `PragmaticEncoderPort`）、1 核 3 域零损迁移、AGY 桌面端/CLI 双端统一部署与 A1–D 实施路线 |
 | [RESEARCH-V3.0-PHAROS-PRELIMINARY.md](RESEARCH-V3.0-PHAROS-PRELIMINARY.md) | **现役研究（v1.2）** | 3.0 开工前先行研究：工程深化、真轨迹实验法、字节 OpenViking 等竞品对照、AGY 原生插件 6 大硬坑与 MCP 生态对齐 |
 | [RESEARCH-V3.0-PHILOSOPHY-AND-MATH.md](RESEARCH-V3.0-PHILOSOPHY-AND-MATH.md) | **深度研究（v1.2）** | 哲学四处深化与数学内核六处实证优化（含 `manifold.js` P0 Predict–Update 缺陷解剖、Karcher 均值、FPE 连续时间与拒绝过度数学化边界） |
 | [RESEARCH-V3.0-PAPER1-EMPIRICAL-VALIDATION.md](RESEARCH-V3.0-PAPER1-EMPIRICAL-VALIDATION.md) | **论文一存档（v1.1）** | **实证验证论文一（独立复现校准版）**：全量 479 题双种子 `LongMemEval` + 双路融合、消息拆分不变性、`codeDensity v2` 联合召回误报审计、`Q→A` `Hit@2` |
