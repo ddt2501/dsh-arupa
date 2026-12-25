@@ -3,7 +3,7 @@
 - **英文标题**：*Prompt-Invariant Conditioning Attribution and Topic-Free Pragmatic Predictive Embeddings: Empirical Foundations for the Arupa v3.0 (Pharos) Memory Architecture*
 - **文档定位**：Arupa v3.0（代号 `Pharos`）阶段性结项专论、论文实验与方法核心底稿、下一阶段生产集成工程宪章
 - **归档日期**：`2026-12-25`（北京时间）
-- **作者与协作团队**：`ddt2501` × Agent 助手（DeepSeek & Gemini）
+- **作者**：`ddt2501`
 - **公开报告远程仓库**：`https://github.com/ddt2501/dsh-arupa`（V3.0 星炬开发分支 `v3-pharos`）
 
 ---
@@ -230,6 +230,12 @@ $$z_{\text{sem}} = \text{Norm}\!\left(h_{\text{cons}} Q_{\text{iso}} + \alpha \,
 4. **论文发表双线布局建议**
    - **论文一（系统与归因篇）**：以 Study II 的 `5,800` 次跨家族 AB/BA 盲评、前缀字节恒等协议、精确 $2^3$ Shapley 非单调协同发现（`K_110 > K_111`）及反例粉红大象效应为核心，投递 ACL / EMNLP / NeurIPS Datasets & Benchmarks；
    - **论文二（表征学习篇）**：以 Arupa-JEPA 从 `E2/E3` 灾难性白化负结果到 `E5.1/E5.2` 闭式 `SPLINCE` + 同话题硬负例 + `E1` 韵律波形残差双流架构的完整消融链条为核心，投递 ICLR / NeurIPS Representation Learning Track。
+
+---
+
+## 致谢与 AI 协作声明（Acknowledgments & AI Assistance Disclosure）
+
+遵循国际主流学术会议与期刊（ACL / NeurIPS / ICLR / arXiv）的署名与透明度规范，本研究由唯一人类作者 `ddt2501` 独立提出架构直觉、确定实验方案、完成核心审校并承担全部学术责任。在工程脚本编写、大规模消融实验执行、跨家族盲评管线搭建与文稿排版校对过程中，使用了 **Gemini** 与 **DeepSeek** 等 AI 模型作为工程协作与研究辅助工具；所有实验数据、统计检验与结论均经人类作者核验并可独立复现。
 
 ---
 
