@@ -1,5 +1,5 @@
 /**
- * Phase 3.0-A3 · 1 核 3 域双布局兼容 + 零损安全迁移与回滚测试（A3.1 – A3.9）
+ * Phase 3.0-A3 · 1 核 3 域双布局兼容 + 零损安全迁移与回滚测试（A3.1 – A3.14）
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -33,6 +33,7 @@ import { collectSeeds, clearThemesCache } from '../lib/proactive/themes.js'
 import { normalizeTargetPath, parseWikiJson, buildWikiPrompt } from '../lib/wiki/schema.js'
 import { runWikiPipeline } from '../lib/wiki/pipeline.js'
 import { runLintPipeline } from '../lib/lint/pipeline.js'
+import { ageWikiPage } from '../lib/lint/aging.js'
 import {
   MIGRATION_MANIFEST_VERSION,
   planMigration,
@@ -311,28 +312,82 @@ test('A3.4: wiki/lint v3 三域语义与报告落盘（不向 WIKI/ 写 07-INDEX
     )
     assert.equal(parsedDegradedOk.actions.length, 1)
 
-    // runWikiPipeline on v3: creates page in 02-BOND, writes state/wiki-report-latest.md, NO 07-INDEX/08-LOGS in WIKI/
+    // runWikiPipeline on v3: creates pages in ALL 3 domains + appends to legacy no-fm page; verifies frontmatter 分类 & 生存天数
+    writeFile(join(paths.wikiDomains.insights, '旧洞察.md'), '# 旧洞察\n\n还没有 frontmatter 的存量页。\n')
     const wikiRes = await runWikiPipeline({
       paths,
       force: true,
       now: new Date('2026-12-25T14:00:00Z'),
       llmCall: async () => JSON.stringify({
-        actions: [{
-          op: 'create',
-          conflictClass: 'ADD',
-          path: '02-BOND/相处节奏',
-          title: '相处节奏',
-          frontmatter: { 主题: '节奏', 断言: ['对话注重证据与节奏'] },
-          body: '双方都偏爱简洁、有实证的交流节奏。',
-          sourceRefs: ['[[RAW/conversations/2026-12-24]]'],
-        }],
+        actions: [
+          {
+            op: 'create',
+            conflictClass: 'ADD',
+            path: '01-SELF/自我页',
+            title: '自我页',
+            frontmatter: { 主题: '边界', 断言: ['保持冷静客观的协作边界'] },
+            body: '稳定边界。',
+            sourceRefs: ['[[RAW/conversations/2026-12-24]]'],
+          },
+          {
+            op: 'create',
+            conflictClass: 'ADD',
+            path: '02-BOND/关系页',
+            title: '关系页',
+            frontmatter: { 主题: '节奏', 断言: ['对话注重证据与节奏'] },
+            body: '双方都偏爱简洁、有实证的交流节奏。',
+            sourceRefs: ['[[RAW/conversations/2026-12-24]]'],
+          },
+          {
+            op: 'create',
+            conflictClass: 'ADD',
+            path: '03-INSIGHTS/洞察页',
+            title: '洞察页',
+            frontmatter: { 主题: '结构', 断言: ['简化结构优于堆叠参数'] },
+            body: '结构精简更易验证。',
+            sourceRefs: ['[[RAW/conversations/2026-12-24]]'],
+          },
+          {
+            op: 'append',
+            conflictClass: 'ADD',
+            path: '03-INSIGHTS/旧洞察',
+            frontmatter: { 主题: '存量洞察', 断言: ['无 frontmatter 存量页补齐时须写 V3 分类'] },
+            sourceRefs: ['[[RAW/conversations/2026-12-24]]'],
+          },
+        ],
       }),
     })
-    assert.equal(wikiRes.created.length, 1)
-    assert.equal(existsSync(join(paths.wikiDomains.bond, '相处节奏.md')), true)
+    assert.equal(wikiRes.created.length, 3)
+    assert.equal(wikiRes.appended.length, 1)
+    const selfMd = readFileSync(join(paths.wikiDomains.self, '自我页.md'), 'utf8')
+    const bondMd = readFileSync(join(paths.wikiDomains.bond, '关系页.md'), 'utf8')
+    const insMd = readFileSync(join(paths.wikiDomains.insights, '洞察页.md'), 'utf8')
+    const legacyInsMd = readFileSync(join(paths.wikiDomains.insights, '旧洞察.md'), 'utf8')
+    assert.ok(selfMd.includes('分类: 01-SELF') && selfMd.includes('生存天数: 730'), selfMd)
+    assert.ok(bondMd.includes('分类: 02-BOND') && bondMd.includes('生存天数: 180'), bondMd)
+    assert.ok(insMd.includes('分类: 03-INSIGHTS') && insMd.includes('生存天数: 90'), insMd)
+    assert.ok(legacyInsMd.includes('分类: 03-INSIGHTS') && legacyInsMd.includes('生存天数: 90'), legacyInsMd)
     assert.equal(existsSync(join(paths.wiki, '07-INDEX.md')), false, 'v3 不得在 WIKI/ 写入 07-INDEX.md')
     assert.equal(existsSync(join(paths.wiki, '08-LOGS.md')), false, 'v3 不得在 WIKI/ 写入 08-LOGS.md')
     assert.equal(existsSync(join(paths.state, 'wiki-report-latest.md')), true)
+
+    // P2-2: migrated page in WIKI/02-BOND/ keeping legacy frontmatter 分类: 02-USER uses V3 02-BOND half-life=60 & TTL=180
+    const agedV3 = ageWikiPage(
+      { category: '02-USER', importance: 0.5, reinforcedCount: 0, lastReinforced: '2026-10-26', updated: '2026-06-01', ttlDays: NaN, status: 'active', forgetStage: 0 },
+      '02-BOND',
+      '2026-12-25',
+    )
+    const expectedImp60 = Math.round(Math.max(0.05, 0.5 * Math.exp(-60 / 60)) * 1000) / 1000
+    assert.equal(agedV3.importance.to, expectedImp60, 'V3 目录 02-BOND 必须优先于旧 frontmatter 分类: 02-USER (halfLife=60)')
+    assert.equal(agedV3.changes['状态'], 'dormant', 'V3 目录 02-BOND 默认 TTL=180，207 天应进入 dormant')
+    const agedV2 = ageWikiPage(
+      { category: '02-USER', importance: 0.5, reinforcedCount: 0, lastReinforced: '2026-10-26', updated: '2026-06-01', ttlDays: NaN, status: 'active', forgetStage: 0 },
+      '02-USER',
+      '2026-12-25',
+    )
+    const expectedImp90 = Math.round(Math.max(0.05, 0.5 * Math.exp(-60 / 90)) * 1000) / 1000
+    assert.equal(agedV2.importance.to, expectedImp90, 'V2 目录仍保留 frontmatter 分类: 02-USER 口径 (halfLife=90)')
+    assert.equal(agedV2.changes['状态'], 'active', 'V2 02-USER 默认 TTL=365，207 天仍为 active')
 
     // runLintPipeline on v3: ages 01-SELF/核心.md, writes state/lint-report-latest.md, NO 07-INDEX/08-LOGS in WIKI/
     const lintRes = await runLintPipeline({
@@ -455,11 +510,19 @@ test('A3.7: rollbackMigration 逐字节还原 + 篡改 SHA-256 与路径穿越�
   }
 })
 
-test('A3.8: applyMigration --from-dsh 克隆模式（源库 100% 零改动、重叠拒收、状态全复制）', () => {
+test('A3.8: applyMigration --from-dsh 克隆模式（源库 100% 零改动、重叠拒收、归档+运行态+混合源全无损）', () => {
   const src = makeTempDir('arupa-a3-src-')
   const dst = makeTempDir('arupa-a3-dst-')
+  const mixedSrc = makeTempDir('arupa-a3-mixsrc-')
+  const mixedDst = makeTempDir('arupa-a3-mixdst-')
   try {
     seedV2DataRoot(src)
+    writeFile(join(src, 'VAULT', '02-USER', 'nested', 'deep.md'), '# 深层嵌套笔记\n不能丢失。\n')
+    writeFile(join(src, 'RUNTIME', 'state', 'proactive.json'), JSON.stringify({ paused: true, todayCount: 1 }))
+    writeFile(join(src, 'RUNTIME', 'state', 'ephemeral.tmp'), 'skip-me')
+    writeFile(join(src, 'RUNTIME', 'manas-system', 'data', 'manas', '2026-12-15.json'), '{"cycle":"legacy"}\n')
+    writeFile(join(src, 'MEMORY.md'), '# MEMORY\n核心事实留档。\n')
+    writeFile(join(src, 'SNAPSHOT_LATEST.md'), '# SNAPSHOT\n旧周期。\n')
     const beforeSrc = snapshotTreeHashes(src)
 
     // Overlapping clone target rejected
@@ -470,11 +533,12 @@ test('A3.8: applyMigration --from-dsh 克隆模式（源库 100% 零改动、重
     assert.equal(res.status, 'cloned')
     assert.equal(res.mode, 'clone')
     assert.equal(res.coreSynthesized, true)
+    assert.equal(res.archivedCopiedCount, res.archivedCount)
 
     // Source must remain byte-for-byte identical
     assert.deepEqual(snapshotTreeHashes(src), beforeSrc)
 
-    // Target has V3 layout + SQLite + latent + manas-latent + RAW + legacy logs
+    // Target has V3 layout + SQLite + ALL non-ephemeral runtime + manas + RAW + MEMORY + SNAPSHOT + legacy logs
     assert.equal(existsSync(join(dst, 'WIKI', '01-SELF', '人格准则.md')), true)
     assert.equal(existsSync(join(dst, 'WIKI', '02-BOND', 'user__偏好.md')), true)
     assert.equal(existsSync(join(dst, 'WIKI', '02-BOND', 'rel__偏好.md')), true)
@@ -483,13 +547,67 @@ test('A3.8: applyMigration --from-dsh 克隆模式（源库 100% 零改动、重
     assert.equal(existsSync(join(dst, 'RUNTIME', 'memory', 'memory.db')), true)
     assert.equal(existsSync(join(dst, 'RUNTIME', 'state', 'latent-state.json')), true)
     assert.equal(existsSync(join(dst, 'RUNTIME', 'state', 'latent-events.ndjson')), true)
+    assert.equal(existsSync(join(dst, 'RUNTIME', 'state', 'proactive.json')), true)
+    assert.equal(readFileSync(join(dst, 'RUNTIME', 'state', 'proactive.json'), 'utf8'), readFileSync(join(src, 'RUNTIME', 'state', 'proactive.json'), 'utf8'))
+    assert.equal(existsSync(join(dst, 'RUNTIME', 'state', 'ephemeral.tmp')), false, '易失 .tmp 文件应跳过')
     assert.equal(existsSync(join(dst, 'RUNTIME', 'state', 'legacy-08-logs.md')), true)
     assert.equal(existsSync(join(dst, 'RUNTIME', 'manas-system', 'data', 'manas-latent', '2026-12-20.json')), true)
+    assert.equal(existsSync(join(dst, 'RUNTIME', 'manas-system', 'data', 'manas', '2026-12-15.json')), true)
     assert.equal(existsSync(join(dst, 'RAW', 'conversations', '2026-12-24.md')), true)
+    assert.equal(readFileSync(join(dst, 'MEMORY.md'), 'utf8'), readFileSync(join(src, 'MEMORY.md'), 'utf8'))
+    assert.equal(readFileSync(join(dst, 'SNAPSHOT_LATEST.md'), 'utf8'), readFileSync(join(src, 'SNAPSHOT_LATEST.md'), 'utf8'))
+
+    // Physically archived VAULT files must exist byte-for-byte with SHA-256 recorded in manifest
+    const vaultArchDir = join(res.archiveDir, 'VAULT-archived')
+    assert.equal(readFileSync(join(vaultArchDir, '05-PROJECTS', '旧项目.md'), 'utf8'), readFileSync(join(src, 'VAULT', '05-PROJECTS', '旧项目.md'), 'utf8'))
+    assert.equal(readFileSync(join(vaultArchDir, '00-INDEX.md'), 'utf8'), readFileSync(join(src, 'VAULT', '00-INDEX.md'), 'utf8'))
+    assert.equal(readFileSync(join(vaultArchDir, '02-USER', 'nested', 'deep.md'), 'utf8'), readFileSync(join(src, 'VAULT', '02-USER', 'nested', 'deep.md'), 'utf8'))
+    const manifest = JSON.parse(readFileSync(res.manifestPath, 'utf8'))
+    assert.equal(manifest.archivedCopies.length, manifest.archivedFromSource.length)
+    for (const ac of manifest.archivedCopies) {
+      const dstAbs = resolve(dst, ...ac.toRel.split('/'))
+      assert.equal(createHash('sha256').update(readFileSync(dstAbs)).digest('hex'), ac.sha256)
+    }
     assert.equal(resolveActiveWikiLayout(dst).layout, 'v3')
+
+    // Mixed VAULT/ + non-empty WIKI/ (even non-v3 flat file!) rejected without force, backed up with force
+    seedV2DataRoot(mixedSrc)
+    writeFile(join(mixedSrc, 'WIKI', 'loose-non-v3.md'), '# 非三域松散 WIKI\n')
+    const mixedBefore = snapshotTreeHashes(mixedSrc)
+    assert.throws(() => applyMigration(mixedSrc, { cloneTo: mixedDst }), /MIGRATION_MIXED_SOURCE/)
+    const mixedRes = applyMigration(mixedSrc, { cloneTo: mixedDst, force: true, now: Date.parse('2026-12-25T15:11:00Z') })
+    assert.equal(mixedRes.status, 'cloned')
+    assert.equal(readFileSync(join(mixedRes.archiveDir, 'WIKI-source-backup', 'loose-non-v3.md'), 'utf8'), '# 非三域松散 WIKI\n')
+    assert.deepEqual(snapshotTreeHashes(mixedSrc), mixedBefore)
+
+    // Pre-existing dst/RUNTIME/state/legacy-08-logs.md with allowNonEmpty must be backed up BEFORE Step 5 overwrites it
+    const collSrc = makeTempDir('arupa-a3-collsrc-')
+    const collDst = makeTempDir('arupa-a3-colldst-')
+    try {
+      seedV2DataRoot(collSrc)
+      writeFile(join(collSrc, 'RUNTIME', 'state', 'legacy-08-logs.md'), 'SRC-LEGACY-STATE-LOG\n')
+      writeFile(join(collSrc, 'RUNTIME', 'state', 'ephemeral.lock'), 'skip')
+      writeFile(join(collSrc, 'RUNTIME', 'state', 'ephemeral.log'), 'skip')
+      writeFile(join(collSrc, 'RUNTIME', 'state', 'x.arupa-tmp-1'), 'skip')
+      writeFile(join(collSrc, 'RUNTIME', 'state', 'views', 'nested.json'), '{"ok":true}\n')
+      writeFile(join(collDst, 'RUNTIME', 'state', 'legacy-08-logs.md'), 'DST-ORIGINAL-LOG\n')
+      const collRes = applyMigration(collSrc, { cloneTo: collDst, allowNonEmpty: true, now: Date.parse('2026-12-25T15:12:00Z') })
+      assert.equal(readFileSync(join(collRes.archiveDir, 'legacy-08-logs.prev.md'), 'utf8'), 'DST-ORIGINAL-LOG\n', 'allowNonEmpty 克隆必须备份目标既有 legacy-08-logs.md（不得被 Step 5 先覆盖）')
+      assert.equal(readFileSync(join(collDst, 'RUNTIME', 'state', 'legacy-08-logs.md'), 'utf8'), readFileSync(join(collSrc, 'VAULT', '08-LOGS.md'), 'utf8'))
+      assert.equal(existsSync(join(collDst, 'RUNTIME', 'state', 'views', 'nested.json')), true)
+      assert.equal(existsSync(join(collDst, 'RUNTIME', 'state', 'ephemeral.lock')), false)
+      assert.equal(existsSync(join(collDst, 'RUNTIME', 'state', 'ephemeral.log')), false)
+      assert.equal(existsSync(join(collDst, 'RUNTIME', 'state', 'x.arupa-tmp-1')), false)
+      assert.equal(JSON.parse(readFileSync(collRes.manifestPath, 'utf8')).legacyLogPrevBackedUp, true)
+    } finally {
+      rmSync(collSrc, { recursive: true, force: true })
+      rmSync(collDst, { recursive: true, force: true })
+    }
   } finally {
     rmSync(src, { recursive: true, force: true })
     rmSync(dst, { recursive: true, force: true })
+    rmSync(mixedSrc, { recursive: true, force: true })
+    rmSync(mixedDst, { recursive: true, force: true })
   }
 })
 
@@ -712,5 +830,61 @@ test('A3.13: arupa-migrate.mjs 严格参数解析与端到端 apply / rollback /
   } finally {
     rmSync(root, { recursive: true, force: true })
     rmSync(cloneDst, { recursive: true, force: true })
+  }
+})
+
+test('A3.14: force 迁移后 rollbackMigration 逐字节还原迁移前 WIKI/ 并防篡改', () => {
+  const root = makeTempDir('arupa-a3-force-rb-')
+  try {
+    seedV2DataRoot(root)
+    writeFile(join(root, 'WIKI', '01-SELF', '迁移前已有.md'), '# 迁移前已有\n不能被回滚丢弃。\n')
+    const origVaultHashes = snapshotTreeHashes(join(root, 'VAULT'))
+    const origPreWikiHashes = snapshotTreeHashes(join(root, 'WIKI'))
+
+    const mig = applyMigration(root, { force: true, now: Date.parse('2026-12-25T15:40:00Z') })
+    assert.equal(mig.status, 'migrated')
+    assert.equal(existsSync(join(root, 'WIKI', '01-SELF', '人格准则.md')), true)
+
+    // Non-array corrupted manifest backup entries must fail closed with ROLLBACK_MANIFEST_INVALID
+    const origManifestText = readFileSync(mig.manifestPath, 'utf8')
+    for (const badField of ['vaultBackupEntries', 'idBackupEntries', 'preForceWikiEntries']) {
+      const m = JSON.parse(origManifestText)
+      m[badField] = { corrupt: true }
+      writeFileSync(mig.manifestPath, JSON.stringify(m), 'utf8')
+      assert.throws(() => rollbackMigration(root, mig.archiveName), /ROLLBACK_MANIFEST_INVALID/)
+      assert.equal(existsSync(join(root, 'WIKI', '01-SELF', '人格准则.md')), true, `${badField} 非数组时必须 fail-closed`)
+    }
+    // Traversal rel in preForceWikiEntries rejected before touching live dirs
+    {
+      const m = JSON.parse(origManifestText)
+      m.preForceWikiEntries = [{ rel: '../evil.md', sha256: '00' }]
+      writeFileSync(mig.manifestPath, JSON.stringify(m), 'utf8')
+      assert.throws(() => rollbackMigration(root, mig.archiveName), /ROLLBACK_MANIFEST_PATH_INVALID/)
+    }
+    writeFileSync(mig.manifestPath, origManifestText, 'utf8')
+
+    // Missing WIKI-pre-migrate file aborts rollback before mutating live dirs
+    const preBackupFile = join(mig.archiveDir, 'WIKI-pre-migrate', '01-SELF', '迁移前已有.md')
+    const preBackupOrig = readFileSync(preBackupFile)
+    rmSync(preBackupFile)
+    assert.throws(() => rollbackMigration(root, mig.archiveName), /ROLLBACK_BACKUP_MISSING/)
+    assert.equal(existsSync(join(root, 'WIKI', '01-SELF', '人格准则.md')), true)
+
+    // Tampered WIKI-pre-migrate aborts rollback BEFORE mutating live dirs
+    writeFileSync(preBackupFile, 'TAMPERED!', 'utf8')
+    assert.throws(() => rollbackMigration(root, mig.archiveName), /ROLLBACK_BACKUP_TAMPERED/)
+    assert.equal(existsSync(join(root, 'WIKI', '01-SELF', '人格准则.md')), true)
+    assert.equal(existsSync(join(root, 'VAULT')), false)
+    writeFileSync(preBackupFile, preBackupOrig)
+
+    // Real rollback restores BOTH VAULT/ AND pre-force WIKI/ byte-for-byte
+    const rb = rollbackMigration(root, mig.archiveName, { now: Date.parse('2026-12-25T15:41:00Z') })
+    assert.equal(rb.status, 'rolled-back')
+    assert.equal(rb.preForceWikiRestoredCount, 1)
+    assert.deepEqual(snapshotTreeHashes(join(root, 'VAULT')), origVaultHashes)
+    assert.deepEqual(snapshotTreeHashes(join(root, 'WIKI')), origPreWikiHashes)
+    assert.ok(rb.wikiSavedTo && existsSync(rb.wikiSavedTo))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
   }
 })
