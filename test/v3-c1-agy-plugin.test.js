@@ -16,7 +16,7 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
-import { PACKAGE_ROOT, resolvePaths, resolveActiveWikiLayout } from '../lib/paths.js'
+import { PACKAGE_ROOT, expandHomePath, resolvePaths, resolveActiveWikiLayout } from '../lib/paths.js'
 import { openMemoryStore } from '../lib/memory/core.js'
 import { createLatentEngine } from '../lib/latent-engine.js'
 import { createNoopPragmaticEncoder, createStaticTurnGate } from '../lib/ports/core.js'
@@ -549,8 +549,13 @@ test('C1.6: arupa deploy --target agy --scope workspace + 真实 agy plugin vali
     assert.equal(existsSync(join(info.pluginDir, 'plugin.json')), true)
     assert.ok(!readFileSync(join(info.pluginDir, 'mcp_config.json'), 'utf8').includes('PLUGIN_DATA'))
 
-    // End-to-end test of deployed hooks/run-hook.mjs forwarding real stdin JSON!
+    // End-to-end test of deployed hooks/run-hook.mjs forwarding real stdin JSON in-process (no double node.exe spawn!)
     const runHook = join(info.pluginDir, 'hooks', 'run-hook.mjs')
+    const runHookSrc = readFileSync(runHook, 'utf8')
+    assert.ok(!runHookSrc.includes('spawnSync'), 'deployed run-hook.mjs 不得二次 spawnSync node.exe')
+    assert.ok(!runHookSrc.includes('node:child_process'), 'deployed run-hook.mjs 不得引入 node:child_process')
+    assert.ok(runHookSrc.includes('runAgyHookCli'), 'deployed run-hook.mjs 应进程内调用 runAgyHookCli')
+
     const ssViaLauncher = spawnSync(process.execPath, [runHook, 'session-start'], {
       input: JSON.stringify({ conversationId: 'launcher-1' }),
       encoding: 'utf8',
@@ -569,6 +574,17 @@ test('C1.6: arupa deploy --target agy --scope workspace + 真实 agy plugin vali
     })
     assert.equal(piViaLauncher.status, 0, piViaLauncher.stderr)
     assert.ok(readHookCursor(resolvePaths({ dataRoot }).state).recentTurnKeys.length >= 1, 'deployed run-hook.mjs 必须完整透传 stdin payload')
+
+    const stopViaLauncher = spawnSync(process.execPath, [runHook, 'stop'], {
+      input: JSON.stringify({
+        conversationId: 'launcher-1',
+        continuationActive: true,
+        lastUserInput: '跳过收尾',
+      }),
+      encoding: 'utf8',
+    })
+    assert.equal(stopViaLauncher.status, 0, stopViaLauncher.stderr)
+    assert.deepEqual(JSON.parse(stopViaLauncher.stdout), {}, 'deployed run-hook.mjs stop 必须仅输出单一合法 {}')
 
     // Real agy.exe plugin validate --strict --json
     const agyBin = findAgyBin()
@@ -718,5 +734,247 @@ test('C1.8: Peer Bot 间接提示词注入对抗（全链路零泄漏、零写�
     assert.ok(!JSON.stringify(msgs).includes('客观克制'), 'peer_bot 响应绝不得包含 CORE.md')
   } finally {
     rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('C1.9: PR #53 P1-1 波浪号展开实测 + AGY Desktop step_index / terminationReason / 单调防串台回归', async () => {
+  const fakeHome = makeTempDir('arupa-c1-tilde-home-')
+  const isolatedCwd = makeTempDir('arupa-c1-tilde-cwd-')
+  const ws = makeTempDir('arupa-c1-tilde-ws-')
+  const dshSrc = makeTempDir('arupa-c1-tilde-dsh-')
+  const rtRoot = makeTempDir('arupa-c1-rt-')
+  let mcpChild = null
+  try {
+    // 1. Unit tests for expandHomePath & resolveAgyDataRoot
+    assert.equal(expandHomePath('', fakeHome), '')
+    assert.equal(expandHomePath('   ', fakeHome), '')
+    assert.equal(expandHomePath(null, fakeHome), null)
+    assert.equal(expandHomePath('~', fakeHome), fakeHome)
+    assert.equal(expandHomePath('~/', fakeHome), fakeHome)
+    assert.equal(expandHomePath('~\\', fakeHome), fakeHome)
+    assert.equal(expandHomePath('~/.arupa/personas/default', fakeHome), join(fakeHome, '.arupa', 'personas', 'default'))
+    assert.equal(expandHomePath('~\\.arupa\\personas\\default', fakeHome), join(fakeHome, '.arupa', 'personas', 'default'))
+    assert.equal(expandHomePath('~otheruser/x', fakeHome), '~otheruser/x')
+    assert.equal(
+      resolveAgyDataRoot({ dataRoot: '~/.arupa/personas/default', homeDir: fakeHome }, {}),
+      resolve(join(fakeHome, '.arupa', 'personas', 'default')),
+    )
+
+    // 2. Real CLI invocations with literal '~/.arupa/...' from isolatedCwd (PowerShell never expands ~)
+    const childEnv = { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome }
+    const arupaCli = resolve(PACKAGE_ROOT, 'bin', 'arupa.mjs')
+    const mcpCli = resolve(PACKAGE_ROOT, 'bin', 'arupa-mcp.mjs')
+
+    const dep = spawnSync(process.execPath, [
+      arupaCli, 'deploy',
+      '--target', 'agy',
+      '--scope', 'workspace',
+      '--workspace', ws,
+      '--data-root', '~/.arupa/personas/default',
+      '--json',
+    ], { cwd: isolatedCwd, env: childEnv, encoding: 'utf8' })
+    assert.equal(dep.status, 0, dep.stderr || dep.stdout)
+    const depInfo = JSON.parse(dep.stdout)
+    assert.equal(depInfo.dataRoot, resolve(join(fakeHome, '.arupa', 'personas', 'default')))
+    assert.equal(existsSync(join(isolatedCwd, '~')), false, 'deploy 绝不得在 cwd 创建字面量 ~ 目录')
+
+    writeFile(join(dshSrc, 'VAULT', '02-USER', 'note.md'), '# 用户\n测试克隆。\n')
+    const mig = spawnSync(process.execPath, [
+      arupaCli, 'migrate',
+      '--from-dsh', dshSrc,
+      '--to', '~/.arupa/personas/cloned',
+      '--apply',
+      '--json',
+    ], { cwd: isolatedCwd, env: childEnv, encoding: 'utf8' })
+    assert.equal(mig.status, 0, mig.stderr || mig.stdout)
+    const migInfo = JSON.parse(mig.stdout)
+    assert.equal(resolve(migInfo.targetRoot), resolve(join(fakeHome, '.arupa', 'personas', 'cloned')))
+    assert.equal(existsSync(join(isolatedCwd, '~')), false, 'migrate --to 绝不得在 cwd 创建字面量 ~ 目录')
+
+    // Pre-create ~/.arupa parent directory (matches README P2-2 guidance) and verify --token-file tilde expansion
+    mkdirSync(join(fakeHome, '.arupa'), { recursive: true })
+    const expectedTokenPath = join(fakeHome, '.arupa', 'mcp.token')
+    mcpChild = spawn(process.execPath, [
+      mcpCli, '--http', '--port', '0',
+      '--data-root', '~/.arupa/personas/default',
+      '--token-file', '~/.arupa/mcp.token',
+      '--no-jepa',
+    ], { cwd: isolatedCwd, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] })
+    const listening = await new Promise((resolveListen, rejectListen) => {
+      let stderr = ''
+      const timer = setTimeout(() => rejectListen(new Error(`arupa-mcp --http timeout: ${stderr}`)), 6000)
+      mcpChild.stderr.on('data', (d) => {
+        stderr += d.toString('utf8')
+        if (stderr.includes('[arupa-mcp] HTTP listening')) {
+          clearTimeout(timer)
+          resolveListen(true)
+        }
+      })
+      mcpChild.on('exit', (code) => {
+        clearTimeout(timer)
+        rejectListen(new Error(`arupa-mcp exited early (${code}): ${stderr}`))
+      })
+      mcpChild.on('error', (err) => {
+        clearTimeout(timer)
+        rejectListen(err)
+      })
+    })
+    assert.equal(listening, true)
+    assert.equal(existsSync(expectedTokenPath), true, '--token-file ~/.arupa/mcp.token 应写入 fakeHome/.arupa/')
+    assert.equal(existsSync(join(isolatedCwd, '~')), false, 'mcp --token-file 绝不得在 cwd 创建字面量 ~ 目录')
+
+    // 3. AGY Desktop Catch #1: entry.step_index prevents dedup of identical replies across different steps
+    const paths = seedPersonaRoot(rtRoot)
+    const txPath = join(rtRoot, 'antigravity', 'brain', 'conv-step', 'transcript.jsonl')
+    const t0 = Date.parse('2026-12-25T14:00:00Z')
+    const repeatedReply = '好的，先按这个方案稳步推进并复盘结果。'
+    writeFile(txPath, [
+      JSON.stringify({ step_index: 1, role: 'user', content: '第一个问题' }),
+      JSON.stringify({ step_index: 2, role: 'assistant', content: repeatedReply }),
+    ].join('\n') + '\n')
+    await handleStop({
+      conversationId: 'conv-step',
+      continuationActive: false,
+      terminationReason: 'NO_TOOL_CALL',
+      lastUserInput: '第一个问题',
+      transcriptPath: txPath,
+    }, { paths, env: {}, now: t0, allowedTranscriptRoots: [rtRoot], homeDir: rtRoot })
+    let cur = readHookCursor(paths.state)
+    assert.ok(cur.recentStopKeys.includes('stop:conv-step:2'), '应优先使用 entry.step_index 作为 stopKey')
+    assert.equal(cur.conversations['conv-step'].lastStopStepIdx, 2)
+    let eng = createLatentEngine({ paths, getMode: () => 'active', isSelfUtteranceSeedsEnabled: () => true, enableEventLog: false })
+    assert.equal(eng.getSelfUtteranceCount(), 1)
+
+    // Append identical reply text at step_index: 5 -> stopKey MUST NOT be skipped by hasStopKey!
+    // (latent-engine intentionally deduplicates identical seed.text in selfUtterances, while handleStop MUST still advance lastStopStepIdx and lastAssistantMs)
+    const tSameReply = t0 + 10_000
+    writeFile(txPath, [
+      JSON.stringify({ step_index: 1, role: 'user', content: '第一个问题' }),
+      JSON.stringify({ step_index: 2, role: 'assistant', content: repeatedReply }),
+      JSON.stringify({ step_index: 4, role: 'user', content: '第二个问题' }),
+      JSON.stringify({ step_index: 5, role: 'PLANNER_RESPONSE', content: repeatedReply }),
+    ].join('\n') + '\n')
+    await handleStop({
+      conversationId: 'conv-step',
+      continuationActive: false,
+      terminationReason: 'NO_TOOL_CALL',
+      lastUserInput: '第二个问题',
+      transcriptPath: txPath,
+    }, { paths, env: {}, now: tSameReply, allowedTranscriptRoots: [rtRoot], homeDir: rtRoot })
+    cur = readHookCursor(paths.state)
+    assert.ok(cur.recentStopKeys.includes('stop:conv-step:5'), '相同回复但不同 step_index 不得被 stopKey 误去重')
+    assert.equal(cur.conversations['conv-step'].lastStopStepIdx, 5)
+    eng = createLatentEngine({ paths, getMode: () => 'active', isSelfUtteranceSeedsEnabled: () => true, enableEventLog: false })
+    assert.equal(eng.getState().topology.lastAssistantMs, tSameReply, '不同 step_index 的重复短句仍应推进 markAssistantIdle')
+    assert.equal(eng.getSelfUtteranceCount(), 1, 'latent-engine 自言池本身对完全相同文本去重')
+
+    // Append distinct reply with string protojson step_index: "6" & cortex_step_type_planner_response -> MUST record utterance #2
+    writeFile(txPath, [
+      JSON.stringify({ step_index: '6', type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE', plannerResponse: { response: '第二步确认完成，继续盯住边界测试与并发锁。' } }),
+    ].join('\n') + '\n')
+    await handleStop({
+      conversationId: 'conv-step',
+      continuationActive: false,
+      terminationReason: 'NO_TOOL_CALL',
+      lastUserInput: '第三个问题',
+      transcriptPath: txPath,
+    }, { paths, env: {}, now: t0 + 15_000, allowedTranscriptRoots: [rtRoot], homeDir: rtRoot })
+    cur = readHookCursor(paths.state)
+    assert.ok(cur.recentStopKeys.includes('stop:conv-step:6'))
+    assert.equal(cur.conversations['conv-step'].lastStopStepIdx, 6)
+    eng = createLatentEngine({ paths, getMode: () => 'active', isSelfUtteranceSeedsEnabled: () => true, enableEventLog: false })
+    assert.equal(eng.getSelfUtteranceCount(), 2)
+
+    // step_index edge cases: negative / empty must NOT produce bogus stepIndex or empty stopKey
+    const negParsed = extractLatestAssistantReplyFromTranscript(
+      (() => {
+        const edgeTx = join(rtRoot, 'antigravity', 'brain', 'conv-edge', 'transcript.jsonl')
+        writeFile(edgeTx, `${JSON.stringify({ step_index: -1, role: 'assistant', content: '负数步骤编号边界验证语句。' })}\n`)
+        return edgeTx
+      })(),
+      { allowedTranscriptRoots: [rtRoot], homeDir: rtRoot },
+    )
+    assert.equal(negParsed?.stepIndex, null)
+    assert.ok(negParsed?.stepKey && negParsed.stepKey !== '-1')
+    const emptyParsed = extractLatestAssistantReplyFromTranscript(
+      (() => {
+        const edgeTx2 = join(rtRoot, 'antigravity', 'brain', 'conv-edge', 'transcript-empty.jsonl')
+        writeFile(edgeTx2, `${JSON.stringify({ step_index: '', role: 'assistant', content: '空步骤编号边界验证语句。' })}\n`)
+        return edgeTx2
+      })(),
+      { allowedTranscriptRoots: [rtRoot], homeDir: rtRoot },
+    )
+    assert.equal(emptyParsed?.stepIndex, null)
+    assert.ok(emptyParsed?.stepKey && emptyParsed.stepKey.length > 0)
+
+    // 4. AGY Desktop Catch #2: USER_CANCELED / ERROR / MAX_INVOCATIONS / non-string reason only markAssistantIdle, zero Q->A pollution
+    const tCancel = t0 + 20_000
+    await handleStop({
+      conversationId: 'conv-step',
+      continuationActive: false,
+      terminationReason: 'USER_CANCELED',
+      lastUserInput: '用户取消的新输入',
+      transcriptPath: txPath,
+    }, { paths, env: {}, now: tCancel, allowedTranscriptRoots: [rtRoot], homeDir: rtRoot })
+    eng = createLatentEngine({ paths, getMode: () => 'active', isSelfUtteranceSeedsEnabled: () => true, enableEventLog: false })
+    assert.equal(eng.getSelfUtteranceCount(), 2, 'USER_CANCELED 不得记录自言')
+    assert.equal(eng.getState().topology.lastAssistantMs, tCancel, 'USER_CANCELED 仍应更新 lastAssistantMs')
+
+    const tErr = t0 + 30_000
+    await handleStop({
+      conversationId: 'conv-step',
+      continuationActive: false,
+      terminationReason: 'ERROR',
+      lastUserInput: '报错终止的新输入',
+      transcriptPath: txPath,
+    }, { paths, env: {}, now: tErr, allowedTranscriptRoots: [rtRoot], homeDir: rtRoot })
+    eng = createLatentEngine({ paths, getMode: () => 'active', isSelfUtteranceSeedsEnabled: () => true, enableEventLog: false })
+    assert.equal(eng.getSelfUtteranceCount(), 2, 'ERROR 不得记录自言')
+    assert.equal(eng.getState().topology.lastAssistantMs, tErr, 'ERROR 仍应更新 lastAssistantMs')
+
+    const tNonStr = t0 + 35_000
+    await handleStop({
+      conversationId: 'conv-step',
+      continuationActive: false,
+      terminationReason: 2,
+      lastUserInput: '非字符串终止枚举',
+      transcriptPath: txPath,
+    }, { paths, env: {}, now: tNonStr, allowedTranscriptRoots: [rtRoot], homeDir: rtRoot })
+    eng = createLatentEngine({ paths, getMode: () => 'active', isSelfUtteranceSeedsEnabled: () => true, enableEventLog: false })
+    assert.equal(eng.getSelfUtteranceCount(), 2, '非字符串 terminationReason 必须 fail-closed 不记录自言')
+    assert.equal(eng.getState().topology.lastAssistantMs, tNonStr)
+
+    // Stale non-advancing step_index (4 <= lastStopStepIdx 6) with new stopKey & distinct text -> MUST NOT record Q->A
+    writeFile(txPath, [
+      JSON.stringify({ step_index: 4, role: 'assistant', content: '陈旧步骤回复内容，绝不应和新的用户问题配对。' }),
+    ].join('\n') + '\n')
+    await handleStop({
+      conversationId: 'conv-step',
+      continuationActive: false,
+      terminationReason: 'NO_TOOL_CALL',
+      lastUserInput: '新输入配旧步骤',
+      transcriptPath: txPath,
+    }, { paths, env: {}, now: t0 + 40_000, allowedTranscriptRoots: [rtRoot], homeDir: rtRoot })
+    eng = createLatentEngine({ paths, getMode: () => 'active', isSelfUtteranceSeedsEnabled: () => true, enableEventLog: false })
+    assert.equal(eng.getSelfUtteranceCount(), 2, 'step_index 未推进 (<= lastStopStepIdx) 不得写入自言池')
+  } finally {
+    if (mcpChild) {
+      const exitWait = mcpChild.exitCode === null && mcpChild.signalCode === null
+        ? new Promise((resolveExit) => {
+            const t = setTimeout(resolveExit, 1000)
+            mcpChild.once('exit', () => { clearTimeout(t); resolveExit() })
+          })
+        : Promise.resolve()
+      try { mcpChild.kill('SIGKILL') } catch { /* ignore */ }
+      try { mcpChild.stdout?.destroy() } catch { /* ignore */ }
+      try { mcpChild.stderr?.destroy() } catch { /* ignore */ }
+      mcpChild.unref()
+      await exitWait
+    }
+    rmSync(fakeHome, { recursive: true, force: true })
+    rmSync(isolatedCwd, { recursive: true, force: true })
+    rmSync(ws, { recursive: true, force: true })
+    rmSync(dshSrc, { recursive: true, force: true })
+    rmSync(rtRoot, { recursive: true, force: true })
   }
 })

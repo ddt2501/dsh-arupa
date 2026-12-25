@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Arupa",
-    "description": "Near-zero-context persona emergence with a 1024D model-free manifold, NHPP outreach, 128B TCM reinstatement, in-memory Term-RI bridge & Log-Euclidean metric (0 VRAM).",
+    "description": "Cross-ecosystem near-zero-context persona & memory engine: 1024D model-free manifold, 1-core/3-domain white-box memory, observer-effect lens, zero-dep MCP & native AGY support (0 VRAM).",
     "detail": "docs/DETAIL.md"
   }
 }

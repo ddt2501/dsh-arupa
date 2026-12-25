@@ -112,12 +112,22 @@ test('docs 契约：package.json files / locale meta.detail / README docs 链接
     if (/Arupa\s+\d+\.\d+/i.test(content)) {
       missing.push(`${rel} 不应硬编码版本号（匹配到 Arupa X.Y）`)
     }
+    if (/\bPulsar\b|脉冲星|\bV2\.3\b/i.test(content)) {
+      missing.push(`${rel} 残留旧代号或旧版本标记（Pulsar / 脉冲星 / V2.3）`)
+    }
   }
   for (const rel of ['README.md', 'README.en.md', 'CHANGELOG.md']) {
     if (!existsRel(rel)) { missing.push(`版本同步检查缺失文件 → ${rel}`); continue }
     const content = readFileSync(join(ROOT, rel), 'utf8')
     if (!content.includes(majorMinor)) {
       missing.push(`${rel} 未同步当前主次版本号 ${majorMinor}`)
+    }
+  }
+  if (existsRel('CHANGELOG.md')) {
+    const chgText = readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8')
+    const topVerMatch = /^## \[(\d+\.\d+\.\d+[^\]]*)\]/m.exec(chgText)
+    if (!topVerMatch || topVerMatch[1] !== pkg.version) {
+      missing.push(`CHANGELOG.md 最新版本 (${topVerMatch?.[1] ?? 'missing'}) 与 package.json version (${pkg.version}) 不一致`)
     }
   }
 

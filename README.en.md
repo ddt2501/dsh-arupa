@@ -1,62 +1,86 @@
-![Arupa V2.3 — Pulsar](docs/arupa-banner.svg)
+![Arupa V3.0 — Pharos](docs/arupa-banner.svg)
 
 # Arupa · 无相
 
 [中文](README.md) · English · [Latest Release](https://github.com/ddt2501/dsh-arupa/releases/latest) · MIT · [GitHub](https://github.com/ddt2501/dsh-arupa) · [Gitee](https://gitee.com/hamapiface/dsh-arupa)
 
 > "All phenomena are beyond verbalized nature." (*Yogācārabhūmi-śāstra*)  
-> Replaces 3,000-word roleplay prompts with a **1024D model-free latent manifold (0 VRAM)** so persona emerges from lived memory, not scripted adjectives.
+> Replaces 3,000-word roleplay prompts with a **1024D latent manifold (0 VRAM)** and a **single-core, multi-host architecture** so one persona emerges from lived memory across DSH, AGY, and any MCP client.
 
 ---
 
-## Install
+## Install & Multi-Ecosystem Setup
 
-### Option 1: Copy to your Agent (Recommended, Desktop & Web)
+### 1. DSH Plugin (Desktop & Web)
+
+Copy to your Agent (recommended):
 
 > Please install https://github.com/ddt2501/dsh-arupa into my active DSH profile. Check for an existing `dsh-doubao-memory` install first and upgrade in place while keeping my persona directory and hand-authored files untouched. Report the installed version and profile; I will restart DSH myself.
 
-### Option 2: One-line CLI (`web` / `tui` profiles)
+Or one-line CLI (`web` / `tui` profiles; requires Node >= 22.19.0 and pnpm on PATH):
 
 ```powershell
-# Requires Node >= 22.19.0 and pnpm on PATH
 dsh plugin --profile web add github:ddt2501/dsh-arupa
 ```
 
-> **DSH Desktop**: The standalone `dsh` CLI does not manage the Electron `desktop` profile directly. Add the repo URL from the Desktop UI (**Plugins → Add plugin**) or paste the prompt above to your local Agent.
+### Getting the `arupa` CLI
 
-### Check for Updates (Read-only, Agent-Universal)
+The AGY / MCP / migration commands below can be invoked in three ways (requires Node >= 22.19.0):
+1. **Direct from Release zip or clone**: `node <arupa-dir>/bin/arupa.mjs <command> ...`
+2. **Global `arupa` on PATH**: run `npm link` inside the package directory, or `npm install -g <arupa-tarball>.tgz`
+3. **From an existing DSH profile**: run `node <profile>/node_modules/dsh-doubao-memory/bin/arupa.mjs <command> ...`
+
+> Path note: PowerShell examples use `"$HOME/.arupa/..."` because PowerShell does not expand `~` for native executable arguments; the Arupa CLI also expands leading `~/` internally across platforms.
+
+### 2. Native AGY Plugin (Desktop + CLI Sharing One External `dataRoot`)
 
 ```powershell
-node RUNTIME/scripts/check-update.mjs --json
+# Deploy to $HOME/.gemini/config/plugins/arupa/ (shared by AGY Desktop & CLI)
+arupa deploy --target agy --scope global --data-root "$HOME/.arupa/personas/default"
+
+# Optional: lossless clone from an existing DSH persona root (source untouched)
+arupa migrate --from-dsh <dshDataRoot> --to "$HOME/.arupa/personas/default" --apply
 ```
 
-Queries GitHub Releases first and automatically falls back to Gitee on failure or timeout. Zero external dependencies, strictly read-only, never touches your persona memory files. See [docs/UPDATE.md](docs/UPDATE.md) for the safe in-place upgrade checklist and universal Agent prompt.
+### 3. Any MCP Host (Zero External Dependencies)
 
-### 30-Second Quick Start
+```powershell
+# Stdio transport (honors ARUPA_TURN_ROLE / ARUPA_DISABLED fail-closed gate)
+arupa mcp --stdio --data-root "$HOME/.arupa/personas/default"
 
-1. Enable `doubao-memory` in DSH Plugins (ID kept unchanged for zero-break upgrades).
-2. Open settings → expand persona details → enter names and a one-line self-description → save (`IDENTITY/CORE.md`, white-box `VAULT/` seeds, and the 1024D Nebula Ring are generated automatically).
-3. Existing hand-authored persona files are **never overwritten**. Starts safely in `shadow` mode; hot-switch to `active` anytime.
+# Streamable HTTP (2025-03-26) loopback-only (--token-file requires its parent directory to exist)
+New-Item -ItemType Directory -Force "$HOME/.arupa" | Out-Null
+arupa mcp --http --port 3847 --data-root "$HOME/.arupa/personas/default" --token-file "$HOME/.arupa/mcp.token"
+```
+
+### 4. Zero-Loss V2 → V3 Migration & Update Check
+
+```powershell
+arupa migrate --data-root <path> --dry-run    # Read-only preview
+arupa migrate --data-root <path> --apply      # Full backup + atomic WIKI/ switch
+arupa migrate --data-root <path> --rollback <archiveName>
+node RUNTIME/scripts/check-update.mjs --json  # Read-only update check
+```
+
+See [docs/UPDATE.md](docs/UPDATE.md) for the safe in-place upgrade checklist.
 
 ---
 
 ## Core Idea
 
-![Arupa V2.3 Architecture Overview](docs/arupa-architecture.png)
+![Arupa V3.0 Architecture Overview](docs/arupa-architecture.png)
 
-<p align="center">
-  <img src="docs/arupa-v23-pulsar-card.png" alt="Arupa V2.3 Pulsar Poetic Card" width="680"/>
-</p>
-
-| Dimension | Traditional Roleplay Prompts | Arupa V2.3 · Pulsar |
+| Dimension | Traditional Roleplay Prompts | Arupa V3.0 · Pharos |
 |---|---|---|
-| **Static Prefix** | 2,500–4,000 chars per turn | **~130-char `CORE.md` anchor (`-95.9%`)** |
-| **State Representation** | Prose mood instructions | **1024D manifold + double-well hysteresis + Log-Euclidean Rank-8 metric (0 VRAM)** |
-| **Memory Association** | Flat keywords / external vector DB | **SQLite v4 128B 1-bit TCM reinstatement + in-memory `IDF²` Term-RI bridge** |
-| **Proactive Outreach** | Random dice rolls / blind background stashing | **Polling-invariant NHPP Cox + dual-kernel Hawkes + decayed effective-mass harmonics + obsession well** |
-| **Boundaries & Privacy** | Opaque scoring | **Local SQLite + readable Markdown, zero scoring on presence, instant `/dev` mute** |
+| **Architecture** | Coupled to one host framework | **Single-package multi-entry (`.` / `./client` / `./core` / `./mcp` / `./agy`) + 6-port contracts** |
+| **Static Prefix** | 2,500–4,000 chars per turn | **~130-char `IDENTITY/CORE.md` anchor (`-95.9%`), byte-stable KV Cache** |
+| **White-Box Layout** | Sprawling folders | **1-core / 3-domain `WIKI/{01-SELF,02-BOND,03-INSIGHTS}` + SQLite v4 + zero-loss migrate** |
+| **Latent & Lens** | Prose mood rewriting | **1024D Predict–Update manifold + 5-day geometric sedimentation + observer-effect lens (0 VRAM)** |
+| **Tail Enhancement** | Bloated summaries | **Study II `K_110 (C1 + C2b)` subtractive optimum: objective clues + `Q→A` self-demos** |
+| **Pragmatic Encoder** | Heavy external GPU stack | **Optional `PragmaticEncoderPort` (JEPA INT8 6.76ms sidecar), fail-soft `M3` fallback** |
+| **Security Boundary** | Opaque scoring / unrestricted access | **Cross-process writer lock + `ARUPA_TURN_ROLE` fail-closed + loopback Bearer MCP** |
 
-Full architecture, verified metrics & rollback guide → [`docs/ARUPA-2.0-GUIDE.md`](docs/ARUPA-2.0-GUIDE.md) (ZH)
+Full architecture, migration guide & rollback notes → [`docs/ARUPA-2.0-GUIDE.md`](docs/ARUPA-2.0-GUIDE.md) (ZH)
 
 ---
 
@@ -64,9 +88,9 @@ Full architecture, verified metrics & rollback guide → [`docs/ARUPA-2.0-GUIDE.
 
 - **Documentation Index**: [docs/INDEX.md](docs/INDEX.md) (ZH)
 - **Philosophy (Palimpsest / *sous rature*)**: [PHILOSOPHY.en.md](PHILOSOPHY.en.md) ([中文](PHILOSOPHY.md))
-- **V2.2 Guide (Nebula + Nova, ZH)**: [docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md)
-- **V2.3 Research Report (Pulsar · References, ZH)**: [docs/RESEARCH-V2.3-PULSAR.md](docs/RESEARCH-V2.3-PULSAR.md)
-- **V3.0 Architecture & Research (Pharos, ZH)**: [Architecture Spec](docs/PLAN-V3.0-PHAROS-ARCHITECTURE.md) · [Preliminary Research](docs/RESEARCH-V3.0-PHAROS-PRELIMINARY.md) · [Philosophy & Math Deep Dive](docs/RESEARCH-V3.0-PHILOSOPHY-AND-MATH.md)
+- **V3.0 Guide (Pharos, ZH)**: [docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md)
+- **V3.0 Empirical Monograph & Architecture (ZH)**: [Empirical Foundations](docs/RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md) · [Paper I (Calibrated)](docs/RESEARCH-V3.0-PAPER1-EMPIRICAL-VALIDATION.md) · [Architecture Spec](docs/PLAN-V3.0-PHAROS-ARCHITECTURE.md) · [Preliminary Research](docs/RESEARCH-V3.0-PHAROS-PRELIMINARY.md) · [Philosophy & Math Deep Dive](docs/RESEARCH-V3.0-PHILOSOPHY-AND-MATH.md)
 - **Chronicle & Experiment Ledger (ZH)**: [Chronicle](docs/CHRONICLE.md) · [Experiments & Negative Results](docs/EXPERIMENTS-LEDGER.md)
+- **Prior Research Report**: [V2.3 Pulsar Report](docs/RESEARCH-V2.3-PULSAR.md)
 - **Changelog**: [CHANGELOG.md](CHANGELOG.md)
 - **Deep Dives**: [Install Isolation](docs/INSTALL-ISOLATION.md) · [Upgrade Guide](docs/UPDATE.md)
