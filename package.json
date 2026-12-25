@@ -8,9 +8,15 @@
   "exports": {
     ".": "./lib/index.js",
     "./client": "./lib/client.js",
+    "./core": "./lib/core.js",
+    "./mcp": "./lib/mcp/index.js",
     "./icon": "./assets/icon.svg",
     "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json"
+  },
+  "bin": {
+    "arupa": "./bin/arupa.mjs",
+    "arupa-mcp": "./bin/arupa-mcp.mjs"
   },
   "license": "MIT",
   "keywords": [
@@ -50,8 +56,8 @@
     "test:baseline": "node scripts/check-baseline.mjs"
   },
   "testBaseline": {
-    "tests": 652,
-    "pass": 652,
+    "tests": 660,
+    "pass": 660,
     "failures": [],
     "failureReasons": {}
   },
@@ -70,6 +76,7 @@
   },
   "files": [
     "lib/",
+    "bin/",
     "cordis.patch.yml",
     "locale/",
     "RUNTIME/prompts/",
