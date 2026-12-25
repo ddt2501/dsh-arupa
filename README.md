@@ -23,24 +23,34 @@
 dsh plugin --profile web add github:ddt2501/dsh-arupa
 ```
 
+### 获取 `arupa` CLI
+
+以下 AGY / MCP / 迁移命令提供三种等价调用方式（要求 Node >= 22.19.0）：
+1. **解压 Release 包或克隆仓库后直跑**：`node <arupa目录>/bin/arupa.mjs <子命令> ...`
+2. **注册全局 `arupa` 到 PATH**：在包目录执行 `npm link`，或安装 Release tarball：`npm install -g <arupa-tarball>.tgz`
+3. **已有 DSH 插件 profile**：可直接调用 `node <profile>/node_modules/dsh-doubao-memory/bin/arupa.mjs <子命令> ...`
+
+> 路径说明：PowerShell 示例统一使用 `"$HOME/.arupa/..."`（PowerShell 不会为原生可执行文件参数展开 `~`）；Arupa CLI 本身亦会在跨平台入口自动展开前导 `~/`。
+
 ### 2. AGY Desktop + CLI 原生插件（共享外置人格库）
 
 ```powershell
-# 一键部署到 ~/.gemini/config/plugins/arupa/（Desktop 与 CLI 共用插件，读写同一外置 dataRoot）
-arupa deploy --target agy --scope global --data-root ~/.arupa/personas/default
+# 一键部署到 $HOME/.gemini/config/plugins/arupa/（Desktop 与 CLI 共用插件，读写同一外置 dataRoot）
+arupa deploy --target agy --scope global --data-root "$HOME/.arupa/personas/default"
 
 # 可选：从既有 DSH 人格库无损克隆一份独立 AGY 人格库（绝不修改原 DSH 目录）
-arupa migrate --from-dsh <dshDataRoot> --to ~/.arupa/personas/default --apply
+arupa migrate --from-dsh <dshDataRoot> --to "$HOME/.arupa/personas/default" --apply
 ```
 
 ### 3. 任意支持 MCP 的宿主（零外部依赖）
 
 ```powershell
 # Stdio 模式（默认读取 ARUPA_TURN_ROLE / ARUPA_DISABLED 权限闸门）
-arupa mcp --stdio --data-root ~/.arupa/personas/default
+arupa mcp --stdio --data-root "$HOME/.arupa/personas/default"
 
-# Streamable HTTP (2025-03-26) 回环模式（强制要求 --token-env 或 --token-file）
-arupa mcp --http --port 3847 --data-root ~/.arupa/personas/default --token-file ~/.arupa/mcp.token
+# Streamable HTTP (2025-03-26) 回环模式（--token-file 要求父目录已存在）
+New-Item -ItemType Directory -Force "$HOME/.arupa" | Out-Null
+arupa mcp --http --port 3847 --data-root "$HOME/.arupa/personas/default" --token-file "$HOME/.arupa/mcp.token"
 ```
 
 ### 4. V2 → V3 零损迁移 & 检查更新

@@ -18,6 +18,8 @@
   - `./mcp`：零外部依赖 MCP Server（Stdio + Streamable HTTP `2025-03-26`，7 工具 / 4 Resources / 3 Prompts）；
   - `./agy`：AGY Desktop + CLI 原生接入域（跨进程单写者锁、`ARUPA_TURN_ROLE` 闸门、Lifecycle Hooks 与插件部署器）。
 - **统一 CLI（`bin/`）**：`arupa migrate`、`arupa mcp`、`arupa deploy`、`arupa turn-step`、`arupa health`、`arupa jepa-status`。
+  - **获取与调用方式**：解压 Release 包或克隆仓库后可直接运行 `node <arupa目录>/bin/arupa.mjs <子命令> ...`；也可在包目录执行 `npm link` 或 `npm install -g <arupa-tarball>.tgz` 将 `arupa` 加入 PATH（DSH profile 内安装时位于 `<profile>/node_modules/dsh-doubao-memory/bin/arupa.mjs`）。
+  - **路径说明**：下文 PowerShell 示例统一使用 `"$HOME/.arupa/..."`（PowerShell 不会为原生命令参数展开 `~`）；Arupa CLI 内部入口也会自动展开前导 `~/`。
 
 ---
 
@@ -49,7 +51,7 @@ arupa migrate --data-root <path> --apply
 arupa migrate --data-root <path> --rollback <archiveName>
 
 # 4. 跨端无损克隆（例如从 DSH 人格库克隆一份独立 AGY 人格库，原库 100% 零改动）
-arupa migrate --from-dsh <dshDataRoot> --to ~/.arupa/personas/default --apply
+arupa migrate --from-dsh <dshDataRoot> --to "$HOME/.arupa/personas/default" --apply
 ```
 
 > 若在已有非空 V2 `VAULT/` 的目录上直接运行 `arupa deploy`，系统会主动拦截并提示 `V2_VAULT_NEEDS_MIGRATION`（绝不创建空 `WIKI/` 覆盖 V2 读取优先级）；确需保留 V2 只读回退可显式加 `--no-init`。
@@ -77,10 +79,11 @@ arupa migrate --from-dsh <dshDataRoot> --to ~/.arupa/personas/default --apply
 
 ```powershell
 # Stdio（推荐本地宿主直连；未传 --role 时自动读取 ARUPA_TURN_ROLE / ARUPA_DISABLED）
-arupa mcp --stdio --data-root ~/.arupa/personas/default
+arupa mcp --stdio --data-root "$HOME/.arupa/personas/default"
 
-# Streamable HTTP (2025-03-26)，仅限回环地址，强制 --token-env 或 --token-file（自动生成并在退出时清理）
-arupa mcp --http --port 3847 --data-root ~/.arupa/personas/default --token-file ~/.arupa/mcp.token
+# Streamable HTTP (2025-03-26)，仅限回环地址，强制 --token-env 或 --token-file（父目录须已存在；退出时自动清理）
+New-Item -ItemType Directory -Force "$HOME/.arupa" | Out-Null
+arupa mcp --http --port 3847 --data-root "$HOME/.arupa/personas/default" --token-file "$HOME/.arupa/mcp.token"
 ```
 
 - **7 个工具**：`recall_memory`（每次现开只读 SQLite 防 WAL stale）、`memory_get`、`memory_remember`（强制非空原话 `quote` 与 `source_ref`）、`memory_revise`（`supersede` 强制 `quote`/`source_ref`，`archive`/`pin`/`unpin` 非破坏操作）、`arupa_observe`、`arupa_health`、`arupa_turn_step`。
@@ -93,11 +96,11 @@ arupa mcp --http --port 3847 --data-root ~/.arupa/personas/default --token-file 
 ## 6. AGY Desktop + CLI 原生接入（`arupa deploy`）
 
 ```powershell
-# 全局安装（AGY Desktop 与 CLI 自动共用 ~/.gemini/config/plugins/arupa/）
-arupa deploy --target agy --scope global --data-root ~/.arupa/personas/default
+# 全局安装（AGY Desktop 与 CLI 自动共用 $HOME/.gemini/config/plugins/arupa/）
+arupa deploy --target agy --scope global --data-root "$HOME/.arupa/personas/default"
 
 # 或仅安装到某个项目工作区
-arupa deploy --target agy --scope workspace --workspace <projectDir> --data-root ~/.arupa/personas/default
+arupa deploy --target agy --scope workspace --workspace <projectDir> --data-root "$HOME/.arupa/personas/default"
 ```
 
 - **为何外置 `dataRoot`**：AGY Desktop（`~/.gemini/antigravity/plugin_data/`）与 CLI（`~/.gemini/antigravity-cli/plugin_data/`）物理分离；Arupa 绝不使用 `$PLUGIN_DATA`，确保双端共享同一份 `memory.db` 与潜态状态。

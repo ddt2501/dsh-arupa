@@ -19,6 +19,7 @@ import { resolve, dirname, join } from 'node:path'
 import { createArupaMcpCore } from '../lib/mcp/index.js'
 import { resolveJepaRuntimeDir, createPragmaticEncoderPort, createStaticTurnGate } from '../lib/ports/core.js'
 import { arupaTurnStep, deployAgyPlugin, resolveAgyTurnGate } from '../lib/agy/index.js'
+import { expandHomePath } from '../lib/paths.js'
 
 const BIN_DIR = dirname(fileURLToPath(import.meta.url))
 const PKG_ROOT = resolve(BIN_DIR, '..')
@@ -146,11 +147,11 @@ try {
   if (cmd === 'health') {
     const { flags, values } = parseSimpleArgs(rest)
     const core = createArupaMcpCore({
-      dataRoot: values['data-root'],
+      dataRoot: values['data-root'] ? expandHomePath(values['data-root']) : undefined,
       turnGate: createStaticTurnGate({ role: 'owner', source: 'cli-health' }),
       pragmaticEncoder: createPragmaticEncoderPort({
         enabled: !flags.has('no-jepa'),
-        ...(values['jepa-dir'] ? { runtimeDir: values['jepa-dir'] } : {}),
+        ...(values['jepa-dir'] ? { runtimeDir: expandHomePath(values['jepa-dir']) } : {}),
       }),
     })
     if (!flags.has('no-jepa')) await core.ready()
@@ -165,7 +166,7 @@ try {
   }
   if (cmd === 'jepa-status') {
     const { flags, values } = parseSimpleArgs(rest)
-    const info = resolveJepaRuntimeDir(values['jepa-dir'] ? { runtimeDir: values['jepa-dir'] } : {})
+    const info = resolveJepaRuntimeDir(values['jepa-dir'] ? { runtimeDir: expandHomePath(values['jepa-dir']) } : {})
     const out = {
       found: info.found,
       modelId: info.modelId,

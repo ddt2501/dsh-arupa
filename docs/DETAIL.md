@@ -14,7 +14,7 @@ A cross-ecosystem, near-zero-context persona and memory engine. Combining a **10
 ## Quick start
 
 - **DSH Plugin**: Expand persona details, enter your names and a one-line self-description, and save to generate `CORE.md` and seed files. Existing V2 layouts can be previewed with `arupa migrate --dry-run`.
-- **Cross-ecosystem MCP / AGY**: Run `arupa deploy --target agy --scope global --data-root ~/.arupa/personas/default` to wire AGY Desktop and CLI to one shared external `dataRoot`, or run `arupa mcp --stdio --data-root <path>` for any MCP host.
+- **Cross-ecosystem MCP / AGY**: Run `arupa deploy --target agy --scope global --data-root "$HOME/.arupa/personas/default"` to wire AGY Desktop and CLI to one shared external `dataRoot`, or run `arupa mcp --stdio --data-root <path>` for any MCP host.
 - **Focus / Dev mode**: Toggle from the settings page or via `/dev` and `/chat` to mute tail priming and protect long-task KV Cache while keeping `recall_memory` available.
 
 ---

@@ -9,6 +9,7 @@
  *   arupa-migrate --from-dsh <srcPath> --to <dstPath> (--dry-run | --apply) [--json]
  */
 import { planMigration, applyMigration, rollbackMigration } from '../lib/migrate.js'
+import { expandHomePath } from '../lib/paths.js'
 
 const VALUE_FLAGS = new Set(['data-root', 'rollback', 'from-dsh', 'to'])
 const BOOL_FLAGS = new Set(['dry-run', 'apply', 'json', 'help'])
@@ -79,9 +80,9 @@ try {
   const dryRun = flags.has('dry-run')
   const apply = flags.has('apply')
   const rollbackRef = values.rollback
-  const fromDsh = values['from-dsh']
-  const toDir = values.to
-  const dataRoot = values['data-root']
+  const fromDsh = values['from-dsh'] ? expandHomePath(values['from-dsh']) : undefined
+  const toDir = values.to ? expandHomePath(values.to) : undefined
+  const dataRoot = values['data-root'] ? expandHomePath(values['data-root']) : undefined
 
   if (dryRun && apply) {
     throw new Error('Flags --dry-run and --apply are mutually exclusive')

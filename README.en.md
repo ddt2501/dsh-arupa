@@ -23,24 +23,34 @@ Or one-line CLI (`web` / `tui` profiles; requires Node >= 22.19.0 and pnpm on PA
 dsh plugin --profile web add github:ddt2501/dsh-arupa
 ```
 
+### Getting the `arupa` CLI
+
+The AGY / MCP / migration commands below can be invoked in three ways (requires Node >= 22.19.0):
+1. **Direct from Release zip or clone**: `node <arupa-dir>/bin/arupa.mjs <command> ...`
+2. **Global `arupa` on PATH**: run `npm link` inside the package directory, or `npm install -g <arupa-tarball>.tgz`
+3. **From an existing DSH profile**: run `node <profile>/node_modules/dsh-doubao-memory/bin/arupa.mjs <command> ...`
+
+> Path note: PowerShell examples use `"$HOME/.arupa/..."` because PowerShell does not expand `~` for native executable arguments; the Arupa CLI also expands leading `~/` internally across platforms.
+
 ### 2. Native AGY Plugin (Desktop + CLI Sharing One External `dataRoot`)
 
 ```powershell
-# Deploy to ~/.gemini/config/plugins/arupa/ (shared by AGY Desktop & CLI)
-arupa deploy --target agy --scope global --data-root ~/.arupa/personas/default
+# Deploy to $HOME/.gemini/config/plugins/arupa/ (shared by AGY Desktop & CLI)
+arupa deploy --target agy --scope global --data-root "$HOME/.arupa/personas/default"
 
 # Optional: lossless clone from an existing DSH persona root (source untouched)
-arupa migrate --from-dsh <dshDataRoot> --to ~/.arupa/personas/default --apply
+arupa migrate --from-dsh <dshDataRoot> --to "$HOME/.arupa/personas/default" --apply
 ```
 
 ### 3. Any MCP Host (Zero External Dependencies)
 
 ```powershell
 # Stdio transport (honors ARUPA_TURN_ROLE / ARUPA_DISABLED fail-closed gate)
-arupa mcp --stdio --data-root ~/.arupa/personas/default
+arupa mcp --stdio --data-root "$HOME/.arupa/personas/default"
 
-# Streamable HTTP (2025-03-26) loopback-only (--token-env or --token-file required)
-arupa mcp --http --port 3847 --data-root ~/.arupa/personas/default --token-file ~/.arupa/mcp.token
+# Streamable HTTP (2025-03-26) loopback-only (--token-file requires its parent directory to exist)
+New-Item -ItemType Directory -Force "$HOME/.arupa" | Out-Null
+arupa mcp --http --port 3847 --data-root "$HOME/.arupa/personas/default" --token-file "$HOME/.arupa/mcp.token"
 ```
 
 ### 4. Zero-Loss V2 → V3 Migration & Update Check

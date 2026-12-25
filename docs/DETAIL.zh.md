@@ -14,7 +14,7 @@
 ## 快速上手
 
 - **DSH 插件端**：展开「人格详细设定」，填好称呼、名字与一句话定位并保存，自动生成 `CORE.md`、白盒初始种子并点亮星炬版头与星环；已有 V2 数据可先执行 `arupa migrate --dry-run` 预检。
-- **跨生态 MCP / AGY**：运行 `arupa deploy --target agy --scope global --data-root ~/.arupa/personas/default` 统一接入 Desktop 与 CLI，或运行 `arupa mcp --stdio --data-root <path>` 接入任意支持 MCP 的宿主。
+- **跨生态 MCP / AGY**：运行 `arupa deploy --target agy --scope global --data-root "$HOME/.arupa/personas/default"` 统一接入 Desktop 与 CLI，或运行 `arupa mcp --stdio --data-root <path>` 接入任意支持 MCP 的宿主。
 - **专注 / Dev 模式**：设置页一键开启或使用 `/dev`、`/chat` 切换，静音尾部瞬态联想并保护长任务 KV Cache，同时保留 `recall_memory` 按需可用。
 
 ---

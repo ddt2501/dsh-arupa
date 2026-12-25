@@ -15,6 +15,8 @@
  */
 
 import { spawn } from 'node:child_process'
+import { realpathSync } from 'node:fs'
+import { resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   resolveAgyDataRoot,
@@ -78,87 +80,118 @@ function readBoundedStdin(maxBytes = MAX_STDIN_BYTES) {
   })
 }
 
-function emitJson(obj) {
-  const safe = obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : {}
-  process.stdout.write(`${JSON.stringify(safe)}\n`)
+export async function runAgyHookCli(argv = process.argv.slice(2)) {
+  let emitted = false
+  let event = ''
+  const emitJson = (obj) => {
+    if (emitted) return
+    const safe = obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : {}
+    const line = `${JSON.stringify(safe)}\n`
+    emitted = true
+    process.stdout.write(line)
+  }
+
+  try {
+    const parsedArgs = parseArgs(argv)
+    event = parsedArgs.event
+    const { flags, values } = parsedArgs
+    if (!VALID_EVENTS.has(event)) {
+      emitJson({})
+      return { exitCode: 0, emitted }
+    }
+
+    const rawStdin = await readBoundedStdin()
+    let payload = {}
+    if (rawStdin.trim()) {
+      try {
+        const parsed = JSON.parse(rawStdin.replace(/^\uFEFF/, ''))
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) payload = parsed
+      } catch {
+        if (event !== 'stop-worker') emitJson({})
+        return { exitCode: 0, emitted }
+      }
+    }
+
+    const envGate = resolveAgyTurnGate(process.env)
+    if (envGate.disabled || !envGate.valid) {
+      if (event !== 'stop-worker') emitJson({})
+      return { exitCode: 0, emitted }
+    }
+    const dataRoot = resolveAgyDataRoot({ dataRoot: values['data-root'] }, process.env)
+
+    if (event === 'session-start') {
+      emitJson(await handleSessionStart(payload, { dataRoot, envGate }))
+      return { exitCode: 0, emitted }
+    }
+    if (event === 'pre-invocation') {
+      emitJson(await handlePreInvocation(payload, { dataRoot, envGate }))
+      return { exitCode: 0, emitted }
+    }
+    if (event === 'stop' && !flags.has('sync')) {
+      if (payload.continuationActive === true || envGate.disabled || !envGate.valid || envGate.role !== 'owner') {
+        emitJson({})
+        return { exitCode: 0, emitted }
+      }
+      const selfPath = fileURLToPath(import.meta.url)
+      const worker = spawn(process.execPath, [selfPath, 'stop-worker', `--data-root=${dataRoot}`], {
+        detached: true,
+        stdio: ['pipe', 'ignore', 'ignore'],
+        env: process.env,
+        windowsHide: true,
+      })
+      await new Promise((resolveDone) => {
+        let finished = false
+        const finish = () => {
+          if (finished) return
+          finished = true
+          clearTimeout(flushTimer)
+          resolveDone()
+        }
+        const flushTimer = setTimeout(finish, 400)
+        worker.on('error', finish)
+        worker.stdin.on('error', finish)
+        try {
+          worker.stdin.end(JSON.stringify(payload), finish)
+        } catch {
+          finish()
+        }
+      })
+      worker.unref()
+      emitJson({})
+      return { exitCode: 0, emitted }
+    }
+    if (event === 'stop' || event === 'stop-worker') {
+      await handleStop(payload, { dataRoot, envGate })
+      if (event === 'stop') emitJson({})
+      return { exitCode: 0, emitted }
+    }
+    emitJson({})
+    return { exitCode: 0, emitted }
+  } catch {
+    // Hooks fail open cleanly without polluting stdout
+    if (event !== 'stop-worker') emitJson({})
+    return { exitCode: 0, emitted }
+  }
 }
 
-try {
-  const { event, flags, values } = parseArgs(process.argv.slice(2))
-  if (!VALID_EVENTS.has(event)) {
-    emitJson({})
-    process.exit(0)
+function isDirectMain() {
+  if (!process.argv[1]) return false
+  const selfFile = fileURLToPath(import.meta.url)
+  let lhs
+  let rhs
+  try {
+    lhs = realpathSync(process.argv[1])
+    rhs = realpathSync(selfFile)
+  } catch {
+    lhs = resolvePath(process.argv[1])
+    rhs = resolvePath(selfFile)
   }
+  return process.platform === 'win32'
+    ? lhs.toLowerCase() === rhs.toLowerCase()
+    : lhs === rhs
+}
 
-  const rawStdin = await readBoundedStdin()
-  let payload = {}
-  if (rawStdin.trim()) {
-    try {
-      const parsed = JSON.parse(rawStdin.replace(/^\uFEFF/, ''))
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) payload = parsed
-    } catch {
-      emitJson({})
-      process.exit(0)
-    }
-  }
-
-  const envGate = resolveAgyTurnGate(process.env)
-  if (envGate.disabled || !envGate.valid) {
-    emitJson({})
-    process.exit(0)
-  }
-  const dataRoot = resolveAgyDataRoot({ dataRoot: values['data-root'] }, process.env)
-
-  if (event === 'session-start') {
-    emitJson(await handleSessionStart(payload, { dataRoot, envGate }))
-    process.exit(0)
-  }
-  if (event === 'pre-invocation') {
-    emitJson(await handlePreInvocation(payload, { dataRoot, envGate }))
-    process.exit(0)
-  }
-  if (event === 'stop' && !flags.has('sync')) {
-    if (payload.continuationActive === true || envGate.disabled || !envGate.valid || envGate.role !== 'owner') {
-      emitJson({})
-      process.exit(0)
-    }
-    const selfPath = fileURLToPath(import.meta.url)
-    const worker = spawn(process.execPath, [selfPath, 'stop-worker', `--data-root=${dataRoot}`], {
-      detached: true,
-      stdio: ['pipe', 'ignore', 'ignore'],
-      env: process.env,
-      windowsHide: true,
-    })
-    await new Promise((resolveDone) => {
-      let finished = false
-      const finish = () => {
-        if (finished) return
-        finished = true
-        clearTimeout(flushTimer)
-        resolveDone()
-      }
-      const flushTimer = setTimeout(finish, 400)
-      worker.on('error', finish)
-      worker.stdin.on('error', finish)
-      try {
-        worker.stdin.end(JSON.stringify(payload), finish)
-      } catch {
-        finish()
-      }
-    })
-    worker.unref()
-    emitJson({})
-    process.exit(0)
-  }
-  if (event === 'stop' || event === 'stop-worker') {
-    await handleStop(payload, { dataRoot, envGate })
-    if (event === 'stop') emitJson({})
-    process.exit(0)
-  }
-  emitJson({})
-  process.exit(0)
-} catch {
-  // Hooks fail open cleanly without polluting stdout
-  emitJson({})
-  process.exit(0)
+if (isDirectMain()) {
+  const res = await runAgyHookCli(process.argv.slice(2))
+  process.exit(res?.exitCode ?? 0)
 }
