@@ -1,6 +1,6 @@
 # 无相 3.0 · 星炬（Pharos）跨生态解耦架构规划
 
-- **Status**: Locked Spec v1.3（已完成双 AI 交叉复核 + Wave 1/1.5 离线实证闭环 + 渠道无关节律原则锁定，施工分支 `v3/pharos`）
+- **Status**: Locked Spec v1.4（已合入 Study II Stage II-2 与 Arupa-JEPA Phase 5 实证定型：一等默认开启 JEPA 第 6 端口 + `K_110` 减法契约 + AGY 桌面端/CLI 双端统一部署迁移，施工分支 `v3/pharos`）
 - **Baseline**: `dsh-doubao-memory v2.3.4`（远程 `d08eecd` / 本地 `main` `04bb21f` / 阶段一 `03b45be`，Node `>=22.19.0`，SQLite `SCHEMA_VERSION = 4`，测试基线 `728 tests / 727 pass / 1 已知红`）
 - **Scope**: V3.0 星炬完整架构、哲学不变量、端口契约、观测者效应双档透镜、渠道无关通用节律原则、旧资产清算台账与 A1–D 可执行实施蓝图
 - **Companion Docs**: [文档总目录 INDEX.md](INDEX.md) · [先行研究报告 RESEARCH-V3.0-PHAROS-PRELIMINARY.md](RESEARCH-V3.0-PHAROS-PRELIMINARY.md) · [演化编年史 CHRONICLE.md](CHRONICLE.md) · [实验总账 EXPERIMENTS-LEDGER.md](EXPERIMENTS-LEDGER.md)
@@ -34,9 +34,9 @@
 
 ### 七条不变量
 1. **显影与检索彻底分流**：1024 维潜态住相（显影层）与 SQLite v4 事实记忆（检索层）各司其职，不互相污染。
-2. **潜态不入字、前缀字节恒等**：潜态流形分量、相似度与任何状态数值绝不序列化为自然语言形容词或打分注入上下文；静态锚点前缀保持字节恒等以保护 KV Cache。
+2. **潜态不入字、前缀字节恒等与 `K_110` 减法契约**：潜态流形分量、相似度与任何状态数值绝不序列化为自然语言形容词或打分注入上下文；静态锚点前缀保持字节恒等以保护 KV Cache。经 Study II Stage II-2 精确 `2³ = 8` Shapley 实证锁定，上下文装配仅走极简双核 **`K_110`（`C1` 跨会话事实片段 + `C2b` 动态 `Q→A` 纯正例语用示范）**，**永久禁止**恢复 `C4`（滚动历史折叠上下文注入）、`C2c`（负向反例提示）与 `C6`（解码期 Best-of-N 表面向量重排）。
 3. **原话 Provenance 与非破坏性演进**：事实写入强制非空原话 `quote` 与 `source_ref` 出处校验；修正或遗忘只走 `superseded` / `archive`，永不物理删除历史记录。
-4. **纯 CPU 确定性算子**：0 GPU / 0 VRAM / 0 本地神经网络权重。
+4. **纯 CPU 端侧优先（0 GPU / 0 VRAM）+ JEPA 一等默认开启与无损降级**：`@arupa/core` 保持 100% 纯 JS / 零第三方运行时依赖 / `<30ms` 冷启动；**Arupa-JEPA Selective-INT8**（`147.19 MB`，4 线程纯 CPU `P50 6.76 ms`，余弦保真 `99.13%`）作为核心区分度能力**经第 6 端口 `PragmaticEncoderPort` 默认开启（`jepa.enabled: true`，支持一键开关降级）**，权重侧载于共享缓存 `~/.arupa/models/jepa-e52-int8/`（绝不提交进 Git / npm），缺模或关闭时无损回退至纯内存 `M3 (BM25 + IDF² Term-RI) + 1024D`，绝不阻断宿主启动。
 5. **多 Agent 物理分库（Persona Isolation）**：不同人格或宿主必须各自维护独立的 `dataRoot` 与 `memory.db`（如 DSH 侧与 AGY 侧彻底分库）；若需跨 Agent 共享项目事实，仅允许额外挂载独立的**只读共享空间**，严禁混写私人库。
 6. **观测者效应 / 惰性单向显影（Observer-Effect Projection）**：
    - **不观测时**：系统仅维持沉默的 1024D 无相流形 $(u_t, m_t, c_t, p_t, \sigma_t)$ 与 5 天几何沉淀 `manas-latent/*.json`（0 LLM、0 定时散文、0 前缀缓存破坏）；
@@ -92,8 +92,9 @@ flowchart TB
         LATENT["1024D 无相流形 + 5 天几何沉淀 + 事件溯源 (latent-events.ndjson)"]
         LENS["观测者效应单向只读透镜 (lens.js: Tier 0 几何 / Tier 1 坍缩随笔)"]
         PIPE["纯净三相机 (ingest / wiki / lint -> L1 WIKI 3 域)"]
-        PORTS["5 个热插拔端口 (Llm / SessionSource / ChannelDelivery / ToolRegistry / TurnGate)"]
+        PORTS["6 个热插拔端口 (Llm / SessionSource / ChannelDelivery / ToolRegistry / TurnGate / PragmaticEncoder)"]
     end
+    JEPA["~/.arupa/models/jepa-e52-int8/ (Selective-INT8 147MB · 共享只读缓存)"]
 
     DSH_HOST --> AD_DSH
     AGY_HOST --> AD_AGY
@@ -105,12 +106,13 @@ flowchart TB
     PORTS --> STORE
     PORTS --> LATENT
     PORTS --> PIPE
+    PORTS -.->|"默认开启 / 缺模降级 M3"| JEPA
     LATENT -.->|"仅观测瞬间单向流出"| LENS
     LENS -.->|"只读投影（绝不回流）"| AD_DSH
     LENS -.->|"只读投影（绝不回流）"| AD_MCP
 ```
 
-### 4.1 五个核心热插拔端口契约（Core Ports）
+### 4.1 六个核心热插拔端口契约（Core Ports）
 
 | 端口 | 最小接口形状 | 职责与失败语义 |
 | --- | --- | --- |
@@ -119,6 +121,7 @@ flowchart TB
 | **`ChannelDeliveryPort`** | `{ deliver({ targetScope, text, meta }): Promise<{ delivered, reason? }>, readState(key): Promise<unknown>, writeState(key, val): Promise<void> }` | 抽象主动触发消息投递与持久化状态存储，替代对 DSH `agent.followup` 与 `dsh-storage-domain` 的直连。投递前必须尊重 `targetScope` 与单写者约束，失败不丢弃待重试状态。 |
 | **`ToolRegistryPort`** | `{ register(toolSpec: { name, description, inputSchema, handler }): void }` | 将 `lib/memory/tools.js` 中 4 个记忆工具逻辑抽离为纯处理器；`@arupa/dsh` 负责挂接 `ctx.tools.register`，`@arupa/mcp` 负责暴露为标准 MCP Tool。 |
 | **`TurnGatePort`** | `{ getContext(): { role: 'owner' \| 'peer_bot' \| 'handoff' \| 'readonly', source?: string } }` | 携带当前回合角色供各适配器执行权限门控；**默认 fail-closed**（未知或缺失角色一律按最低只读权限处理，硬拒绝隐私读与一切写入，抛出 `PERMISSION_DENIED`）。 |
+| **`PragmaticEncoderPort`** | `{ ready(): Promise<boolean>, encodeContext(history, query): Promise<Float32Array \| null>, encodeTarget(text): Promise<Float32Array \| null>, status(): { enabled, degraded, modelId, reason? } }` | 抽象端侧去话题语用预测编码器（第 6 端口），保持 `@arupa/core` 零外部依赖；侧载适配器 `JepaOnnxEncoder`（`onnxruntime-node` + 共享缓存 `~/.arupa/models/jepa-e52-int8/`），**默认 `jepa.enabled: true`**（单次前向共享 `256D` 检索头与 `48D/80D` 情绪策略头）；关闭、缺依赖或模型校验失败时一律 fail-soft 回退纯内存 `M3 (BM25 + IDF² Term-RI) + 1024D` 并上报 `degraded`。 |
 
 ### 4.2 观测者效应双档透镜规范（`@arupa/core/lens`）
 
@@ -153,7 +156,10 @@ flowchart TB
 - **MCP Resources 与 Prompts（对齐 2026 成熟 MCP 生态）**：
   - **Resources（只读 URI，可缓存）**：`arupa://core`、`arupa://wiki/index`、`arupa://observe/snapshot`、`arupa://observe/manas`；
   - **Prompts（用户手动控制模板）**：`/observe`（观测者坍缩）、`/remember`（原话入库）、`/dev-focus`（静音专注切换）；
-  - **AGY 原生插件壳护栏（`@arupa/agy`）**：`hooks.json` 必须位于插件根目录；`PreInvocation` 严格门控 `invocationNum === 0` 并保持 `<50ms` 同步执行，耗时抽取放 `Stop`（`NO_TOOL_CALL && fullyIdle`）异步 detached；stdout 严格 camelCase protojson，观测者卡片走 `metadata.user_markdown`（仅用户可见、模型不可见）；默认以 `PLUGIN_DATA` 作为独立 `dataRoot` 实现物理隔离。
+  - **AGY 原生插件壳护栏（`@arupa/agy` · 桌面端与 CLI 双端统一部署）**：
+    - **双端统一发现路径**：AGY Desktop 与 AGY CLI 共同自动发现全局插件目录 **`~/.gemini/config/plugins/arupa/`**（工作区级覆盖走 `.agents/plugins/arupa/`），统一由 `config.json`（`plugins.arupa.enabled`）与 `agy plugin enable|disable arupa` 控制；
+    - **单一原生插件包（`plugins/arupa/`）**：`plugin.json` + 根目录 `hooks.json`（`SessionStart` 注入 `CORE.md`、`PreInvocation` 严格门控 `invocationNum === 0` 且 `<50ms` 同步、`Stop` 在 `NO_TOOL_CALL && fullyIdle` 时 detached 异步抽取）+ `mcp_config.json`（`@arupa/mcp` Stdio）+ `rules/AGENTS.md` + `skills/arupa-observe/SKILL.md`；stdout 严格 camelCase protojson，观测者卡片走 `metadata.user_markdown`（仅用户可见、模型不可见）；
+    - **同人格双端共享 + 跨生态物理隔离**：AGY 桌面端与 AGY CLI 默认共享同一 AGY 侧人格 `dataRoot`（`~/.arupa/personas/agy-default/` 或 `${PLUGIN_DATA}`），由 SQLite WAL + 单写者文件锁保证切换无竞态；与 DSH 侧人格库严格物理隔离（不变量 5），共享只读模型缓存 `~/.arupa/models/jepa-e52-int8/`（零多份拷贝）。
 - **潜态住相与观测者桥接能力（Phase 3.0-C 接入）**：
   - `arupa_turn_step`（**输入契约已锁定，同宿主本地信任边界**）：
     - **全语义模式（默认）**：接收 `{ nowMs, role, text }`，在**内存内**经 `redactSensitiveIdentifiers()` 剥离密钥/平台 ID/宿主机路径后保留语义词元驱动确定性 1024D 投影（**`text` 严禁落盘、严禁入日志**）；仅返回合规尾部瞬态联想后缀（零原始向量、零内部打分）。
@@ -192,6 +198,12 @@ flowchart TB
 3. **启动期双布局只读兼容**：`@arupa/core` 启动与扫描遵循「v3 布局优先、v2 布局只读回退」，未执行迁移的老库升级至 3.0 仍可正常启动与检索，绝不报错或失忆。
 4. **SQLite 与潜态动力学状态无损继承**：`memory.db`（v4）、`latent-field.json`、`topology.json`、`double-well.json`、`manas-latent/*.json` 全部原地继承（已积累的 `qualifiedDays`、滞后态与墙钟谐波零丢失）；迁移完成后仅触发一次确定性 `refreshVault({ force: true })`，用纯净的 `WIKI/01-SELF/` 自动重正交化 Rank-8 度规主轴。
 5. **一键可逆回滚**：若迁移后观测异常，只需将 `ARCHIVE/v2-pre-pharos-<timestamp>/` 还原并切回旧版本即可 100% 复原。
+
+#### 统一部署与无损克隆迁移 CLI（`arupa setup / deploy / migrate`）
+- **`arupa setup --with-jepa`**：从官方 Release 资产拉取 `arupa_jepa_e52_e5_selective_int8.onnx`（`147.19 MB`）+ tokenizer + SHA-256 校验清单至共享缓存 `~/.arupa/models/jepa-e52-int8/`（供 DSH / AGY 桌面端 / AGY CLI 统一只读复用）；跳过或下载失败不阻断安装，自动回退 `M3` 纯代数模式。
+- **`arupa deploy --target agy --scope global|workspace`**：一键安装或升级 `~/.gemini/config/plugins/arupa/`（同步生效于 AGY Desktop 与 AGY CLI），自动绑定共享 JEPA 模型路径并执行启动健康检查。
+- **`arupa migrate --dry-run / --apply / --rollback`**：原地执行 v2→v3「1 核 + 3 域」白盒布局升级（带整包备份与一键回滚）。
+- **`arupa migrate --from-dsh <dshDataRoot> --to <agyDataRoot> --dry-run / --apply`**：**无损克隆转换**（不碰原 DSH 人格库），将既有 DSH 人格转换为 AGY 侧独立 `dataRoot`（1 核 3 域 + SQLite v4 + 潜态/`manas-latent` 状态），确保 DSH 原库 100% 零改动。
 
 ### 5.5 V3.0 旧资产清算台账（Retirement Ledger）
 
@@ -246,20 +258,22 @@ flowchart TB
   - 落地 `WIKI/{01-SELF, 02-BOND, 03-INSIGHTS}` 优先、v2 `VAULT/*` 只读回退的双布局扫描器；
   - 实现 `arupa migrate --dry-run / --apply`（整包备份至 `ARCHIVE/v2-pre-pharos-<ts>/`、前缀保留防冲突、frontmatter 逐字节保真、SQLite 与潜态/几何沉淀原地继承 + 确定性 `refreshVault({ force: true })`、一键回滚校验）；
   - 解绑并归档 `docs/` 下最后 3 份暂留 V1 兼容参考文档（`LLM_WIKI_DSH.md`、`PLAN-P1-P2-P3-IMPLEMENTATION.md`、`WikiMeta-Schema.md`）；
+  - 锁定 Study II **`K_110 (C1 + C2b)`** 减法契约（零 `C4` / `C2c` / `C6` 回流）并稳定化 `M4.4` / `hardware budget` 并行 CPU 耗时断言；
   - 验收：全量迁移/冲突/幂等/回滚单测 + 全量基线 100% 全绿 + **L3 独立只读 Diff 审计（0 P0/P1）**。
 
-### Phase 3.0-B（Monorepo 三包拆分 + `@arupa/mcp` 首版）
+### Phase 3.0-B（Monorepo 三包拆分 + `@arupa/mcp` 首版 + JEPA 第 6 端口）
 - 启用 npm/pnpm workspace 拆为 `packages/core`（`@arupa/core`，0 第三方依赖）、`packages/dsh`（`@arupa/dsh`，兼容包名/安装路径与 vendor 打包）、`packages/mcp`（`@arupa/mcp`）；
+- 落地第 6 端口 **`PragmaticEncoderPort`** 与可选侧载适配器 `JepaOnnxEncoder`（默认 `jepa.enabled: true`，支持一键开关与缺模/缺依赖无损回退 `M3`，`arupa setup --with-jepa` 共享缓存 `~/.arupa/models/jepa-e52-int8/`），接入 `M3 + JEPA 256D` 事实双塔融合与 `C2b` 跨话题原声预测召回；
 - 交付 MCP 双传输（Stdio + Streamable HTTP `2025-03-26` `POST /mcp`）与事实记忆 4 工具（每次只读现开 `readonly` 连接防 WAL stale）；
 - 落地 §5.3 全部安全红线（`127.0.0.1`、256-bit Bearer Token + `timingSafeEqual`、`Host`/`Origin` 防 DNS Rebinding、`TurnGate` fail-closed、`degraded` 无损降级）；
-- 验收：安全对抗回归套件 + **L3 独立只读安全审计（0 P0/P1）**。
+- 验收：安全对抗回归套件 + JEPA 降级/开关契约测试 + **L3 独立只读安全审计（0 P0/P1）**。
 
-### Phase 3.0-C（`@arupa/agy` 原生插件壳 + `feishu-agy-bridge` 实机对接）
-- 交付 **`@arupa/agy` 原生插件包（`plugins/arupa/`）** 与 `arupa init` 配置引导，实测 AGY Desktop / AGY CLI 脱离飞书桥原生运行（`SessionStart` 注入 `CORE.md`、`PreInvocation` `<50ms` 门控 `invocationNum === 0`、`Stop` detached 异步抽取、`metadata.user_markdown` 观测者卡片）；
-- 实测 `agy --settings` 会话级隔离能力与 `PLUGIN_DATA` 物理分库（与 DSH 彻底分离）；
+### Phase 3.0-C（`@arupa/agy` 桌面/CLI 双端统一部署迁移 + `feishu-agy-bridge` 实机对接）
+- 交付 **`@arupa/agy` 原生插件包（`plugins/arupa/`）** 与 **`arupa deploy --target agy --scope global|workspace`**、`arupa migrate --from-dsh <src> --to <dst>`，实测 AGY Desktop 与 AGY CLI 共享 `~/.gemini/config/plugins/arupa/` 与单一 AGY 人格库（WAL + 单写者锁）脱离飞书桥原生运行（`SessionStart` 注入 `CORE.md`、`PreInvocation` `<50ms` 门控 `invocationNum === 0`、`Stop` detached 异步抽取、`metadata.user_markdown` 观测者卡片）；
+- 实测 `agy --settings` 会话级隔离能力与 DSH / AGY 物理分库（共享只读 `~/.arupa/models/jepa-e52-int8/`）；
 - 在 `feishu-agy-bridge` 接入 `TurnGate`（Peer Bot 接力/群聊只读硬拒隐私读、`arupa_observe` 与任何写入）；
 - 接入 `arupa_turn_step`（仅输出合规尾部瞬态后缀，0 原始向量/0 分数）、`arupa_observe`、`arupa_health` 及 MCP Resources / Prompts；
-- 验收：AGY 原生插件 **真机 contract test**（锁定 6 条 Hook 契约 + `Stop` detached 异步写与下一轮 `PreInvocation` 读之间的单写者锁/幂等竞态验收）+ 端到端回归 + Peer Bot 间接提示词注入攻防实测。
+- 验收：AGY 桌面端 + CLI 双端部署与 `--from-dsh` 无损克隆迁移 **真机 contract test**（锁定 6 条 Hook 契约 + 双端切换/单写者锁/幂等竞态验收）+ 端到端回归 + Peer Bot 间接提示词注入攻防实测。
 
 ### Phase 3.0-D（正式发版 7 面同步 + PDF 详细用户指南）
 - 逐项同步以下 7 类视觉与元数据面为 **`无相 3.0 · 星炬（Pharos）`**，重写 `docs/ARUPA-2.0-GUIDE.md` 为 3.0 总手册，适配 Monorepo 发布脚本并通过 `test/docs-contract.test.js` 与图片视觉复检：
