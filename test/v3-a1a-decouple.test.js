@@ -347,7 +347,7 @@ test('A1b P1-1: 默认 schedule 回退升级路径退役旧 Reflect 任务并收
       dataRoot: dirA,
       state: stateA,
       registry: join(ROOT, 'RUNTIME', 'manas-system', 'REGISTRY.json'),
-      log: join(stateA, 'doubao-memory.log'),
+      log: join(stateA, 'arupa.log'),
     }
     assert.ok(readRemovedPhases(pathsA.registry).some((r) => r.phase === 'reflect'), 'REGISTRY.removedPhases 应包含 reflect')
     writeFileSync(bindingPath(pathsA), JSON.stringify({
@@ -403,7 +403,7 @@ test('A1b P1-1: 默认 schedule 回退升级路径退役旧 Reflect 任务并收
       dataRoot: dirB,
       state: stateB,
       registry: join(ROOT, 'RUNTIME', 'manas-system', 'REGISTRY.json'),
-      log: join(stateB, 'doubao-memory.log'),
+      log: join(stateB, 'arupa.log'),
     }
     const deletedB = []
     const scheduleB = {
@@ -430,7 +430,7 @@ test('A1b P1-1: 默认 schedule 回退升级路径退役旧 Reflect 任务并收
       dataRoot: dirC,
       state: stateC,
       registry: join(ROOT, 'RUNTIME', 'manas-system', 'REGISTRY.json'),
-      log: join(stateC, 'doubao-memory.log'),
+      log: join(stateC, 'arupa.log'),
     }
     const scheduleC = {
       list: async () => ({
@@ -452,7 +452,7 @@ test('A1b P1-1: 默认 schedule 回退升级路径退役旧 Reflect 任务并收
   try {
     const stateD = join(dirD, 'state')
     mkdirSync(stateD, { recursive: true })
-    const logD = join(stateD, 'doubao-memory.log')
+    const logD = join(stateD, 'arupa.log')
     const dispose = mountPhaseService({}, {
       statePath: stateD,
       initialTickMs: 60_000,

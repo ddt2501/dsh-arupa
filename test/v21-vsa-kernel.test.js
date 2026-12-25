@@ -456,7 +456,7 @@ test('V2.1 审计回归 (P1-1..P1-7): 反极点 SLERP、卡尔曼 null、停用�
         register: (cmd) => { commands.set(cmd.name, cmd); return () => commands.delete(cmd.name) },
       },
       settings: {
-        describe: () => [{ ns: 'doubao-memory', revision: 11, value: { devMode: { enabled: topDevMode }, latent: { devMode } } }],
+        describe: () => [{ ns: 'arupa', revision: 11, value: { devMode: { enabled: topDevMode }, latent: { devMode } } }],
         mutate: async (ns, ops, rev) => { settingsMutates.push({ ns, ops, rev }) },
       },
     })

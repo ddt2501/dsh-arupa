@@ -611,7 +611,7 @@ test('C2 ingest 路由: inHost 开 + runner ⇒ 宿主内执行、不 spawn、�
       statePath: state, initialTickMs: 10, nodeExe: process.execPath, dshBin: bin,
       list: [{ phase: 'ingest', cron: '0 4 * * *', task: 'ingest 任务' }],
     }
-    const dispose = mountPhaseService({}, cfg, { registry: join(dir, 'no-registry.json') }, join(state, 'doubao-memory.log'), {
+    const dispose = mountPhaseService({}, cfg, { registry: join(dir, 'no-registry.json') }, join(state, 'arupa.log'), {
       canWrite: () => gate,
       ingestInHostEnabled: () => true,
       runIngestInHost: async (phase, opts) => {
@@ -653,7 +653,7 @@ test('C2 ingest 路由: inHost 关/无 runner ⇒ 仍 headless spawn（回退零
         statePath: state, initialTickMs: 10, nodeExe: process.execPath, dshBin: bin,
         list: [{ phase: 'ingest', cron: '0 4 * * *', task: 'ingest 任务' }],
       }
-      const dispose = mountPhaseService({}, cfg, { registry: join(dir, 'no-registry.json') }, join(state, 'doubao-memory.log'), {
+      const dispose = mountPhaseService({}, cfg, { registry: join(dir, 'no-registry.json') }, join(state, 'arupa.log'), {
         canWrite: () => gate, ...hooks,
       })
       try {
@@ -677,7 +677,7 @@ test('C2 ingest 路由 M4: 跳过记 skipped:true 不刷 lastRunAt；already-tod
         dshBin: join(dir, 'nonexistent.js'),
         list: [{ phase: 'ingest', cron: '0 4 * * *', task: 'ingest 任务' }],
       }
-      const dispose = mountPhaseService({}, cfg, { registry: join(dir, 'no-registry.json') }, join(state, 'doubao-memory.log'), {
+      const dispose = mountPhaseService({}, cfg, { registry: join(dir, 'no-registry.json') }, join(state, 'arupa.log'), {
         canWrite: () => gate,
         ingestInHostEnabled: () => true,
         runIngestInHost: async () => ({ skippedRun: true, reason }),
@@ -705,7 +705,7 @@ test('C2 ingest 路由 M4: 跳过记 skipped:true 不刷 lastRunAt；already-tod
         dshBin: join(dir, 'nonexistent.js'),
         list: [{ phase: 'ingest', cron: '0 4 * * *', task: 'ingest 任务' }],
       }
-      const dispose = mountPhaseService({}, cfg, { registry: join(dir, 'no-registry.json') }, join(state, 'doubao-memory.log'), {
+      const dispose = mountPhaseService({}, cfg, { registry: join(dir, 'no-registry.json') }, join(state, 'arupa.log'), {
         canWrite: () => gate,
         ingestInHostEnabled: () => true,
         runIngestInHost: async () => ({ skippedRun: true, reason: 'already-today' }),
@@ -728,7 +728,7 @@ test('C2 ingest 路由 M4: 跳过记 skipped:true 不刷 lastRunAt；already-tod
         statePath: state, initialTickMs: 10, nodeExe: process.execPath,
         list: [{ phase: 'ingest', cron: '0 4 * * *', task: 'ingest 任务' }],
       }
-      const dispose = mountPhaseService({}, cfg, { registry: join(dir, 'no-registry.json') }, join(state, 'doubao-memory.log'), {
+      const dispose = mountPhaseService({}, cfg, { registry: join(dir, 'no-registry.json') }, join(state, 'arupa.log'), {
         canWrite: () => gate,
         ingestInHostEnabled: () => true,
         runIngestInHost: async () => { throw new Error('ingest in-host boom') },
@@ -946,7 +946,7 @@ test('C2 phase D3: in-host runner 卡住 ⇒ 看门狗超时失败、清 running
         { phase: 'ingest', cron: '* * * * *', task: 'ingest 任务' },
         { phase: 'wiki', cron: '* * * * *', task: 'wiki 任务' },
       ],
-    }, { registry: join(dir, 'no-registry.json') }, join(state, 'doubao-memory.log'), {
+    }, { registry: join(dir, 'no-registry.json') }, join(state, 'arupa.log'), {
       canWrite: () => gate,
       ingestInHostEnabled: () => true,
       runIngestInHost: () => new Promise(() => {}),   // 卡住不返回

@@ -52,7 +52,7 @@ function skewInstant() {
 function mountFake({ root, state, script, listEntry, manasData = null }) {
   const dshBin = join(root, 'fake-dsh.mjs')
   writeFileSync(dshBin, script, 'utf8')
-  const logPath = join(state, 'doubao-memory.log')
+  const logPath = join(state, 'arupa.log')
   let gate = true
   const cfg = { statePath: state, initialTickMs: 10, nodeExe: process.execPath, dshBin, list: [listEntry] }
   const paths = { registry: join(root, 'no-registry.json') }

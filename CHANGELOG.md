@@ -1,8 +1,12 @@
 # Changelog
 
-本文件记录 `dsh-doubao-memory` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
+本文件记录 `dsh-arupa`（V2 旧包名 `dsh-doubao-memory`）的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
 ## [3.0.0] - 2026-12-25 · 无相 · Arupa 3.0（星炬 / Pharos）
+
+### 破坏性变更与升级指引（Breaking Major）
+- **包名与 DSH 插件 ID 正式去历史债**：`package.json.name` 由 `dsh-doubao-memory` 迁为 `dsh-arupa`，`cordis.patch.yml` 条目 ID 由 `doubao-memory` 迁为 `arupa`（客户端槽位 `dsh-arupa#arupa`、`arupa-devmode-chip`、视图索引 `~/.dsh-arupa/views.json` 与日志 `arupa.log`）；`persona-generate` / `persona-registry` 继续向后兼容识别 V2 `<!-- generated-by: dsh-doubao-memory -->` 标记，避免把旧生成文件误判为手写/外来文件。
+  - **DSH V2 老用户升级路径**：先卸载/禁用旧 `dsh-doubao-memory` 插件，再安装 `dsh-arupa`，并将 `dataRoot` 指回原人格目录（外置人格数据与记忆 100% 保留；可选运行 `arupa migrate --data-root <path> --apply` 升级至 V3 `WIKI/` 三域）。AGY / MCP 新端原生使用 `arupa`，无历史包名包袱。
 
 ### 里程碑总览（跨生态一核多壳 · 六端口解耦 · 零外部依赖 MCP · AGY 原生接入）
 - **Phase 3.0-A1 · 历史资产物理退役与基线清零（PR #46）**：

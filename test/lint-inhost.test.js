@@ -519,7 +519,7 @@ test('C2 lint: mountLintInHost 开关关 / 非锁持有 ⇒ 跳过（不跑、�
 async function runFakeHeadlessLint({ root, state, hooks }) {
   const dshBin = join(root, 'fake-dsh.js')
   writeFileSync(dshBin, "console.log('Lint done · headless'); process.exit(0)", 'utf8')
-  const logPath = join(state, 'doubao-memory.log')
+  const logPath = join(state, 'arupa.log')
   let gate = true
   const cfg = {
     statePath: state, initialTickMs: 10, nodeExe: process.execPath, dshBin,
@@ -568,7 +568,7 @@ test('C2 路由: inHost 关（有 runner 但 enabled=false）⇒ 仍 headless', 
 test('C2 路由: inHost 开 + runner ⇒ 宿主内执行，不 spawn，审计 inHost:true + summary', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'lint-route-on-'))
   const state = join(dir, 'state'); mkdirSync(state, { recursive: true })
-  const logPath = join(state, 'doubao-memory.log')
+  const logPath = join(state, 'arupa.log')
   let gate = true
   let spawned = false
   try {
@@ -612,7 +612,7 @@ test('C2 路由: inHost 开 + runner ⇒ 宿主内执行，不 spawn，审计 in
 test('C2 路由: in-host runner reject ⇒ 审计 ok=false + 退避（markFailed），不冒泡', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'lint-route-fail-'))
   const state = join(dir, 'state'); mkdirSync(state, { recursive: true })
-  const logPath = join(state, 'doubao-memory.log')
+  const logPath = join(state, 'arupa.log')
   let gate = true
   try {
     const cfg = {
@@ -758,7 +758,7 @@ test('C2 lint M3: 别名/锚点双链行不误删（文件存在 ⇒ 整行保�
 
 /** M4 夹具：挂 phase 服务，in-host runner 返回给定 summary，等首条审计后卸载 */
 async function runInHostLintSummary({ root, state, summary }) {
-  const logPath = join(state, 'doubao-memory.log')
+  const logPath = join(state, 'arupa.log')
   let gate = true
   const cfg = {
     statePath: state, initialTickMs: 10, nodeExe: process.execPath,
@@ -872,7 +872,7 @@ test('C2 lint L3: phase 状态观察报忧——REGISTRY 读取失败/定义缺�
 test('C2 phase W8: 同一 reason 连续跳过只记一条 phase-done（日志不每分钟刷屏）', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'lint-w8-log-'))
   const state = join(dir, 'state'); mkdirSync(state, { recursive: true })
-  const logPath = join(state, 'doubao-memory.log')
+  const logPath = join(state, 'arupa.log')
   let gate = true
   const flush = async () => { for (let i = 0; i < 12; i++) await new Promise((r) => process.nextTick(r)) }
   t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] })
@@ -904,7 +904,7 @@ test('C2 phase W8: 同一 reason 连续跳过只记一条 phase-done（日志不
 test('C2 phase W9: in-host 在途记录写 pid=process.pid，detectInterrupted 不误报 running 为 interrupted', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'lint-w9-pid-'))
   const state = join(dir, 'state'); mkdirSync(state, { recursive: true })
-  const logPath = join(state, 'doubao-memory.log')
+  const logPath = join(state, 'arupa.log')
   let gate = true
   let release
   const pending = new Promise((resolve) => { release = resolve })

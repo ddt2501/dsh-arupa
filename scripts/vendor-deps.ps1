@@ -11,7 +11,7 @@
     ⇒ 依赖必须**跟着包走**，否则换个机器 clone 下来就是坏的。
 
     ⓘ Node 解析裸包名时会先把 junction 解析成**真实路径**
-       （`D:\dsh\packages\dsh-doubao-memory\...`），
+       （`<dsh>\packages\dsh-arupa\...`），
        再往上找 `node_modules` ⇒ 依赖必须放在**包自己的** node_modules 里。
 
     所以：vendor 到 `node_modules/`，并用 `.gitignore` 的反规则**纳入 git**。

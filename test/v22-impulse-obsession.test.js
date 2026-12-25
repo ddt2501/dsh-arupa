@@ -490,7 +490,7 @@ test('getObsessionView & spoiler-sealed UI button: zero psi, redacted, hidden un
     const osHome = join(dir, 'home')
     mkdirSync(stateDir, { recursive: true })
     mkdirSync(join(stateDir, 'views'), { recursive: true })
-    mkdirSync(join(osHome, '.doubao-memory'), { recursive: true })
+    mkdirSync(join(osHome, '.dsh-arupa'), { recursive: true })
 
     const now = Date.now()
     writeFileSync(join(stateDir, LATENT_OBSESSION_FILE), JSON.stringify({
@@ -540,7 +540,7 @@ test('getObsessionView & spoiler-sealed UI button: zero psi, redacted, hidden un
       },
       obsessionPeek: view,
     }), 'utf8')
-    writeFileSync(join(osHome, '.doubao-memory', 'views.json'), JSON.stringify({
+    writeFileSync(join(osHome, '.dsh-arupa', 'views.json'), JSON.stringify({
       version: 2,
       entries: { test: { views: { presence: presenceFile } } },
     }), 'utf8')

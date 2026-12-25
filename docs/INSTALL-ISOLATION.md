@@ -5,15 +5,15 @@
 ## 目录分工
 | 角色 | 位置 | 说明 |
 |---|---|---|
-| **开发仓** | `<DEV_REPO>/dsh-doubao-memory` | 独立 git 仓，开发/提交/发布在这里。含 .git、docs、test、archive 等全部 |
-| **安装目录** | `<USER_HOME>/.dsh/profiles/{desktop,web}/node_modules/dsh-doubao-memory` | **真实副本**（非链接），只含运行时文件（lib/RUNTIME/locale/templates/node_modules/package.json/cordis.patch.yml 等） |
+| **开发仓** | `<DEV_REPO>/dsh-arupa` | 独立 git 仓，开发/提交/发布在这里。含 .git、docs、test、archive 等全部 |
+| **安装目录** | `<USER_HOME>/.dsh/profiles/{desktop,web}/node_modules/dsh-arupa` | **真实副本**（非链接），只含运行时文件（lib/RUNTIME/locale/templates/node_modules/package.json/cordis.patch.yml 等） |
 
-- profile 依赖声明已从 `link:` 改为 `file:<DEV_REPO>/dsh-doubao-memory`（pnpm 打包成真实副本，隔离于开发仓）。
+- profile 依赖声明已从 `link:` 改为 `file:<DEV_REPO>/dsh-arupa`（pnpm 打包成真实副本，隔离于开发仓）。
 - 远程仓库：gitee.com/hamapiface/dsh-arupa · github.com/ddt2501/dsh-arupa
 
 ## 发布与安装流程（脚本化，安装仍由用户决定）
 
-1. **开发**：在 `<DEV_REPO>/dsh-doubao-memory` 改代码、跑测试；基线由 `npm run test:baseline` 校验（数值写在 package.json `testBaseline`，不再手抄）。
+1. **开发**：在 `<DEV_REPO>/dsh-arupa` 改代码、跑测试；基线由 `npm run test:baseline` 校验（数值写在 package.json `testBaseline`，不再手抄）。
 2. **发布**：bump 版本 + CHANGELOG → dev main 提交 → `node scripts/release.mjs`（默认 dry-run：先做前置检查并打印 10 步；确认后加 `--yes` 才强推双远程 main + 打 tag）。
    发布快照 = `package.json` + `package.json.files` 列出的全部路径 + `node_modules/`（vendored 运行时依赖）；开发工具链（`scripts/` `test/` `archive/` `PROGRESS.md`）**不进**发布物，`release.mjs` 在 commit 前做边界断言、`test/release-scope.test.js` 兜底。
 3. **是否安装——由用户决定**：发布后**不自动同步**。由用户说"装"才执行下一步。

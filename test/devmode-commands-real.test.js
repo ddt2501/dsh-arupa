@@ -68,7 +68,7 @@ test('真宿主 Commands + 真 cordis DI：宿主没有 configForms，/dev /chat
   const calls = []
   class FakeSettings extends Service {
     constructor(ctx) { super(ctx, 'settings') }
-    describe() { return [{ ns: 'doubao-memory', revision: 7, applies: 'live', value: { devMode: { enabled: false } } }] }
+    describe() { return [{ ns: 'arupa', revision: 7, applies: 'live', value: { devMode: { enabled: false } } }] }
     async mutate(ns, ops, expectedRevision) {
       calls.push({ ns, ops, expectedRevision })
       return true
@@ -113,7 +113,7 @@ test('真宿主 Commands + 真 cordis DI：宿主没有 configForms，/dev /chat
 
   // 持久化：宿主形状 mutate(ns, ops, expectedRevision=describe 的 revision)
   assert.equal(calls.length, 1)
-  assert.equal(calls[0].ns, 'doubao-memory')
+  assert.equal(calls[0].ns, 'arupa')
   assert.deepEqual(calls[0].ops, [{ op: 'set', path: ['devMode', 'enabled'], value: true }])
   assert.equal(calls[0].expectedRevision, 7, 'revision 应来自 describe()')
 

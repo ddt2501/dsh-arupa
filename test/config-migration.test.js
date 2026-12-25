@@ -91,7 +91,7 @@ test('P2.6 迁移：apply 见未版本化配置 ⇒ 记 config-migration 日志�
       memory: { enabled: false }, factMemory: { enabled: true, dailySafetyNet: false },
       phases: { enabled: false },
     })
-    const logPath = join(dir, 'doubao-memory.log')
+    const logPath = join(dir, 'arupa.log')
     assert.ok(existsSync(logPath))
     const text = readFileSync(logPath, 'utf8')
     assert.ok(text.includes('config-migration'), '未版本化配置应记迁移日志')

@@ -27,6 +27,8 @@ import {
   SOUL_EXCERPT_LIMIT, TOTAL_LIMIT, SNAPSHOT_EXCERPT_LIMIT,
 } from '../lib/persona-prompt.js'
 import { Config } from '../lib/config.js'
+import { GENERATED_MARK, LEGACY_GENERATED_MARK, isGeneratedFileContent } from '../lib/persona-generate.js'
+import { classifyPersonaDir } from '../lib/persona-registry.js'
 import { makePersonaFixture } from './support/persona-fixture.mjs'
 
 const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -268,4 +270,21 @@ test('F5：子代理 / phase 不注入（含末那识节选）；顶层与无上
   const phaseByTitle = { session: { header: { delegationDepth: 0, title: '助手·reflect' } } }
   assert.equal(o.text({ agent: phaseByTitle }), '', 'phase 标题 ⇒ 判空')
   assert.ok(o.text({}).includes('豆包'), '无 agent 上下文 ⇒ 保留注入（不误伤主请求）')
+})
+
+test('包名迁移兼容：V2 旧标记 generated-by: dsh-doubao-memory 仍被识别且不误判为 foreign', (t) => {
+  assert.equal(GENERATED_MARK, '<!-- generated-by: dsh-arupa -->')
+  assert.equal(LEGACY_GENERATED_MARK, '<!-- generated-by: dsh-doubao-memory -->')
+  assert.equal(isGeneratedFileContent(`${GENERATED_MARK}\n# SOUL\n`), true)
+  assert.equal(isGeneratedFileContent(`${LEGACY_GENERATED_MARK}\n# SOUL\n`), true)
+  assert.equal(isGeneratedFileContent('# 手写 SOUL\n没有任何标记\n'), false)
+
+  const dir = mkdtempSync(join(tmpdir(), 'arupa-legacy-mark-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  mkdirSync(join(dir, 'IDENTITY'), { recursive: true })
+  writeFileSync(join(dir, 'IDENTITY', 'SOUL.md'), `${LEGACY_GENERATED_MARK}\n# SOUL\n旧版生成内容\n`, 'utf8')
+  const paths = { dataRoot: dir, identity: join(dir, 'IDENTITY'), templates: join(PKG_ROOT, 'templates') }
+  const cls = classifyPersonaDir(paths, dir, { userName: '用户', assistantName: '助手' })
+  assert.equal(cls.kind, 'template-only', `旧生成标记不得被误判为 foreign: ${JSON.stringify(cls)}`)
+  assert.deepEqual(cls.foreignFiles, [])
 })

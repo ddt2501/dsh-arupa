@@ -47,7 +47,7 @@ const SEMVER_RE = new RegExp(
 function buildFailureResult(current, errors) {
   return {
     ok: false,
-    package: 'dsh-doubao-memory',
+    package: 'dsh-arupa',
     current,
     latest: null,
     updateAvailable: false,
@@ -321,7 +321,7 @@ export async function checkForUpdate({
       }
       return {
         ok: true,
-        package: 'dsh-doubao-memory',
+        package: 'dsh-arupa',
         current,
         latest: rel.latest,
         updateAvailable: cmp < 0,

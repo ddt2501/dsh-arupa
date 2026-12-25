@@ -51,7 +51,7 @@ function readLog(logPath) {
 async function runFakePhase({ root, state, phase, script }) {
   const dshBin = join(root, 'fake-dsh.js')
   writeFileSync(dshBin, script, 'utf8')
-  const logPath = join(state, 'doubao-memory.log')
+  const logPath = join(state, 'arupa.log')
   let gate = true
   const cfg = {
     statePath: state,

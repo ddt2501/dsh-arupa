@@ -151,7 +151,7 @@ test('P1-3：apply() 在第二实例里只读（不建实例/不写视图/不写
     assert.ok(!existsSync(join(state, 'views')), '第二实例不得写视图')
     assert.ok(!existsSync(join(dataRoot, 'RUNTIME', 'memory', 'memory.db')), '第二实例不得建事实库')
     // 但仍要留下"为什么只读"的日志
-    const logFile = join(state, 'doubao-memory.log')
+    const logFile = join(state, 'arupa.log')
     assert.ok(existsSync(logFile), '第二实例要记日志')
     const text = readFileSync(logFile, 'utf8')
     assert.ok(text.includes('instance-locked-readonly'), `日志应说明只读原因：${text.slice(0, 400)}`)

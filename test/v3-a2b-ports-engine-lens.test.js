@@ -919,7 +919,7 @@ test('A2b.9 PR #46 P2 清理：registryPath 统一、fallbackModels 空数组语
       dataRoot: dir,
       state: stateDir,
       registry: join(dir, 'unused-default-registry.json'),
-      log: join(stateDir, 'doubao-memory.log'),
+      log: join(stateDir, 'arupa.log'),
     }
     writeFileSync(bindingPath(paths), JSON.stringify({
       dataRoot: dir,
