@@ -16,7 +16,7 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
-import { PACKAGE_ROOT, resolvePaths } from '../lib/paths.js'
+import { PACKAGE_ROOT, resolvePaths, resolveActiveWikiLayout } from '../lib/paths.js'
 import { openMemoryStore } from '../lib/memory/core.js'
 import { createLatentEngine } from '../lib/latent-engine.js'
 import { createNoopPragmaticEncoder, createStaticTurnGate } from '../lib/ports/core.js'
@@ -29,6 +29,7 @@ import {
   resolveAgyTurnGate,
   resolveAgyDataRoot,
   detectClientSurface,
+  extractLatestAssistantReplyFromTranscript,
   arupaTurnStep,
   handleSessionStart,
   handlePreInvocation,
@@ -205,6 +206,18 @@ test('C1.1: 跨进程单写者锁竞争（4 子进程互斥累加 + 死 PID 僵�
     assert.equal(reclaimed, 'ok')
     assert.equal(existsSync(join(stateDir, WRITER_LOCK_FILE)), false)
 
+    // Live PID lock with old acquiredAt MUST NOT be stolen by wall-clock expiry
+    writeFileSync(join(stateDir, WRITER_LOCK_FILE), JSON.stringify({
+      pid: process.pid,
+      nonce: 'livenonce1234',
+      acquiredAt: Date.now() - 120_000,
+    }), 'utf8')
+    await assert.rejects(
+      () => withArupaWriterLock(stateDir, async () => 'stolen', { timeoutMs: 120, staleMs: 50, pollMs: 15 }),
+      { code: 'ARUPA_LOCK_TIMEOUT' },
+    )
+    rmSync(join(stateDir, WRITER_LOCK_FILE), { force: true })
+
     // NTFS junction / symlink stateDir MUST be rejected
     const juncState = join(root, 'junc-state')
     if (tryCreateDirJunction(outside, juncState)) {
@@ -289,7 +302,15 @@ test('C1.3: SessionStart / PreInvocation(invocationNum===0 门控与幂等) / St
     assert.ok(ss.injectSteps?.[0]?.systemMessage?.systemMessage?.includes('客观克制'))
     assert.deepEqual(Object.keys(ss), ['injectSteps'], '仅允许 protojson 合法键')
 
-    // PreInvocation MUST skip invocationNum > 0 AND null/false/''
+    // PreInvocation MUST skip invocationNum > 0, null/false/'', AND missing invocationNum key!
+    const piMissing = await handlePreInvocation({
+      conversationId: 'c-missing',
+      initialNumSteps: 0,
+      lastUserInput: '测试缺少 invocationNum 字段',
+    }, { paths, env: {}, now: t0 })
+    assert.deepEqual(piMissing, {})
+    assert.equal(existsSync(join(paths.state, 'latent-state.json')), false, '缺失 invocationNum 必须 fail-closed 不得推进潜态')
+    assert.equal(readHookCursor(paths.state).recentTurnKeys.length, 0, '缺失 invocationNum 不得写游标')
     for (const nonZero of [1, null, false, '']) {
       const piFollow = await handlePreInvocation({
         conversationId: 'conv-1',
@@ -332,9 +353,30 @@ test('C1.3: SessionStart / PreInvocation(invocationNum===0 门控与幂等) / St
       continuationActive: true,
       lastUserInput: '今晚去扫街拍夜景',
       transcriptPath: transcriptFile,
-    }, { paths, env: {}, now: t0 + 3000 })
+    }, { paths, env: {}, now: t0 + 3000, allowedTranscriptRoots: [root] })
     const engNoStop = createLatentEngine({ paths, getMode: () => 'active', isSelfUtteranceSeedsEnabled: () => true, enableEventLog: false })
     assert.equal(engNoStop.getSelfUtteranceCount(), 0, 'continuationActive=true 不得记录自言')
+
+    // Reject transcriptPath outside allowed AGY transcript roots or non-.jsonl
+    const outsideDir = makeTempDir('arupa-c1-txout-')
+    try {
+      const evilTxt = join(outsideDir, 'secret.txt')
+      const evilJsonl = join(outsideDir, 'evil.jsonl')
+      writeFile(evilTxt, `${JSON.stringify({ stepIdx: 1, role: 'assistant', content: '不应被读取的秘密文件' })}\n`)
+      writeFile(evilJsonl, `${JSON.stringify({ stepIdx: 1, role: 'assistant', content: '不应被读取的越界 JSONL' })}\n`)
+      assert.equal(extractLatestAssistantReplyFromTranscript(evilTxt, { allowedTranscriptRoots: [root], homeDir: root }), null)
+      assert.equal(extractLatestAssistantReplyFromTranscript(evilJsonl, { allowedTranscriptRoots: [root], homeDir: root }), null)
+      await handleStop({
+        conversationId: 'conv-evil',
+        continuationActive: false,
+        lastUserInput: '越界测试',
+        transcriptPath: evilJsonl,
+      }, { paths, env: {}, now: t0 + 3500, allowedTranscriptRoots: [root], homeDir: root })
+      const engEvil = createLatentEngine({ paths, getMode: () => 'active', isSelfUtteranceSeedsEnabled: () => true, enableEventLog: false })
+      assert.equal(engEvil.getSelfUtteranceCount(), 0, '越界 transcriptPath 不得写入自言池')
+    } finally {
+      rmSync(outsideDir, { recursive: true, force: true })
+    }
 
     // Stop extracts assistant reply from transcript.jsonl and records K_110 self-utterance once
     await handleStop({
@@ -342,7 +384,7 @@ test('C1.3: SessionStart / PreInvocation(invocationNum===0 门控与幂等) / St
       continuationActive: false,
       lastUserInput: '今晚去扫街拍夜景',
       transcriptPath: transcriptFile,
-    }, { paths, env: {}, now: t0 + 4000 })
+    }, { paths, env: {}, now: t0 + 4000, allowedTranscriptRoots: [root] })
     const engAfterStop = createLatentEngine({ paths, getMode: () => 'active', isSelfUtteranceSeedsEnabled: () => true, enableEventLog: false })
     assert.equal(engAfterStop.getSelfUtteranceCount(), 1)
     await handleStop({
@@ -350,7 +392,7 @@ test('C1.3: SessionStart / PreInvocation(invocationNum===0 门控与幂等) / St
       continuationActive: false,
       lastUserInput: '今晚去扫街拍夜景',
       transcriptPath: transcriptFile,
-    }, { paths, env: {}, now: t0 + 5000 })
+    }, { paths, env: {}, now: t0 + 5000, allowedTranscriptRoots: [root] })
     const engAfterStopDup = createLatentEngine({ paths, getMode: () => 'active', isSelfUtteranceSeedsEnabled: () => true, enableEventLog: false })
     assert.equal(engAfterStopDup.getSelfUtteranceCount(), 1, '相同 stopKey 必须幂等去重')
 
@@ -364,7 +406,7 @@ test('C1.3: SessionStart / PreInvocation(invocationNum===0 门控与幂等) / St
       continuationActive: false,
       lastUserInput: '测试异步收尾'.padEnd(70_000, 'x'),
       transcriptPath: transcriptFile,
-    }, { dataRoot: root })
+    }, { dataRoot: root, env: { ARUPA_ALLOWED_TRANSCRIPT_ROOTS: root } })
     assert.equal(cliStop.status, 0, cliStop.stderr)
     assert.deepEqual(JSON.parse(cliStop.stdout), {})
     // Poll briefly for detached worker to record its stopKey (proves >64KB pipe flush succeeded!)
@@ -429,12 +471,12 @@ test('C1.5: Desktop 与 CLI 共享外置 dataRoot 连续演进 + metadata.user_m
 
     // Turn 1 on CLI
     await handlePreInvocation({ conversationId: 'cli-1', invocationNum: 0, initialNumSteps: 0, lastUserInput: '先检查边界' }, { paths, env: {}, now: t0 })
-    const s1 = await handleStop({ conversationId: 'cli-1', continuationActive: false, lastUserInput: '先检查边界', transcriptPath: cliTranscript }, { paths, env: {}, now: t0 + 1000 })
+    const s1 = await handleStop({ conversationId: 'cli-1', continuationActive: false, lastUserInput: '先检查边界', transcriptPath: cliTranscript }, { paths, env: {}, now: t0 + 1000, allowedTranscriptRoots: [root] })
     assert.equal(s1.surface, 'agy-cli')
 
     // Turn 2 on Desktop shares exact same state!
     await handlePreInvocation({ conversationId: 'desk-1', invocationNum: 0, initialNumSteps: 0, lastUserInput: '再检查并发锁' }, { paths, env: {}, now: t0 + 60_000 })
-    const s2 = await handleStop({ conversationId: 'desk-1', continuationActive: false, lastUserInput: '再检查并发锁', transcriptPath: deskTranscript }, { paths, env: {}, now: t0 + 61_000 })
+    const s2 = await handleStop({ conversationId: 'desk-1', continuationActive: false, lastUserInput: '再检查并发锁', transcriptPath: deskTranscript }, { paths, env: {}, now: t0 + 61_000, allowedTranscriptRoots: [root] })
     assert.equal(s2.surface, 'agy-desktop')
 
     const eng = createLatentEngine({ paths, getMode: () => 'active', isSelfUtteranceSeedsEnabled: () => true, enableEventLog: false })
@@ -533,6 +575,44 @@ test('C1.6: arupa deploy --target agy --scope workspace + 真实 agy plugin vali
     if (agyBin) {
       const val = spawnSync(agyBin, ['plugin', 'validate', info.pluginDir, '--strict', '--json'], { encoding: 'utf8' })
       assert.equal(val.status, 0, `agy plugin validate --strict 失败:\nSTDOUT=${val.stdout}\nSTDERR=${val.stderr}`)
+    }
+
+    // Existing v2 VAULT/ dataRoot MUST be protected (never create empty WIKI/ switching layout to v3!)
+    const v2Root = makeTempDir('arupa-c1-v2-')
+    const wsV2 = makeTempDir('arupa-c1-wsv2-')
+    const juncHolder = makeTempDir('arupa-c1-leaf-')
+    try {
+      writeFile(join(v2Root, 'VAULT', '02-USER', 'a.md'), '# 旧记忆\n必须保持可见。\n')
+      assert.equal(resolveActiveWikiLayout(v2Root).layout, 'v2')
+      assert.throws(
+        () => deployAgyPlugin({ scope: 'workspace', workspaceDir: wsV2, dataRoot: v2Root }),
+        { code: 'V2_VAULT_NEEDS_MIGRATION' },
+      )
+      assert.equal(existsSync(join(v2Root, 'WIKI')), false, '拒收时绝不得创建空 WIKI/')
+      assert.equal(resolveActiveWikiLayout(v2Root).layout, 'v2', '布局必须保持 v2')
+
+      // With initDataRoot: false (--no-init), deploy succeeds without hiding VAULT/
+      const okNoInit = deployAgyPlugin({ scope: 'workspace', workspaceDir: wsV2, dataRoot: v2Root, initDataRoot: false })
+      assert.equal(okNoInit.ok, true)
+      assert.equal(existsSync(join(v2Root, 'WIKI')), false)
+      assert.equal(resolveActiveWikiLayout(v2Root).layout, 'v2')
+
+      // Pre-planted directory junction inside pluginDir (rules/) MUST be rejected
+      const outsideLeaf = join(juncHolder, 'outside-rules')
+      mkdirSync(outsideLeaf, { recursive: true })
+      const leafPluginDir = join(wsV2, '.agents', 'plugins', 'arupa-leaf-test')
+      mkdirSync(leafPluginDir, { recursive: true })
+      if (tryCreateDirJunction(outsideLeaf, join(leafPluginDir, 'rules'))) {
+        assert.throws(
+          () => deployAgyPlugin({ targetDir: leafPluginDir, dataRoot, initDataRoot: false }),
+          { code: 'SYMLINK_REJECTED' },
+        )
+        assert.equal(existsSync(join(outsideLeaf, 'AGENTS.md')), false)
+      }
+    } finally {
+      rmSync(v2Root, { recursive: true, force: true })
+      rmSync(wsV2, { recursive: true, force: true })
+      rmSync(juncHolder, { recursive: true, force: true })
     }
   } finally {
     rmSync(ws, { recursive: true, force: true })
