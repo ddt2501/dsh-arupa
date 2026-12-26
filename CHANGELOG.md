@@ -2,9 +2,11 @@
 
 本文件记录 `dsh-arupa`（V2 旧包名 `dsh-doubao-memory`）的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
-## [3.1.2] - 2026-12-26 · 交互式星空点阵观星台、静默 Hook 注入与剪贴板/术语优化
+## [3.1.2] - 2026-12-26 · 交互式星空点阵观星台、JEPA 胶囊开关、静默 Hook 注入与跨端 UI 基准固化
 
-### 观星台重构、默认静默注入与全端体验打磨（本地待测版）
+### 观星台重构、JEPA 胶囊开关、默认静默注入与全端文档/UI 基准固化
+- **顶部 `JEPA / M3` 实时胶囊开关与跨进程无损回退（`lib/ports/pragmatic-encoder.js`、`lib/ui/runtime-config.js`、`lib/mcp/handlers.js`、`lib/ui/view-model.js`、`lib/ui/dashboard-html.js`、`lib/ui/cli-menu.js`、`bin/arupa*.mjs`）**：持久化 `jepa.enabled`（默认 `true`），未安装时静态显示 `M3`，已安装时提供三端同步开关（Hero 胶囊 / Tab 4 勾选框 / CLI `[6]` `t` 键）与 `initInFlight` 冷启动单飞守卫（`initOnce` 继续强制全树 SHA-256 校验），关闭即免重启旁路 ONNX 无损回退 `M3`。
+- **全平台安装/使用手册与跨端统一 UI 标准参照固化（`docs/INSTALL-GUIDE.md`、`docs/USER-GUIDE.md`、`docs/SPEC-CANONICAL-UI.md`、`docs/ARUPA-2.0-GUIDE.md`、`lib/ui/canonical-contract.js`）**：补齐 V3.1 全平台安装说明与去黑话用户手册，并将现役星炬控制台固化为机读契约 `CANONICAL_UI_CONTRACT` 与标准设计规范 `v1.0`。
 - **默认隐藏对话思维链中的 Hook 注入（`lib/ui/runtime-config.js`、`lib/agy/hooks.js`）**：新增 `diagnostics.showHookInjection` 开关（默认 `false`），在 AGY Desktop / CLI 默认下改用 `ephemeralMessage`（官方契约转换为隐藏系统消息）保持人格与历史记忆正常生效且不破坏聊天沉浸感；在「运行与诊断」及 CLI 菜单 `[3]` 中开启后切回明文 `systemMessage` 便于测试排查。
 - **3D 深空高维球面、可交互暖金恒星内核与低功耗渲染（`lib/ui/dashboard-html.js`、`lib/ui/view-model.js`）**：移除「复制共在手记」，升级为预烘焙 PSF 星点纹理 + 离屏深空银河底图（DPR 上限 `1.75`、低配电脑丝滑运行）、210 颗星云球面/赤道星带粒子与 2 道极细天球经纬环；让中心**暖金恒星内核（`☉ 恒星内核`）**始终清晰透出并支持悬停制动与点击固定（显示 `CORE.md` 一行底色摘要）；性格信标与记忆星改为天文衍射星芒并消除卡通土星环/菱形。
 - **PR #56 对抗审计修复（`lib/ui/view-model.js`、`lib/mcp/handlers.js`、`lib/ui/jepa-installer.js`）**：
