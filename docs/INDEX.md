@@ -53,6 +53,6 @@
 | 目录 | 数量 | 内容 |
 | --- | ---: | --- |
 | `archive/docs/` | 23 文件 | 历代退役设计稿、施工单、V1 兼容参考（3.0-A3 迁入 3 份）、内部研发复盘与阶段交接手记 |
-| `archive/benchmarks/` | 8 脚本 + 1 实证归档集 | V2.2 / V2.3 合成消融实验，以及 V3.0 Pharos（Study II Stage II-2 + Arupa-JEPA E0–E5.2）汇总统计、复现脚本与离线产物 SHA-256 封存清单（索引见 [EXPERIMENTS-LEDGER.md](EXPERIMENTS-LEDGER.md) §6 / §11） |
+| `archive/benchmarks/` | 8 脚本 + 1 实证归档集 | V2.2 / V2.3 合成消融基准脚本，以及 V3.0 Pharos（Study II Stage II-2 + Arupa-JEPA E0–E5.2）汇总统计、复现脚本与离线产物 SHA-256 封存清单（索引见 [EXPERIMENTS-LEDGER.md](EXPERIMENTS-LEDGER.md) §6 / §11） |
 | `archive/legacy-scripts/` | 17 文件 | 自 `RUNTIME/scripts/` 迁出的早期独立手工测试脚本（保留冒烟覆盖，不随生产包发布） |
 | `archive/python-legacy/` | 14 文件 | 最早期 Python 住相 / 末那识原型 |
