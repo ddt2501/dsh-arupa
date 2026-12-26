@@ -19,4 +19,4 @@ A cross-ecosystem, near-zero-context persona and memory engine. Combining a **10
 
 ---
 
-Memory stays exclusively in your `dataRoot` and never ships in the package; the presence layer is never scored. Empirical monograph (ZH): [RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md](RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md) · Guide (ZH): [ARUPA-2.0-GUIDE.md](ARUPA-2.0-GUIDE.md).
+Memory stays exclusively in your `dataRoot` and never ships in the package; the presence layer is never scored. Install guide (ZH): [INSTALL-GUIDE.md](INSTALL-GUIDE.md) · User guide (ZH): [USER-GUIDE.md](USER-GUIDE.md) · Technical guide (ZH): [ARUPA-2.0-GUIDE.md](ARUPA-2.0-GUIDE.md) · Empirical monograph (ZH): [RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md](RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md).

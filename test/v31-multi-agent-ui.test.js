@@ -25,11 +25,13 @@ import {
   DEFAULT_JEPA_MODEL_FILE,
   DEFAULT_JEPA_TOKENIZER_FILE,
   createNoopPragmaticEncoder,
+  createPragmaticEncoderPort,
   createStaticTurnGate,
 } from '../lib/ports/core.js'
 import { createArupaMcpCore } from '../lib/mcp/index.js'
-import { arupaTurnStep } from '../lib/agy/index.js'
+import { arupaTurnStep, resolveAgyTurnGate } from '../lib/agy/index.js'
 import {
+  CANONICAL_UI_CONTRACT,
   DASHBOARD_MIME_TYPE,
   DASHBOARD_RESOURCE_URI,
   MENU_ITEMS,
@@ -151,6 +153,33 @@ test('U1: MCP App 注册（ui:// 资源、aux_pane/global 入口、app-only 动�
     assert.ok(html.includes('starfield-canvas') && html.includes("'canvas'"), 'UI HTML 必须包含交互式星空点阵 canvas')
     assert.ok(html.includes('恒星内核'), '3D 星图必须包含可交互暖金恒星内核目标')
     assert.ok(html.includes('人格档案'), 'Tab 3 必须已重命名为「人格档案」')
+    assert.ok(html.includes('hero-pill-toggle') && html.includes('pill-switch') && html.includes("'M3'"), 'Hero 必须包含 JEPA 胶囊开关与未安装 M3 静态徽章')
+    assert.ok(existsSync(join(PACKAGE_ROOT, CANONICAL_UI_CONTRACT.specDocPath)), 'CANONICAL_UI_CONTRACT.specDocPath 必须指向真实规范文档')
+    assert.equal(CANONICAL_UI_CONTRACT.cliMenuCount, MENU_ITEMS.length, 'CLI 菜单项数必须与规范契约一致')
+    for (const tab of CANONICAL_UI_CONTRACT.tabs) {
+      assert.ok(html.includes(`'${tab.id}'`) && html.includes(`'${tab.label}'`), `HTML 缺少规范页签: ${tab.id}/${tab.label}`)
+    }
+    for (const actLabel of CANONICAL_UI_CONTRACT.observatory.primaryActions) {
+      assert.ok(html.includes(actLabel), `HTML 缺少规范观星按钮: ${actLabel}`)
+    }
+    for (const layerKind of CANONICAL_UI_CONTRACT.observatory.starLayers) {
+      assert.ok(html.includes(`kind: '${layerKind}'`), `HTML 缺少规范天体图层: ${layerKind}`)
+    }
+    for (const band of CANONICAL_UI_CONTRACT.factTemperatureBands) {
+      assert.ok(html.includes(`'${band}'`), `HTML 缺少规范事实温度档: ${band}`)
+    }
+    // PR #57 P1-1 / P2-1 / P2-2 doc & runtime parity guardrails
+    assert.equal(resolveAgyTurnGate({}).role, 'owner')
+    assert.equal(resolveAgyTurnGate({}).valid, true)
+    assert.equal(resolveAgyTurnGate({ ARUPA_TURN_ROLE: '' }).valid, false)
+    const installDoc = readFileSync(join(PACKAGE_ROOT, 'docs', 'INSTALL-GUIDE.md'), 'utf8')
+    assert.ok(installDoc.includes('"layout": "v3"'), 'INSTALL-GUIDE 健康示例 layout 必须为 v3')
+    assert.ok(!installDoc.includes('v3-wiki'), 'INSTALL-GUIDE 不得残留不存在的 v3-wiki')
+    assert.ok(!installDoc.includes('缺失值'), 'INSTALL-GUIDE 不得将未设置 ARUPA_TURN_ROLE 误写为 fail-closed')
+    assert.ok(installDoc.includes('未设置') && installDoc.includes('必须显式'), 'INSTALL-GUIDE 必须明确未设置=owner 与多 Bot 必须显式设置')
+    const userDoc = readFileSync(join(PACKAGE_ROOT, 'docs', 'USER-GUIDE.md'), 'utf8')
+    assert.ok(userDoc.includes('5 档') && userDoc.includes('全部有效'), 'USER-GUIDE 必须与代码 5 个事实温度档一致')
+    assert.ok(!userDoc.includes('编辑保存'), 'USER-GUIDE 不得承诺不存在的 CORE.md 在线编辑保存能力')
     assert.ok(!html.includes(root), 'UI HTML 模板不得泄漏宿主机路径')
 
     const dashCall = await core.callTool('arupa_dashboard', { section: 'overview' })
@@ -163,6 +192,9 @@ test('U1: MCP App 注册（ui:// 资源、aux_pane/global 入口、app-only 动�
     assert.equal('psi' in dashCall.structuredContent.view.observatory.obsession, false, 'obsession 不得暴露数值 psi')
     assert.equal(dashCall.structuredContent.view.whitebox.wiki.docCount, 3)
     assert.equal(dashCall.structuredContent.view.persona.config.diagnostics.showHookInjection, false, 'showHookInjection 默认必须关闭')
+    assert.equal(dashCall.structuredContent.view.persona.config.jepa.enabled, true, 'jepa.enabled 默认必须开启')
+    assert.equal(dashCall.structuredContent.view.header.jepa.installed, false, '未安装/noop 编码器必须报告 installed: false')
+    assert.equal(dashCall.structuredContent.view.header.jepa.mode, 'm3-fallback')
     core.dispose()
 
     const localHtml = renderDashboardHtml({ localMode: true })
@@ -337,6 +369,103 @@ test('U2: arupa_ui_action 全生命周期、TurnGate 隔离、手写保护、设
     assert.equal(stepOff.suffix, '')
     writeRuntimeUiConfig(paths, { latent: { mode: 'active' } })
     core.dispose()
+
+    // JEPA live capsule toggle: installed -> ON reranks via ONNX, OFF skips session & falls back to M3, ON recovers immediately
+    const jepaRoot = makeTempDir('arupa-u2-jepa-')
+    try {
+      const jp = seedRoot(jepaRoot)
+      const jStore = openMemoryStore(jp.memoryDb)
+      jStore.insert({
+        subject: '用户',
+        predicate: '备用相机',
+        object: '富士 X100V',
+        type: 'fact',
+        quote: '备用相机是富士 X100V',
+        source_ref: 'session:u2-jepa',
+        confidence: 0.55,
+      })
+      jStore.close()
+      let runCalls = 0
+      const liveEnc = createPragmaticEncoderPort({
+        sessionFactory: async () => ({
+          run: async (feeds) => {
+            runCalls++
+            const t = String(feeds?.text ?? '')
+            if (t.includes('相机') && !t.includes('FM2') && !t.includes('X100V')) return { z_pred: { data: new Float32Array([1, 0]) } }
+            if (t.includes('X100V')) return { z_pred: { data: new Float32Array([1, 0]) } }
+            return { z_pred: { data: new Float32Array([0, 1]) } }
+          },
+        }),
+      })
+      const jCore = createArupaMcpCore({
+        paths: jp,
+        turnGate: createStaticTurnGate({ role: 'owner', source: 'test' }),
+        pragmaticEncoder: liveEnc,
+      })
+      const hOn = await jCore.callTool('arupa_health', {})
+      assert.equal(hOn.structuredContent.jepa.installed, true)
+      assert.equal(hOn.structuredContent.jepa.enabled, true)
+      assert.equal(hOn.structuredContent.jepa.mode, 'jepa-onnx')
+      const rOn = await jCore.callTool('recall_memory', { query: '相机' })
+      assert.ok(rOn.structuredContent.items.length >= 2)
+      assert.equal(rOn.structuredContent.items[0].object, '富士 X100V')
+      assert.ok(runCalls > 0)
+
+      const offRes = await jCore.callTool('arupa_ui_action', { action: 'save_settings', settings: { jepa: { enabled: false } } })
+      assert.ok(!offRes.isError)
+      assert.equal(offRes.structuredContent.jepa.installed, true)
+      assert.equal(offRes.structuredContent.jepa.enabled, false)
+      assert.equal(offRes.structuredContent.jepa.mode, 'm3-fallback')
+      const hOff = await jCore.callTool('arupa_health', {})
+      assert.equal(hOff.structuredContent.jepa.installed, true)
+      assert.equal(hOff.structuredContent.jepa.enabled, false)
+      assert.equal(hOff.structuredContent.jepa.mode, 'm3-fallback')
+      const callsBeforeOff = runCalls
+      const rOff = await jCore.callTool('recall_memory', { query: '相机' })
+      assert.ok(!rOff.isError)
+      assert.equal(runCalls, callsBeforeOff, '关闭 JEPA 后 recall_memory 不得再调用 ONNX 推理')
+
+      const onAgain = await jCore.callTool('arupa_ui_action', { action: 'save_settings', settings: { jepa: { enabled: true } } })
+      assert.ok(!onAgain.isError)
+      assert.equal(onAgain.structuredContent.jepa.installed, true)
+      assert.equal(onAgain.structuredContent.jepa.enabled, true)
+      assert.equal(onAgain.structuredContent.jepa.mode, 'jepa-onnx')
+      const rRecovered = await jCore.callTool('recall_memory', { query: '相机' })
+      assert.equal(rRecovered.structuredContent.items[0].object, '富士 X100V')
+      assert.ok(runCalls > callsBeforeOff, '重新开启 JEPA 后必须立即恢复 ONNX 推理重排')
+
+      // External cross-process config write (bypassing save_settings) MUST take effect on existing jCore immediately
+      writeRuntimeUiConfig(jp, { jepa: { enabled: false } })
+      const callsBeforeExtOff = runCalls
+      const hExtOff = await jCore.callTool('arupa_health', {})
+      assert.equal(hExtOff.structuredContent.jepa.installed, true)
+      assert.equal(hExtOff.structuredContent.jepa.enabled, false)
+      assert.equal(hExtOff.structuredContent.jepa.mode, 'm3-fallback')
+      const rExtOff = await jCore.callTool('recall_memory', { query: '相机' })
+      assert.ok(!rExtOff.isError)
+      assert.equal(runCalls, callsBeforeExtOff, '外部进程写入 jepa.enabled=false 后不得再触发 ONNX 推理')
+      jCore.dispose()
+
+      // P1 regression: concurrent setEnabled(true) during in-flight cold-start initOnce MUST NOT spawn duplicate sessions
+      let factoryCalls = 0
+      const raceEnc = createPragmaticEncoderPort({
+        sessionFactory: async () => {
+          factoryCalls++
+          await new Promise((r) => setTimeout(r, 30))
+          return { run: async () => ({ z_pred: { data: new Float32Array([1, 0]) } }) }
+        },
+      })
+      const p1 = raceEnc.ready()
+      raceEnc.setEnabled(true)
+      const p2 = raceEnc.ready()
+      const [ok1, ok2] = await Promise.all([p1, p2])
+      assert.equal(ok1, true)
+      assert.equal(ok2, true)
+      assert.equal(factoryCalls, 1, '冷启动初始化期间并发 setEnabled(true) 严禁创建第二个 ONNX 会话')
+      raceEnc.dispose()
+    } finally {
+      rmSync(jepaRoot, { recursive: true, force: true })
+    }
 
     // Fresh root allows genesis_persona cleanly and marks files generated-by
     const cleanPaths = resolvePaths({ dataRoot: cleanRoot })
@@ -518,9 +647,9 @@ test('U4: CLI 交互菜单纯状态机导航/切换与非 TTY 零阻塞直出', 
       obsession: { active: false, phaseLabel: '当前无特殊起念' },
       manas: [],
     },
-    persona: { corePreview: '# CORE\n', config: { latent: { mode: 'active', associativePriming: true }, diagnostics: { showHookInjection: false } } },
+    persona: { corePreview: '# CORE\n', config: { latent: { mode: 'active', associativePriming: true }, diagnostics: { showHookInjection: false }, jepa: { enabled: true } } },
     whitebox: { wiki: { docs: [] }, facts: { counts: {}, items: [] } },
-    runtime: { jepa: { mode: 'jepa-onnx', ready: true }, migration: { alreadyV3: true } },
+    runtime: { jepa: { installed: true, enabled: true, mode: 'jepa-onnx', ready: true }, migration: { alreadyV3: true } },
   })
   const home = renderCliMenuFrame(st)
   assert.ok(home.includes('无相 · Arupa'))
@@ -547,6 +676,23 @@ test('U4: CLI 交互菜单纯状态机导航/切换与非 TTY 零阻塞直出', 
   assert.deepEqual(toggleDiag.effect, { type: 'save_settings', patch: { diagnostics: { showHookInjection: true } } })
   const settingsFrame = renderCliMenuFrame(sDiag)
   assert.ok(settingsFrame.includes('诊断：思维链显示人格与历史片段注入'))
+  const enterJepa = stepCliMenuKey(st, { str: '6' })
+  assert.equal(enterJepa.state.screen, 'jepa')
+  const jepaFrameOn = renderCliMenuFrame(enterJepa.state)
+  assert.ok(jepaFrameOn.includes('切换 JEPA 开关'))
+  const toggleJepaOff = stepCliMenuKey(enterJepa.state, { str: 't' })
+  assert.deepEqual(toggleJepaOff.effect, { type: 'save_settings', patch: { jepa: { enabled: false } } })
+  const uninstalledState = {
+    ...enterJepa.state,
+    view: {
+      ...enterJepa.state.view,
+      header: { ...enterJepa.state.view.header, jepa: { installed: false, enabled: false, mode: 'm3-fallback' } },
+      runtime: { ...enterJepa.state.view.runtime, jepa: { installed: false, enabled: false, mode: 'm3-fallback', ready: false } },
+    },
+  }
+  assert.equal(stepCliMenuKey(uninstalledState, { str: 't' }).effect, null, '未安装 JEPA 时按 t 不得触发开关')
+  assert.ok(!renderCliMenuFrame(uninstalledState).includes('切换 JEPA 开关'))
+  assert.ok(renderCliMenuFrame(uninstalledState).includes('M3（未安装 JEPA 运行包）'))
   const back = stepCliMenuKey(toggleMode.state, { str: 'b' }).state
   assert.equal(back.screen, 'home')
   assert.equal(stepCliMenuKey(back, { str: 'q' }).state.shouldQuit, true)

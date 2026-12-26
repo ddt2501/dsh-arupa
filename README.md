@@ -11,6 +11,8 @@
 
 ## 安装与多生态接入
 
+> **完整图文步骤与日常使用**：[全平台安装与接入说明](docs/INSTALL-GUIDE.md) · [用户使用说明（3D 星图 / 记忆库 / 诊断开关）](docs/USER-GUIDE.md) · [升级清单](docs/UPDATE.md)
+
 ### 1. DSH 插件端（Desktop / Web 通用）
 
 复制给你的 Agent（推荐）：
@@ -97,8 +99,9 @@ node RUNTIME/scripts/check-update.mjs --json  # 通用只读更新检查
 ## 文档
 
 - **文档总目录**：[docs/INDEX.md](docs/INDEX.md)
+- **V3.1 安装与使用指南**：[全平台安装与接入说明](docs/INSTALL-GUIDE.md) · [用户使用说明（星炬 / Pharos）](docs/USER-GUIDE.md) · [跨端统一 UI 标准规范](docs/SPEC-CANONICAL-UI.md)
 - **设计哲学（涂抹书写版）**：[PHILOSOPHY.md](PHILOSOPHY.md)（[English](PHILOSOPHY.en.md)）
-- **V3.0 总手册（星炬 / Pharos）**：[docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md)
+- **V3.1 架构与技术总手册（星炬 / Pharos）**：[docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md)
 - **V3.0 实证基石专论 & 架构蓝图**：[实证基石专论](docs/RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md) · [论文一（独立复现校准版）](docs/RESEARCH-V3.0-PAPER1-EMPIRICAL-VALIDATION.md) · [架构蓝图](docs/PLAN-V3.0-PHAROS-ARCHITECTURE.md) · [先行研究](docs/RESEARCH-V3.0-PHAROS-PRELIMINARY.md) · [哲学与数学深研](docs/RESEARCH-V3.0-PHILOSOPHY-AND-MATH.md)
 - **演化编年史与实验总账**：[编年史](docs/CHRONICLE.md) · [实验总账与负结果墓碑](docs/EXPERIMENTS-LEDGER.md)
 - **历史学术报告**：[V2.3 脉冲星研究报告](docs/RESEARCH-V2.3-PULSAR.md)

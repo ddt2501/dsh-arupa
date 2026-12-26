@@ -26,7 +26,8 @@ import {
 } from '../lib/mcp/index.js'
 import { createStaticTurnGate, createPragmaticEncoderPort, TURN_GATE_ROLES } from '../lib/ports/core.js'
 import { resolveAgyDataRoot, resolveAgyTurnGate } from '../lib/agy/index.js'
-import { expandHomePath } from '../lib/paths.js'
+import { expandHomePath, resolvePaths } from '../lib/paths.js'
+import { readRuntimeUiConfig } from '../lib/ui/index.js'
 
 const BOOL_FLAGS = new Set(['stdio', 'http', 'no-jepa', 'help'])
 const VALUE_FLAGS = new Set(['data-root', 'host', 'port', 'role', 'jepa-dir', 'token-env', 'token-file', 'assistant', 'user'])
@@ -197,9 +198,19 @@ try {
   const resolvedDataRoot = values['data-root']
     ? expandHomePath(values['data-root'])
     : (process.env.ARUPA_DATA_ROOT ? resolveAgyDataRoot({}, process.env) : undefined)
+  const pathsForRoot = resolvePaths({ dataRoot: resolvedDataRoot, assistantName: values.assistant })
   const pragmaticEncoder = createPragmaticEncoderPort({
     enabled: !flags.has('no-jepa'),
     ...(values['jepa-dir'] ? { runtimeDir: expandHomePath(values['jepa-dir']) } : {}),
+    ...(flags.has('no-jepa') ? {} : {
+      isEnabled: () => {
+        try {
+          return readRuntimeUiConfig(pathsForRoot, { userName: values.user, assistantName: values.assistant }).jepa.enabled !== false
+        } catch {
+          return false
+        }
+      },
+    }),
   })
   const core = createArupaMcpCore({
     dataRoot: resolvedDataRoot,
