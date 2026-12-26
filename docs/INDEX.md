@@ -21,6 +21,7 @@
 | --- | --- | --- |
 | [INSTALL-GUIDE.md](INSTALL-GUIDE.md) | **现役安装指南（V3.1）** | 全平台安装与接入说明：AGY Desktop/CLI、通用 MCP（Stdio/HTTP）、DSH、JEPA 一键校验安装、V2→V3 零损迁移与 FAQ |
 | [USER-GUIDE.md](USER-GUIDE.md) | **现役用户手册（V3.1）** | 面向普通用户的直白使用说明：3D 潜态星图与暖金核、一键坍缩 vs 起念、白盒记忆库、人格档案、思维链静音开关与 CLI 交互菜单 |
+| [SPEC-CANONICAL-UI.md](SPEC-CANONICAL-UI.md) | **UI 唯一设计基准（v1.0）** | 跨端统一 UI 标准设计参照规范：固化 AGY 星炬控制台（Hero 双胶囊 + 3D 星图 + 4 页签 + 10 动作 + 宿主扩展插槽）作为 DSH 与未来新宿主的唯一视觉/交互真相源 |
 | [PLAN-V3.0-PHAROS-ARCHITECTURE.md](PLAN-V3.0-PHAROS-ARCHITECTURE.md) | **现役蓝图（Locked Spec v1.5）** | 单包多入口（`.` / `./client` / `./core` / `./mcp` + `bin/`）、纯 JS 依赖进包、零外部依赖 MCP、七条不变量（含 `K_110` 减法与默认开启 JEPA 无损降级）、6 端口契约（含 `PragmaticEncoderPort`）、1 核 3 域零损迁移、AGY 桌面端/CLI 双端统一部署与 A1–D 实施路线 |
 | [RESEARCH-V3.0-PHAROS-PRELIMINARY.md](RESEARCH-V3.0-PHAROS-PRELIMINARY.md) | **现役研究（v1.2）** | 3.0 开工前先行研究：工程深化、真轨迹实验法、字节 OpenViking 等竞品对照、AGY 原生插件 6 大硬坑与 MCP 生态对齐 |
 | [RESEARCH-V3.0-PHILOSOPHY-AND-MATH.md](RESEARCH-V3.0-PHILOSOPHY-AND-MATH.md) | **深度研究（v1.2）** | 哲学四处深化与数学内核六处实证优化（含 `manifold.js` P0 Predict–Update 缺陷解剖、Karcher 均值、FPE 连续时间与拒绝过度数学化边界） |

@@ -99,7 +99,7 @@ node RUNTIME/scripts/check-update.mjs --json  # 通用只读更新检查
 ## 文档
 
 - **文档总目录**：[docs/INDEX.md](docs/INDEX.md)
-- **V3.1 安装与使用指南**：[全平台安装与接入说明](docs/INSTALL-GUIDE.md) · [用户使用说明（星炬 / Pharos）](docs/USER-GUIDE.md)
+- **V3.1 安装与使用指南**：[全平台安装与接入说明](docs/INSTALL-GUIDE.md) · [用户使用说明（星炬 / Pharos）](docs/USER-GUIDE.md) · [跨端统一 UI 标准规范](docs/SPEC-CANONICAL-UI.md)
 - **设计哲学（涂抹书写版）**：[PHILOSOPHY.md](PHILOSOPHY.md)（[English](PHILOSOPHY.en.md)）
 - **V3.1 架构与技术总手册（星炬 / Pharos）**：[docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md)
 - **V3.0 实证基石专论 & 架构蓝图**：[实证基石专论](docs/RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md) · [论文一（独立复现校准版）](docs/RESEARCH-V3.0-PAPER1-EMPIRICAL-VALIDATION.md) · [架构蓝图](docs/PLAN-V3.0-PHAROS-ARCHITECTURE.md) · [先行研究](docs/RESEARCH-V3.0-PHAROS-PRELIMINARY.md) · [哲学与数学深研](docs/RESEARCH-V3.0-PHILOSOPHY-AND-MATH.md)

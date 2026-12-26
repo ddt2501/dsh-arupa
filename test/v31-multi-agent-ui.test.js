@@ -31,6 +31,7 @@ import {
 import { createArupaMcpCore } from '../lib/mcp/index.js'
 import { arupaTurnStep } from '../lib/agy/index.js'
 import {
+  CANONICAL_UI_CONTRACT,
   DASHBOARD_MIME_TYPE,
   DASHBOARD_RESOURCE_URI,
   MENU_ITEMS,
@@ -153,6 +154,20 @@ test('U1: MCP App 注册（ui:// 资源、aux_pane/global 入口、app-only 动�
     assert.ok(html.includes('恒星内核'), '3D 星图必须包含可交互暖金恒星内核目标')
     assert.ok(html.includes('人格档案'), 'Tab 3 必须已重命名为「人格档案」')
     assert.ok(html.includes('hero-pill-toggle') && html.includes('pill-switch') && html.includes("'M3'"), 'Hero 必须包含 JEPA 胶囊开关与未安装 M3 静态徽章')
+    assert.ok(existsSync(join(PACKAGE_ROOT, CANONICAL_UI_CONTRACT.specDocPath)), 'CANONICAL_UI_CONTRACT.specDocPath 必须指向真实规范文档')
+    assert.equal(CANONICAL_UI_CONTRACT.cliMenuCount, MENU_ITEMS.length, 'CLI 菜单项数必须与规范契约一致')
+    for (const tab of CANONICAL_UI_CONTRACT.tabs) {
+      assert.ok(html.includes(`'${tab.id}'`) && html.includes(`'${tab.label}'`), `HTML 缺少规范页签: ${tab.id}/${tab.label}`)
+    }
+    for (const actLabel of CANONICAL_UI_CONTRACT.observatory.primaryActions) {
+      assert.ok(html.includes(actLabel), `HTML 缺少规范观星按钮: ${actLabel}`)
+    }
+    for (const layerKind of CANONICAL_UI_CONTRACT.observatory.starLayers) {
+      assert.ok(html.includes(`kind: '${layerKind}'`), `HTML 缺少规范天体图层: ${layerKind}`)
+    }
+    for (const band of CANONICAL_UI_CONTRACT.factTemperatureBands) {
+      assert.ok(html.includes(`'${band}'`), `HTML 缺少规范事实温度档: ${band}`)
+    }
     assert.ok(!html.includes(root), 'UI HTML 模板不得泄漏宿主机路径')
 
     const dashCall = await core.callTool('arupa_dashboard', { section: 'overview' })

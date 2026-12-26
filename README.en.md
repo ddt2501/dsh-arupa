@@ -99,7 +99,7 @@ Full architecture, migration guide & rollback notes → [`docs/ARUPA-2.0-GUIDE.m
 ## Documentation
 
 - **Documentation Index**: [docs/INDEX.md](docs/INDEX.md) (ZH)
-- **V3.1 Install & User Guides (ZH)**: [Install Guide](docs/INSTALL-GUIDE.md) · [User Guide (Pharos)](docs/USER-GUIDE.md)
+- **V3.1 Install & User Guides (ZH)**: [Install Guide](docs/INSTALL-GUIDE.md) · [User Guide (Pharos)](docs/USER-GUIDE.md) · [Canonical UI Spec](docs/SPEC-CANONICAL-UI.md)
 - **Philosophy (Palimpsest / *sous rature*)**: [PHILOSOPHY.en.md](PHILOSOPHY.en.md) ([中文](PHILOSOPHY.md))
 - **V3.1 Architecture & Technical Guide (Pharos, ZH)**: [docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md)
 - **V3.0 Empirical Monograph & Architecture (ZH)**: [Empirical Foundations](docs/RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md) · [Paper I (Calibrated)](docs/RESEARCH-V3.0-PAPER1-EMPIRICAL-VALIDATION.md) · [Architecture Spec](docs/PLAN-V3.0-PHAROS-ARCHITECTURE.md) · [Preliminary Research](docs/RESEARCH-V3.0-PHAROS-PRELIMINARY.md) · [Philosophy & Math Deep Dive](docs/RESEARCH-V3.0-PHILOSOPHY-AND-MATH.md)
