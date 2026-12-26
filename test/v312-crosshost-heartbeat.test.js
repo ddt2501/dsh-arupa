@@ -19,7 +19,7 @@ import { openMemoryStore } from '../lib/memory/core.js'
 import { createStaticTurnGate } from '../lib/ports/core.js'
 import { arupaTurnStep, deployAgyPlugin, handlePreInvocation, handleStop } from '../lib/agy/index.js'
 import { createArupaMcpCore } from '../lib/mcp/index.js'
-import { buildDashboardViewModel, writeRuntimeUiConfig } from '../lib/ui/index.js'
+import { buildDashboardViewModel, inspectRuntimeUiConfig, writeRuntimeUiConfig } from '../lib/ui/index.js'
 import { apply as applyDshPlugin } from '../lib/index.js'
 import {
   HEARTBEAT_TURN_MARKER,
@@ -609,6 +609,231 @@ test('H6：PR #60 审计回归（P1-1 严格 triggerId+提交闸门 / P1-2 手�
     try { rc2 = sAfter2.get(factId).recall_count } finally { sAfter2.close() }
     assert.equal(rc2, 2, 'proactive.json 丢失/重置后 1 小时重试不得二次折半 recall_count')
     assert.equal(readProactiveState(decayPaths).crossHost.lastDecayAtMs, appId * 60_000, '应从 memory.db PRAGMA application_id 自愈回填 lastDecayAtMs')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('H7：PR #60 Round 2 回归（旧版 arupa-ui-config.json 缺字段升级不误开 DSH 已关搭讪/执念 + decayBatch 后置异常隔离防双倍折半）', () => {
+  const { root, paths } = mkTempRoot('arupa-h7-')
+  try {
+    // ── P1-1: Legacy PR #57/#58 arupa-ui-config.json upgrade without proactive/obsessionEnabled ──
+    const dshRoot = join(root, 'dsh-legacy')
+    const dshPaths = resolvePaths({ dataRoot: dshRoot })
+    mkdirSync(dshPaths.state, { recursive: true })
+    mkdirSync(dshPaths.identity, { recursive: true })
+    mkdirSync(join(dshPaths.wiki, '01-SELF'), { recursive: true })
+    writeFileSync(dshPaths.coreMd, '# Core\n直说。\n', 'utf8')
+    const legacyRaw = JSON.stringify({
+      version: 1,
+      latent: { mode: 'active', associativePriming: false },
+      diagnostics: { showHookInjection: true },
+      jepa: { enabled: true },
+    }, null, 2)
+    const uiCfgPath = join(dshPaths.state, 'arupa-ui-config.json')
+    writeFileSync(uiCfgPath, `${legacyRaw}\n`, 'utf8')
+
+    const inspectedBefore = inspectRuntimeUiConfig(dshPaths)
+    assert.equal(inspectedBefore.exists, true)
+    assert.equal(inspectedBefore.hasJepaEnabled, true)
+    assert.equal(inspectedBefore.hasProactiveEnabled, false)
+    assert.equal(inspectedBefore.hasObsessionEnabled, false)
+
+    const dshCfg = {
+      dataRoot: dshRoot,
+      stateDir: dshPaths.state,
+      proactive: { enabled: false, paused: false, impulseEngine: 'active', obsession: { enabled: false } },
+      factMemory: { enabled: false },
+      memory: { enabled: false },
+      phases: { enabled: false },
+      latent: { mode: 'active' },
+      jepa: { enabled: true },
+    }
+    const makeHost = () => {
+      const disposers = []
+      let proactiveInjectCount = 0
+      const fakeCtx = {
+        effect: (fn) => {
+          const d = fn?.()
+          if (typeof d === 'function') disposers.push(d)
+        },
+        on: () => () => {},
+        inject: (deps, fn) => {
+          const arr = Array.isArray(deps) ? deps : []
+          if (arr.includes('agents') && arr.includes('llm') && String(fn).includes('mountProactive')) {
+            proactiveInjectCount++
+            fn({
+              effect: () => () => {},
+              on: () => () => {},
+              agents: { roots: () => [] },
+              llm: { stream: async function* () {} },
+              get: () => null,
+              tools: { register: () => () => {} },
+            })
+          }
+        },
+        get: () => null,
+      }
+      return {
+        fakeCtx,
+        getProactiveInjectCount: () => proactiveInjectCount,
+        dispose: () => {
+          for (const d of disposers) { try { d() } catch { /* ignore */ } }
+        },
+      }
+    }
+
+    // First mount passive (lockless) DSH instance if a distinct live parent PID is available
+    const ownerFile = join(dshPaths.state, 'plugin.owner.json')
+    if (process.ppid > 0 && process.ppid !== process.pid) {
+      writeFileSync(ownerFile, JSON.stringify({
+        pid: process.ppid,
+        nonce: 'other-live-holder',
+        startedAt: new Date().toISOString(),
+        heartbeat: new Date().toISOString(),
+        host: process.platform,
+      }), 'utf8')
+      const passiveHost = makeHost()
+      applyDshPlugin(passiveHost.fakeCtx, dshCfg)
+      try {
+        assert.equal(passiveHost.getProactiveInjectCount(), 0, '只读/无锁实例遇旧共享配置缺字段时也不得误挂 native proactive')
+        assert.equal(existsSync(join(dshPaths.state, 'latent-obsession.json')), false, '只读/无锁实例不得孵化 latent-obsession.json')
+        assert.equal(readFileSync(uiCfgPath, 'utf8'), `${legacyRaw}\n`, '只读/无锁实例不得改写共享配置文件')
+      } finally {
+        passiveHost.dispose()
+        rmSync(ownerFile, { force: true })
+      }
+    }
+
+    // Mount active (lock-owning) DSH instance -> migrates missing fields without re-enabling disabled proactive/obsession
+    const activeHost = makeHost()
+    applyDshPlugin(activeHost.fakeCtx, dshCfg)
+    try {
+      assert.equal(activeHost.getProactiveInjectCount(), 0, '升级后旧共享配置缺字段不得误开 DSH 已关闭的 proactive')
+      assert.equal(existsSync(join(dshPaths.state, 'latent-obsession.json')), false, '升级后旧共享配置缺字段不得误开 DSH 已关闭的 obsession')
+      const migrated = JSON.parse(readFileSync(uiCfgPath, 'utf8'))
+      assert.equal(migrated.proactive.enabled, false, '应回填 DSH 的 proactive.enabled=false')
+      assert.equal(migrated.latent.obsessionEnabled, false, '应回填 DSH 的 obsessionEnabled=false')
+      assert.equal(migrated.jepa.enabled, true, '必须保留原有 jepa.enabled=true')
+      assert.equal(migrated.latent.associativePriming, false, '必须保留原有 latent.associativePriming=false')
+      assert.equal(migrated.diagnostics.showHookInjection, true, '必须保留原有 diagnostics.showHookInjection=true')
+    } finally {
+      activeHost.dispose()
+    }
+
+    // ── P2-1: post-decayBatch failures (PRAGMA / FTS / count) must NOT trigger double-decay ──
+    const tDecay = Date.parse('2026-12-20T12:00:00Z')
+    const decayRoot = join(root, 'decay-post-fault')
+    const decayPaths = resolvePaths({ dataRoot: decayRoot })
+    mkdirSync(decayPaths.memoryDir, { recursive: true })
+    mkdirSync(decayPaths.state, { recursive: true })
+    const ds1 = openMemoryStore(decayPaths.memoryDb)
+    let factId1
+    try {
+      factId1 = ds1.insert({
+        subject: '用户',
+        predicate: '习惯',
+        object: '早起喝温水',
+        type: 'preference',
+        importance: 0.7,
+        quote: '我早起喝温水',
+        source_ref: 'conv:h7',
+        created_at: new Date(tDecay).toISOString(),
+      })
+      for (let i = 0; i < 4; i++) ds1.reinforceById(factId1, tDecay)
+    } finally {
+      ds1.close()
+    }
+    const res1 = runPeriodicMemoryDecay(decayPaths, {
+      nowMs: tDecay,
+      openStore: (dbPath) => {
+        const real = openMemoryStore(dbPath)
+        return {
+          ...real,
+          db: {
+            ...real.db,
+            exec: () => { throw new Error('simulated-pragma-busy') },
+            prepare: () => { throw new Error('simulated-fts-err') },
+          },
+          count: () => { throw new Error('simulated-count-err') },
+          close: () => real.close(),
+        }
+      },
+    })
+    assert.equal(res1.ran, true)
+    assert.equal(res1.dbStampFailed, true)
+    assert.equal(res1.countFailed, true)
+    assert.equal(readProactiveState(decayPaths).crossHost.lastDecayAtMs, tDecay)
+
+    const res2 = runPeriodicMemoryDecay(decayPaths, { nowMs: tDecay + 3_600_000 })
+    assert.equal(res2.ran, false)
+    assert.equal(res2.reason, 'not-due')
+    const sCheck1 = openMemoryStore(decayPaths.memoryDb, { readonly: true })
+    try {
+      assert.equal(sCheck1.get(factId1).recall_count, 2, '后置 PRAGMA/FTS/count 异常不得导致二次折半')
+      assert.equal(Number(sCheck1.db.prepare('PRAGMA application_id').get()?.application_id ?? 0), Math.floor(tDecay / 60_000), '重试时应自愈回填 PRAGMA application_id')
+    } finally {
+      sCheck1.close()
+    }
+
+    // Simultaneous failure of BOTH PRAGMA application_id AND writeProactiveState -> in-process guard prevents double-decay and self-heals both
+    const bothRoot = join(root, 'decay-both-fault')
+    const bothPaths = resolvePaths({ dataRoot: bothRoot })
+    mkdirSync(bothPaths.memoryDir, { recursive: true })
+    mkdirSync(bothPaths.state, { recursive: true })
+    const ds2 = openMemoryStore(bothPaths.memoryDb)
+    let factId2
+    try {
+      factId2 = ds2.insert({
+        subject: '用户',
+        predicate: '偏好',
+        object: '安静写作',
+        type: 'preference',
+        importance: 0.7,
+        quote: '我喜欢安静写作',
+        source_ref: 'conv:h7b',
+        created_at: new Date(tDecay).toISOString(),
+      })
+      for (let i = 0; i < 4; i++) ds2.reinforceById(factId2, tDecay)
+    } finally {
+      ds2.close()
+    }
+    const proactiveObstacle = join(bothPaths.state, 'proactive.json')
+    const resBoth = runPeriodicMemoryDecay(bothPaths, {
+      nowMs: tDecay,
+      openStore: (dbPath) => {
+        const real = openMemoryStore(dbPath)
+        return {
+          ...real,
+          decayBatch: (ts) => {
+            const n = real.decayBatch(ts)
+            mkdirSync(proactiveObstacle, { recursive: true })
+            return n
+          },
+          db: {
+            ...real.db,
+            exec: () => { throw new Error('simulated-pragma-busy') },
+          },
+          close: () => real.close(),
+        }
+      },
+    })
+    assert.equal(resBoth.ran, true)
+    assert.equal(resBoth.dbStampFailed, true)
+    assert.equal(resBoth.statePersistFailed, true)
+    rmSync(proactiveObstacle, { recursive: true, force: true })
+
+    const resHeal = runPeriodicMemoryDecay(bothPaths, { nowMs: tDecay + 60_000 })
+    assert.equal(resHeal.ran, false)
+    assert.equal(resHeal.reason, 'not-due')
+    assert.equal(readProactiveState(bothPaths).crossHost.lastDecayAtMs, tDecay, '重试时应自愈回填 proactive.json')
+    const sCheck2 = openMemoryStore(bothPaths.memoryDb, { readonly: true })
+    try {
+      assert.equal(sCheck2.get(factId2).recall_count, 2, '双写失败后进程内游标仍须阻止二次折半')
+      assert.equal(Number(sCheck2.db.prepare('PRAGMA application_id').get()?.application_id ?? 0), Math.floor(tDecay / 60_000), '重试时应自愈回填 memory.db PRAGMA application_id')
+    } finally {
+      sCheck2.close()
+    }
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
