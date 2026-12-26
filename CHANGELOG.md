@@ -5,6 +5,7 @@
 ## [3.1.2] - 2026-12-26 · 交互式星空点阵观星台、JEPA 胶囊开关、静默 Hook 注入与跨端 UI 基准固化
 
 ### 观星台重构、JEPA 胶囊开关、默认静默注入与全端文档/UI 基准固化
+- **DSH 前端统一对齐 Canonical UI Spec v1.0（`lib/client.js`、`lib/index.js`、`lib/config.js`、`lib/memory/tools.js`、`lib/memory/export.js`）**：将 DSH Cordis React 设置页统一到星炬 Hero 双胶囊（含四态 `JEPA / M3` 胶囊开关与实时回退）、3D 深空 PSF 高维潜态星图 `<canvas>`（含可交互暖金恒星内核、6 颗姿态信标、外轨记忆星、360° 拖拽、52px 平滑制动与前景核心退让）、4 页签信息架构（「一键坍缩此刻状态」/「查看 Agent 当前起念」/ 5 档事实温度筛选含脱敏原话 `quote` / 只读 `CORE.md` 预览 / Tab 4 遥测三宫格 + `HostExtensionSlot` 折叠区），并打通 DSH Host 端 `PragmaticEncoderPort` 与 `jepa.enabled` 跨端同步（严守零新增 React Hook 与 `37/37` 客户端契约）。
 - **顶部 `JEPA / M3` 实时胶囊开关与跨进程无损回退（`lib/ports/pragmatic-encoder.js`、`lib/ui/runtime-config.js`、`lib/mcp/handlers.js`、`lib/ui/view-model.js`、`lib/ui/dashboard-html.js`、`lib/ui/cli-menu.js`、`bin/arupa*.mjs`）**：持久化 `jepa.enabled`（默认 `true`），未安装时静态显示 `M3`，已安装时提供三端同步开关（Hero 胶囊 / Tab 4 勾选框 / CLI `[6]` `t` 键）与 `initInFlight` 冷启动单飞守卫（`initOnce` 继续强制全树 SHA-256 校验），关闭即免重启旁路 ONNX 无损回退 `M3`。
 - **全平台安装/使用手册与跨端统一 UI 标准参照固化（`docs/INSTALL-GUIDE.md`、`docs/USER-GUIDE.md`、`docs/SPEC-CANONICAL-UI.md`、`docs/ARUPA-2.0-GUIDE.md`、`lib/ui/canonical-contract.js`）**：补齐 V3.1 全平台安装说明与去黑话用户手册，并将现役星炬控制台固化为机读契约 `CANONICAL_UI_CONTRACT` 与标准设计规范 `v1.0`。
 - **默认隐藏对话思维链中的 Hook 注入（`lib/ui/runtime-config.js`、`lib/agy/hooks.js`）**：新增 `diagnostics.showHookInjection` 开关（默认 `false`），在 AGY Desktop / CLI 默认下改用 `ephemeralMessage`（官方契约转换为隐藏系统消息）保持人格与历史记忆正常生效且不破坏聊天沉浸感；在「运行与诊断」及 CLI 菜单 `[3]` 中开启后切回明文 `systemMessage` 便于测试排查。

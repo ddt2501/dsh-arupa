@@ -451,11 +451,12 @@ test('presence 集成：12 周期+行截断模拟下 Client 仍完整读出，fa
     assert.ok(states[9] && Array.isArray(states[9].facts), '旧 hook 索引 states[9] (factView) 不得漂移')
     assert.ok(states[12] && states[12].cycles?.length === 12, '12 周期完整 presenceView 不得因行限制被截断')
 
-    // 触发周期切换按钮与复制按钮渲染路径
+    // 触发周期切换按钮与统一 UI 坍缩/星图渲染路径
     hookIdx = 0
     const rendered = el.type(el.props)
     const buttons = []
     const svgNodes = []
+    const canvasNodes = []
     const textSnippets = []
     const walkTree = (node) => {
       if (typeof node === 'string') { textSnippets.push(node); return }
@@ -466,36 +467,51 @@ test('presence 集成：12 周期+行截断模拟下 Client 仍完整读出，fa
         return
       }
       if (node.type === 'button') buttons.push(node)
+      if (node.type === 'canvas') canvasNodes.push(node)
       if (['svg', 'path', 'animate', 'animateTransform', 'line', 'circle'].includes(node.type)) {
         svgNodes.push(node)
       }
       if (Array.isArray(node.children)) node.children.forEach(walkTree)
     }
     walkTree(rendered)
-    const copyBtn = buttons.find((b) => b.children?.[0] === '复制共在手记 (Markdown)')
+    const totalHooks = hookIdx
+    const collapseBtn = buttons.find((b) => JSON.stringify(b.children ?? '').includes('一键坍缩此刻状态'))
     const advBtn = buttons.find((b) => JSON.stringify(b.children ?? '').includes('高级配置与运维'))
-    assert.ok(copyBtn && advBtn, '设置页首屏应渲染复制共在手记按钮与高级配置折叠开关')
+    assert.ok(collapseBtn && advBtn, '设置页首屏应渲染一键坍缩按钮与高级配置折叠开关')
+    assert.ok(!textSnippets.some((t) => t.includes('复制共在手记')), '设置页必须已移除「复制共在手记」')
+    for (const tabLabel of ['观星与总览', '白盒记忆库', '人格档案', '运行与诊断']) {
+      assert.ok(buttons.some((b) => JSON.stringify(b.children ?? '').includes(tabLabel)), `缺少规范页签：${tabLabel}`)
+    }
+    assert.ok(canvasNodes.some((c) => String(c.props?.['aria-label'] ?? '').includes('3D 深空高维球面')), '应渲染 3D 星图 canvas')
     assert.equal(buttons.find((b) => b.children?.[0] === '2026-12-10'), undefined, '高级配置默认折叠时不渲染周期按钮')
-    assert.ok(svgNodes.some((n) => n.type === 'svg'), '设置页应渲染相态干涉星云环 SVG')
-    assert.ok(svgNodes.some((n) => n.type === 'path' && !String(n.props?.d ?? '').includes('NaN')), '星云环谐波轮廓 path 不得含 NaN')
+    assert.ok(svgNodes.some((n) => n.type === 'svg'), '设置页应渲染星炬 Hero SVG')
     assert.ok(!svgNodes.some((n) => n.type === 'text'), '相层 SVG 不得渲染文字刻度')
-    assert.ok(svgNodes.some((n) => n.type === 'animateTransform'), '星云环应包含纯 SVG 声明式呼吸/旋转动效')
-    assert.ok(textSnippets.some((t) => t.includes('相态干涉星云环')), '应渲染左栏星云环标题')
-    assert.ok(textSnippets.some((t) => t.includes('文字显影对照')), '应渲染右栏文字对照标题')
+
+    // 点击「一键坍缩此刻状态」打开只读快照，再次点击散去，Hook 数量严格恒等
+    collapseBtn.props.onClick()
+    hookIdx = 0
+    buttons.length = 0
+    textSnippets.length = 0
+    walkTree(el.type(el.props))
+    assert.equal(hookIdx, totalHooks, '坍缩展开后 Hook 数量必须严格恒等')
+    assert.ok(textSnippets.some((t) => t.includes('此刻状态坍缩快照')))
+    const dismissBtn = buttons.find((b) => JSON.stringify(b.children ?? '').includes('散去此刻快照'))
+    assert.ok(dismissBtn)
+    dismissBtn.props.onClick()
 
     advBtn.props.onClick()
     hookIdx = 0
     const renderedAdv = el.type(el.props)
     buttons.length = 0
     svgNodes.length = 0
+    canvasNodes.length = 0
     textSnippets.length = 0
     walkTree(renderedAdv)
+    assert.equal(hookIdx, totalHooks)
     const cycleBtn = buttons.find((b) => b.children?.[0] === '2026-12-10')
     assert.ok(cycleBtn, '展开高级配置与运维后应渲染末那识周期切换按钮')
     cycleBtn.props.onClick()
     assert.equal(states[13], '2026-12-10')
-    await copyBtn.props.onClick()
-    assert.ok(typeof states[14] === 'string' && states[14].length > 0)
 
     // 畸形 presenceView.latent 弹性校验（toString/极值/null 条目不崩溃）
     states[12] = {

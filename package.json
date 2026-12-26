@@ -58,8 +58,8 @@
     "test:baseline": "node scripts/check-baseline.mjs"
   },
   "testBaseline": {
-    "tests": 676,
-    "pass": 676,
+    "tests": 677,
+    "pass": 677,
     "failures": [],
     "failureReasons": {}
   },

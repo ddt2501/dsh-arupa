@@ -611,8 +611,8 @@ test('getObsessionView & spoiler-sealed UI button: zero psi, redacted, hidden un
     let texts = []
     collect(el.type(el.props), buttons, texts)
     const totalHooksSealed = hookIdx
-    const peekBtn = buttons.find((b) => JSON.stringify(b.children ?? '').includes('窥视当前执念（可能剧透）'))
-    assert.ok(peekBtn, '默认应渲染剧透封印按钮')
+    const peekBtn = buttons.find((b) => JSON.stringify(b.children ?? '').includes('查看 Agent 当前起念'))
+    assert.ok(peekBtn, '默认应渲染起念封印按钮')
     assert.ok(!texts.join('\n').includes('海边听雨的约定'), '未揭封前 DOM 不得泄漏当前执念线索')
     assert.ok(!texts.join('\n').includes('查到海边晚风18度'), '未揭封前 DOM 不得泄漏筹备笔记')
 
@@ -631,8 +631,8 @@ test('getObsessionView & spoiler-sealed UI button: zero psi, redacted, hidden un
     assert.ok(!/psi|ψ|0\.63/i.test(joinedOpen))
 
     // 3) 再次点击重新封印
-    const closeBtn = buttons.find((b) => JSON.stringify(b.children ?? '').includes('收起当前执念（重新封印）'))
-    assert.ok(closeBtn, '揭封后按钮文案应切换为重新封印')
+    const closeBtn = buttons.find((b) => JSON.stringify(b.children ?? '').includes('收起 Agent 当前起念'))
+    assert.ok(closeBtn, '揭封后按钮文案应切换为收起 Agent 当前起念')
     closeBtn.props.onClick()
     hookIdx = 0
     buttons = []

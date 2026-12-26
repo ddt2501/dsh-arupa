@@ -792,3 +792,257 @@ test('U5: installJepaRuntime 与 arupa jepa-install（dry-run / 安装 / 篡改�
     rmSync(targetParent, { recursive: true, force: true })
   }
 })
+
+test('U6: DSH client.js 统一对齐 CANONICAL_UI_CONTRACT（4 页签、3D 星图 Canvas 生命周期、Hero JEPA 胶囊开关与 5 档事实筛选）', async () => {
+  const { apply: dshApply } = await import('../lib/index.js')
+  const { DISCOVERY_REL } = await import('../lib/views.js')
+  const { makeHostCtx } = await import('./support/host-doubles.js')
+
+  const tmp = makeTempDir('arupa-u6-')
+  const osHome = join(tmp, 'os-home')
+  const dshHome = join(tmp, 'dsh-home')
+  const dataRoot = join(tmp, 'persona')
+  const stateDir = join(tmp, 'state')
+  mkdirSync(osHome, { recursive: true })
+  mkdirSync(dshHome, { recursive: true })
+  const paths = seedRoot(dataRoot)
+  // Seed one fading (dormant) and one archived fact + one pinned fact with a secret-looking quote
+  const s = openMemoryStore(paths.memoryDb)
+  const pinId = s.insert({
+    subject: '用户', predicate: '约定', object: '周五夜谈', type: 'fact',
+    quote: '记住密钥 sk-1234567890abcdef 不能外传', source_ref: 's:u6', pinned: true,
+  })
+  const fadeId = s.insert({
+    subject: '用户', predicate: '旧梗', object: '蓝山咖啡', type: 'episode',
+    quote: '上周提到蓝山咖啡', source_ref: 's:u6',
+  })
+  s.db.prepare("UPDATE memory_gist SET status='dormant', forget_stage=1 WHERE id=?").run(fadeId)
+  const archId = s.insert({
+    subject: '用户', predicate: '旧事', object: '归档备忘', type: 'episode',
+    quote: '这条已归档保留原话', source_ref: 's:u6',
+  })
+  s.archiveById(archId)
+  s.close()
+  assert.ok(pinId > 0)
+
+  const origProfile = process.env.USERPROFILE
+  const origHome = process.env.HOME
+  const origWindow = globalThis.window
+  const origDoc = globalThis.document
+  process.env.USERPROFILE = osHome
+  process.env.HOME = osHome
+
+  const config = {
+    dataRoot,
+    stateDir,
+    persona: { assistantName: '无相', userName: '老友', promptMode: 'full' },
+    factMemory: { enabled: true, dailySafetyNet: false },
+    proactive: { enabled: false },
+    snapshot: { enabled: false },
+    memory: { enabled: false },
+    phases: { enabled: false },
+    latent: { mode: 'active' },
+    jepa: { enabled: true },
+  }
+  const host = makeHostCtx({
+    profileContext: { home: dshHome, dir: join(dshHome, 'profiles', 'test'), patchPath: join(dshHome, 'patch.yml'), name: 'test' },
+  })
+  try {
+    dshApply(host.ctx, config)
+    const presencePath = join(stateDir, 'views', 'presence.json')
+    const factsPath = join(stateDir, 'views', 'facts.json')
+    assert.ok(existsSync(presencePath), 'DSH apply() 必须写出 presence.json')
+    const pv = JSON.parse(readFileSync(presencePath, 'utf8'))
+    assert.equal(pv.layout, 'v3')
+    assert.ok(pv.jepa && typeof pv.jepa.installed === 'boolean' && typeof pv.jepa.mode === 'string')
+    assert.equal('runtimeDir' in pv.jepa, false, 'presence.json 的 jepa 字段严禁包含宿主机 runtimeDir 路径')
+    assert.ok(!JSON.stringify(pv).includes(tmp), 'presence.json 严禁泄漏宿主机路径')
+    assert.ok(String(pv.corePreview ?? '').includes('客观冷静'), 'presence.json 应暴露脱敏 CORE.md 预览')
+
+    const fv = JSON.parse(readFileSync(factsPath, 'utf8'))
+    assert.ok(Array.isArray(fv.fadingFacts) && fv.fadingFacts.length === 1)
+    assert.ok(Array.isArray(fv.archivedFacts) && fv.archivedFacts.length === 1)
+    const pinRow = fv.facts.find((f) => f.id === pinId)
+    assert.ok(pinRow && pinRow.band === 'pinned')
+    assert.ok(!String(pinRow.quote).includes('sk-1234567890abcdef'), 'facts.json quote 必须脱敏密钥')
+
+    // Lightweight DOM/Canvas double for testing attachStarCanvas lifecycle
+    const makeCtx2d = () => ({
+      setTransform() {},
+      fillRect() {},
+      createRadialGradient: () => ({ addColorStop() {} }),
+      save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+      beginPath() {}, arc() {}, fill() {}, stroke() {}, moveTo() {}, lineTo() {},
+      setLineDash() {}, quadraticCurveTo() {}, closePath() {}, drawImage() {},
+      measureText: (t) => ({ width: String(t).length * 8 }),
+      fillText() {},
+      globalAlpha: 1, globalCompositeOperation: 'source-over', fillStyle: '', strokeStyle: '', lineWidth: 1, font: '',
+    })
+    const listeners = new Map()
+    const mockCanvas = {
+      width: 0, height: 0, style: {},
+      parentElement: { clientWidth: 640 },
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 640, height: 332 }),
+      getContext: () => makeCtx2d(),
+      addEventListener: (ev, fn) => listeners.set(ev, fn),
+      removeEventListener: (ev) => listeners.delete(ev),
+    }
+    const mockHud = { textContent: '' }
+    globalThis.document = {
+      hidden: false,
+      createElement: () => ({ width: 0, height: 0, getContext: () => makeCtx2d() }),
+      addEventListener() {},
+      removeEventListener() {},
+    }
+
+    let factory = null
+    globalThis.window = {
+      devicePixelRatio: 2,
+      matchMedia: () => ({ matches: true }),
+      __ModuleLoader__: { load: (def) => { factory = def.factory } },
+    }
+    await import(`../lib/client.js?u6=${Date.now()}`)
+    const states = []
+    const refs = []
+    let hookIdx = 0
+    let refIdx = 0
+    const FakeReact = {
+      createElement: (type, props, ...children) => ({ type, props: props ?? {}, children }),
+      useState(init) {
+        const i = hookIdx++
+        if (!(i in states)) states[i] = typeof init === 'function' ? init() : init
+        return [states[i], (v) => { states[i] = typeof v === 'function' ? v(states[i]) : v }]
+      },
+      useRef(v) {
+        const i = refIdx++
+        if (!(i in refs)) refs[i] = { current: v }
+        return refs[i]
+      },
+      useEffect: (fn) => { try { fn() } catch { /* ignore */ } },
+    }
+    const mod = factory((id) => {
+      if (id === 'react') return FakeReact
+      throw new Error(`unexpected require: ${id}`)
+    })
+    const mutations = []
+    const captured = {}
+    const fakeForm = {
+      getSnapshot: () => ({ status: 'ready', value: config, revision: 1, writable: true }),
+      subscribe: () => () => {},
+      mutate: async (ops) => { mutations.push(ops); return true },
+    }
+    const clientCtx = {
+      remote: {
+        $host: { home: osHome, isLoopback: true },
+        session: { list: async () => ({ value: [{ id: 's1' }] }), modelCatalog: async () => ({ value: { groups: [] } }) },
+        workspaceFiles: { read: async (_sid, abs) => ({ value: { text: readFileSync(abs, 'utf8') } }) },
+      },
+      configForms: { get: () => fakeForm },
+      slots: { inject: (_n, cb) => cb(), register: (opts, Comp) => { captured[opts.name] = Comp; return () => {} } },
+    }
+    mod.apply(clientCtx)
+    const Entry = captured['plugins.bundle.config']
+    const el = Entry({ view: 'page', form: fakeForm, ctx: clientCtx })
+
+    const walkAll = (node, out = { buttons: [], canvases: [], divs: [], text: '' }) => {
+      if (typeof node === 'string' || typeof node === 'number') { out.text += String(node); return out }
+      if (!node || typeof node !== 'object') return out
+      if (Array.isArray(node)) { node.forEach((c) => walkAll(c, out)); return out }
+      if (typeof node.type === 'function') return walkAll(node.type({ ...(node.props ?? {}), children: node.children }), out)
+      if (node.type === 'button') out.buttons.push(node)
+      if (node.type === 'canvas') out.canvases.push(node)
+      if (node.type === 'div' && typeof node.props?.ref === 'function') out.divs.push(node)
+      if (Array.isArray(node.children)) node.children.forEach((c) => walkAll(c, out))
+      return out
+    }
+
+    hookIdx = 0; refIdx = 0
+    el.type(el.props)
+    await new Promise((r) => setTimeout(r, 40))
+
+    // Simulate installed JEPA to verify Hero role="switch" capsule mutation
+    states[12] = { ...states[12], jepa: { installed: true, enabled: true, ready: true, degraded: false, mode: 'jepa-onnx', reason: null } }
+    hookIdx = 0; refIdx = 0
+    const first = walkAll(el.type(el.props))
+    const totalHooks = hookIdx
+    assert.ok(!first.text.includes('复制共在手记'), 'DSH client.js 必须已移除「复制共在手记」')
+    for (const tab of CANONICAL_UI_CONTRACT.tabs) {
+      assert.ok(first.buttons.some((b) => JSON.stringify(b.children ?? '').includes(tab.label)), `缺少规范页签：${tab.label}`)
+    }
+    for (const actLabel of CANONICAL_UI_CONTRACT.observatory.primaryActions) {
+      assert.ok(first.buttons.some((b) => JSON.stringify(b.children ?? '').includes(actLabel)), `缺少规范按钮：${actLabel}`)
+    }
+
+    // Exercise 3D canvas lifecycle: ref identity stays stable across re-renders, canvas mounts BEFORE hud still updates HUD live
+    assert.ok(first.divs.length >= 1 && first.canvases.length >= 1)
+    const canvasRefBefore = first.canvases[0].props.ref
+    const hudRefBefore = first.divs[0].props.ref
+    try {
+      canvasRefBefore(mockCanvas)
+      hudRefBefore(mockHud)
+      assert.ok(listeners.has('pointerdown') && listeners.has('pointermove'), '3D 星图必须绑定指针交互事件')
+      listeners.get('pointermove')({ clientX: 320, clientY: 152 })
+      listeners.get('pointerdown')({ clientX: 320, clientY: 152, pointerId: 1 })
+      listeners.get('pointerup')({ clientX: 320, clientY: 152, pointerId: 1 })
+      assert.ok(mockHud.textContent.includes('恒星内核'), `canvas 先于 HUD 挂载后悬停内核仍应实时更新 HUD，实际: ${mockHud.textContent}`)
+
+      // Re-render and verify ref identities stay strictly identical (no React teardown/remount churn)
+      hookIdx = 0; refIdx = 0
+      const rerendered = walkAll(el.type(el.props))
+      assert.equal(rerendered.canvases[0].props.ref, canvasRefBefore, 'canvas ref 回调必须在重渲染间保持引用稳定')
+      assert.equal(rerendered.divs[0].props.ref, hudRefBefore, 'HUD ref 回调必须在重渲染间保持引用稳定')
+    } finally {
+      canvasRefBefore?.(null)
+    }
+    assert.equal(listeners.size, 0, '卸载 3D 星图 canvas 时必须移除全部事件监听')
+
+    // Hero JEPA role="switch" capsule mutates ['jepa', 'enabled']
+    const jepaSwitch = first.buttons.find((b) => b.props?.role === 'switch')
+    assert.ok(jepaSwitch, '已安装 JEPA 时 Hero 必须渲染 role="switch" 胶囊开关')
+    await jepaSwitch.props.onClick()
+    assert.deepEqual(mutations[0], [{ op: 'set', path: ['jepa', 'enabled'], value: false }])
+
+    // Switch to Tab 2 -> SQLite 5-band fact filter & quote provenance, 0 hook drift
+    const wbTabBtn = first.buttons.find((b) => JSON.stringify(b.children ?? '').includes('白盒记忆库'))
+    wbTabBtn.props.onClick()
+    await new Promise((r) => setTimeout(r, 30))
+    hookIdx = 0; refIdx = 0
+    const wbTree = walkAll(el.type(el.props))
+    assert.equal(hookIdx, totalHooks)
+    const factsBtn = wbTree.buttons.find((b) => JSON.stringify(b.children ?? '').includes('事实记忆（SQLite）'))
+    factsBtn.props.onClick()
+    hookIdx = 0; refIdx = 0
+    const factsAll = walkAll(el.type(el.props))
+    assert.equal(hookIdx, totalHooks)
+    for (const lbl of ['全部有效', '核心钉住', '鲜活活跃', '正在淡出', '已归档']) {
+      assert.ok(factsAll.buttons.some((b) => JSON.stringify(b.children ?? '').includes(lbl)), `缺少事实温度档按钮：${lbl}`)
+    }
+    assert.ok(factsAll.text.includes('周五夜谈') && !factsAll.text.includes('sk-1234567890abcdef'))
+
+    const fadingBtn = factsAll.buttons.find((b) => JSON.stringify(b.children ?? '').includes('正在淡出'))
+    fadingBtn.props.onClick()
+    hookIdx = 0; refIdx = 0
+    const factsFading = walkAll(el.type(el.props))
+    assert.equal(hookIdx, totalHooks)
+    assert.ok(factsFading.text.includes('蓝山咖啡'))
+
+    const archBtn = factsFading.buttons.find((b) => JSON.stringify(b.children ?? '').includes('已归档'))
+    archBtn.props.onClick()
+    hookIdx = 0; refIdx = 0
+    const factsArch = walkAll(el.type(el.props))
+    assert.equal(hookIdx, totalHooks)
+    assert.ok(factsArch.text.includes('归档备忘') && factsArch.text.includes('这条已归档保留原话'))
+
+    const idx = JSON.parse(readFileSync(join(osHome, DISCOVERY_REL), 'utf8'))
+    assert.equal(idx.entries[dataRoot].views.presence, presencePath)
+  } finally {
+    globalThis.window = origWindow
+    globalThis.document = origDoc
+    if (origProfile === undefined) delete process.env.USERPROFILE
+    else process.env.USERPROFILE = origProfile
+    if (origHome === undefined) delete process.env.HOME
+    else process.env.HOME = origHome
+    host.dispose()
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
