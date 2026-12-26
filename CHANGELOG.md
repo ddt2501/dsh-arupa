@@ -6,7 +6,11 @@
 
 ### 观星台重构、默认静默注入与全端体验打磨（本地待测版）
 - **默认隐藏对话思维链中的 Hook 注入（`lib/ui/runtime-config.js`、`lib/agy/hooks.js`）**：新增 `diagnostics.showHookInjection` 开关（默认 `false`），在 AGY Desktop / CLI 默认下改用 `ephemeralMessage`（官方契约转换为隐藏系统消息）保持人格与历史记忆正常生效且不破坏聊天沉浸感；在「运行与诊断」及 CLI 菜单 `[3]` 中开启后切回明文 `systemMessage` 便于测试排查。
-- **3D 高维球面星盘与交互式星云点阵 `<canvas>`（`lib/ui/dashboard-html.js`、`lib/ui/view-model.js`）**：移除「复制共在手记」，升级为 3D 斐波那契球面点阵 + 体积星云 + 前后遮挡浑天星盘环，支持自由拖拽旋转（含惯性）、鼠标拨动星云粒子，并对性格信标星与唤醒记忆十字星实现**悬停制动 + 磁吸滞后锁定 + 点击固定**（彻底根治目标滑溜漂移），附玻璃感引线浮窗读数；支持 `prefers-reduced-motion`（离场复位偏移）与页签隐藏暂停，严格在每次 `render()` 前清理 RAF / ResizeObserver / 全部指针事件。
+- **3D 深空高维球面、可交互暖金恒星内核与低功耗渲染（`lib/ui/dashboard-html.js`、`lib/ui/view-model.js`）**：移除「复制共在手记」，升级为预烘焙 PSF 星点纹理 + 离屏深空银河底图（DPR 上限 `1.75`、低配电脑丝滑运行）、210 颗星云球面/赤道星带粒子与 2 道极细天球经纬环；让中心**暖金恒星内核（`☉ 恒星内核`）**始终清晰透出并支持悬停制动与点击固定（显示 `CORE.md` 一行底色摘要）；性格信标与记忆星改为天文衍射星芒并消除卡通土星环/菱形。
+- **PR #56 对抗审计修复（`lib/ui/view-model.js`、`lib/mcp/handlers.js`、`lib/ui/jepa-installer.js`）**：
+  - `P1-1`：`genesis_persona` 在写 `WIKI/` 前拦截非空旧版 V2 `VAULT/`（返回 `V2_VAULT_NEEDS_MIGRATION`），防止新建目录遮蔽旧记忆，并同步在 `detectHandwrittenFiles` 扫描 V2 `VAULT/` 与 `IDENTITY/`。
+  - `P2-1`：修复 `buildMigrationSummary` / `apply_migration` 与 `lib/migrate.js` 真实返回字段的对齐（`moves`/`legacyLogs`/`coreAction`/`archived`/`status`/`migratedCount`/`archivedCount`）。
+  - `P2-2`：`installJepaRuntime` 对称拒绝 `target inside source` 目录重叠。
 - **概念理顺与直白文案（`lib/ui/view-model.js`、`lib/ui/dashboard-html.js`、`lib/ui/cli-menu.js`）**：
   - 将「一键坍缩此刻状态」（只读观测 `observe_collapse`）与剧透封印的「查看 Agent 当前起念」（目标驱动主动搭讪线索 `latent-obsession.json`，严格脱敏零 `psi`/零向量）清晰分开；
   - 将第 3 页签重命名为「人格档案」，已有 `CORE.md` 时默认折叠空白库初始化向导。

@@ -149,6 +149,7 @@ test('U1: MCP App 注册（ui:// 资源、aux_pane/global 入口、app-only 动�
     assert.ok(!html.includes('innerHTML'), 'MCP App HTML 严禁使用 innerHTML')
     assert.ok(!html.includes('复制共在手记'), 'UI HTML 必须已移除「复制共在手记」')
     assert.ok(html.includes('starfield-canvas') && html.includes("'canvas'"), 'UI HTML 必须包含交互式星空点阵 canvas')
+    assert.ok(html.includes('恒星内核'), '3D 星图必须包含可交互暖金恒星内核目标')
     assert.ok(html.includes('人格档案'), 'Tab 3 必须已重命名为「人格档案」')
     assert.ok(!html.includes(root), 'UI HTML 模板不得泄漏宿主机路径')
 
@@ -353,6 +354,50 @@ test('U2: arupa_ui_action 全生命周期、TurnGate 隔离、手写保护、设
     assert.ok(existsSync(join(cleanRoot, 'WIKI', '01-SELF', '风格与边界.md')))
     assert.ok(existsSync(join(cleanRoot, 'WIKI', '02-BOND', '关系定位.md')))
     genCore.dispose()
+
+    // PR #56 P1-1 & P2-1 regression: V2 VAULT without CORE.md MUST be protected from genesis_persona and report exact migration counts
+    const v2Root = makeTempDir('arupa-u2-v2-')
+    try {
+      writeFile(join(v2Root, 'VAULT', '02-USER', 'a.md'), '# 旧记忆\n必须保留。\n')
+      writeFile(join(v2Root, 'VAULT', '05-PROJECTS', 'old.md'), '# 旧项目\n待归档。\n')
+      const v2Paths = resolvePaths({ dataRoot: v2Root })
+      const v2Core = createArupaMcpCore({
+        paths: v2Paths,
+        turnGate: createStaticTurnGate({ role: 'owner', source: 'test' }),
+        pragmaticEncoder: createNoopPragmaticEncoder('off'),
+      })
+      const preLoad = await v2Core.callTool('arupa_ui_action', { action: 'load_state' })
+      assert.ok(!preLoad.isError)
+      assert.equal(preLoad.structuredContent.view.header.layout, 'v2')
+      assert.equal(preLoad.structuredContent.view.persona.hasHandwrittenFiles, true)
+      assert.equal(preLoad.structuredContent.view.runtime.migration.canMigrate, true)
+      assert.equal(preLoad.structuredContent.view.runtime.migration.hasVault, true)
+      assert.equal(preLoad.structuredContent.view.runtime.migration.toWriteCount, 1)
+      assert.equal(preLoad.structuredContent.view.runtime.migration.toArchiveCount, 1)
+
+      const genBlocked = await v2Core.callTool('arupa_ui_action', {
+        action: 'genesis_persona',
+        genesis: { selfDescription: '不得遮蔽旧记忆', overwriteWithBackup: true },
+      })
+      assert.equal(genBlocked.isError, true)
+      assert.ok(genBlocked.content[0].text.includes('V2_VAULT_NEEDS_MIGRATION'))
+      assert.equal(existsSync(join(v2Root, 'WIKI')), false, '拦截时绝不得创建 WIKI/')
+
+      const postBlockedLoad = await v2Core.callTool('arupa_ui_action', { action: 'load_state' })
+      assert.equal(postBlockedLoad.structuredContent.view.header.layout, 'v2')
+      assert.equal(postBlockedLoad.structuredContent.view.whitebox.wiki.docCount, 2)
+
+      const migRes = await v2Core.callTool('arupa_ui_action', { action: 'apply_migration' })
+      assert.ok(!migRes.isError)
+      assert.equal(migRes.structuredContent.migrated, true)
+      assert.equal(migRes.structuredContent.status, 'migrated')
+      assert.equal(migRes.structuredContent.writtenCount, 1)
+      assert.equal(migRes.structuredContent.archivedCount, 1)
+      assert.equal(migRes.structuredContent.view.header.layout, 'v3')
+      v2Core.dispose()
+    } finally {
+      rmSync(v2Root, { recursive: true, force: true })
+    }
   } finally {
     rmSync(root, { recursive: true, force: true })
     rmSync(cleanRoot, { recursive: true, force: true })
@@ -577,6 +622,13 @@ test('U5: installJepaRuntime 与 arupa jepa-install（dry-run / 安装 / 篡改�
     assert.equal(tarInstall.ok, true, `tar.gz install failed: ${tarInstall.reason}`)
     assert.equal(tarInstall.installed, true)
     assert.ok(existsSync(join(archiveTargetDir, DEFAULT_JEPA_MODEL_FILE)))
+
+    // PR #56 P2-2 symmetric overlap regression: target inside source MUST be rejected
+    const nestedTarget = join(srcDir, 'runtime', 'jepa')
+    const overlapRes = installJepaRuntime({ fromPath: srcDir, targetDir: nestedTarget })
+    assert.equal(overlapRes.ok, false)
+    assert.equal(overlapRes.reason, 'target-inside-source')
+    assert.equal(existsSync(join(srcDir, 'runtime')), false)
 
     // symlinked source rejected
     const linkSrc = join(targetParent, 'src-link')
