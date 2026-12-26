@@ -77,10 +77,14 @@ arupa deploy --target agy --scope global --data-root "$HOME/.arupa/personas/defa
 arupa deploy --target agy --scope workspace --workspace <项目绝对路径> --data-root "$HOME/.arupa/personas/<角色名>"
 ```
 
-### 3.3 启用插件与打开星炬控制台
+### 3.3 启用插件、打开星炬控制台与可选定时脉搏
 
 1. 部署或升级完成后，**重载一次 AGY Desktop 窗口**（CLI 只需新开会话）。
 2. 在 AGY Desktop **左侧边栏** 或聊天窗口右上角 **`+` 副面板** 中打开 **「无相 · Arupa」**，即可使用原生 MCP App 控制台（`ui://arupa/dashboard.html`）。
+3. **可选：开启 AGY 原生定时脉搏（执念主动搭讪 + 休眠期静默整理）**  
+   全局部署会同步在 `$HOME/.gemini/config/sidecars/arupa-heartbeat/` 生成默认**禁用**的条件门控定时侧车 **`Arupa Heartbeat (Obsession & Sleep-Time)`**。它每 15 分钟先检查是否有活跃会话正在运行以及本地纯 CPU 数学门控，未命中立即 `exit 0`（0 Token）。如需启用，请自行在 AGY Desktop 左侧栏 **Scheduled Tasks** 面板点击 **Enable**。
+
+> **跨端开关真源说明**：`<dataRoot>/RUNTIME/state/arupa-ui-config.json` 是 `jepa.enabled`、`latent.obsessionEnabled` 与 `proactive.enabled` 的跨端共享真源（DSH / AGY / `arupa ui` / CLI 共用；在 DSH 保存无关设置不会覆盖外部刚刚切换的状态）。
 
 > **旧版 V2 `VAULT/` 防覆盖保护**：如果目标 `dataRoot` 中已存在旧版 V2 `VAULT/` 目录，部署器会主动拦截并返回 `V2_VAULT_NEEDS_MIGRATION`（拒绝创建空 `WIKI/` 遮蔽旧数据）。请先按 [第 7 节](#7-v2--v3-零损升级与跨端克隆arupa-migrate) 执行 `arupa migrate --apply` 零损升级；如确需以 V2 只读回退方式挂载，可显式追加 `--no-init`。
 

@@ -353,7 +353,7 @@ test('B3: MCP 6 工具（含 WAL 现开鲜读 & provenance）、4 Resources、3 
     const rManas = await core.readResource('arupa://observe/manas')
     assert.equal(JSON.parse(rManas.contents[0].text).cycles.length, 1)
 
-    assert.equal(core.prompts.length, 3)
+    assert.equal(core.prompts.length, 4)
     assert.ok(core.getPrompt('observe', { mode: 'geometric' }).messages[0].content.text.includes('arupa_observe'))
     core.dispose()
   } finally {
@@ -521,7 +521,7 @@ test('B5: Stdio JSON-RPC 2.0 端到端、损坏 SQLite 无损降级与 bin/ CLI 
     core.dispose()
     assert.equal(lines.length, 3)
     assert.equal(lines[0].result.protocolVersion, MCP_PROTOCOL_VERSION)
-    assert.equal(lines[1].result.tools.length, 9)
+    assert.equal(lines[1].result.tools.length, 12)
     assert.deepEqual(lines[2].result, {})
 
     // 2) Corrupt SQLite degrades gracefully without crashing

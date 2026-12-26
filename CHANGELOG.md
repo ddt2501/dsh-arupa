@@ -2,7 +2,18 @@
 
 本文件记录 `dsh-arupa`（V2 旧包名 `dsh-doubao-memory`）的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
-## [3.1.2] - 2026-12-26 · 交互式星空点阵观星台、JEPA 胶囊开关、静默 Hook 注入与跨端 UI 基准固化
+## [3.1.2] - 2026-12-26 · 跨端执念闭环、标准 Heartbeat 脉搏、7 天自动衰减、3D 观星台与全端统一 UI
+
+### 跨端 3.0 核心欠账一次性收口（零 IM 绑定、零造轮子、严格遵循 `NO_REPLY` 静默契约）
+- **跨端执念势阱全线通电与回声结算（`lib/agy/hooks.js`、`lib/ui/runtime-config.js`、`lib/proactive/core.js`）**：修齐 AGY Desktop / CLI 漏接 `isObsessionEnabled` 导致 `latent-obsession.json` 从未孵化的问题（默认开启 `latent.obsessionEnabled: true`）；每轮真实用户消息自动结算回声（`fulfilled` / `deflected`）与未回计数归零，`[ARUPA_HEARTBEAT:...]` 合成回合自动防回环跳过。
+- **零 IM 绑定标准 Heartbeat 脉搏与三层前置门控（`lib/proactive/core.js`、`lib/proactive/prompt-rules.js`、`lib/mcp/handlers.js`、`lib/agy/deploy.js`、`bin/arupa.mjs`）**：
+  - 复用跨进程 `dt` 守恒的 NHPP 时空节律与关系腔硬闸（`WORK_TONE` 事务词表 + 无素材防编造具体事实），抽出宿主无关零依赖内核 `lib/proactive/core.js`；
+  - 新增标准 MCP 工具 `arupa_heartbeat`（`poll / commit_speak / ack_consolidate / status`）、`arupa_prep_clue`、`arupa_wiki_note`（严禁改 `CORE.md`，拒绝未迁移 V2 `VAULT/`，阻断路径穿越与符号链接）与 `heartbeat` Prompt；
+  - 新增 CLI `arupa heartbeat [--gate] [--webhook http://127.0.0.1:...]`（严格回环防 SSRF，未命中 `exit 0` 零 Token）；
+  - `arupa deploy --target agy --scope global` 自动生成默认**禁用**的 AGY 原生条件门控定时侧车 `sidecars/arupa-heartbeat/sidecar.json`（先查 `RUN_STATE_RUNNING` 忙时不打扰，由用户在 Scheduled Tasks 面板按需启用）。
+- **7 天幂等 SQLite 遗忘衰减 + FTS5 完整性自愈（`lib/proactive/core.js`、`lib/agy/hooks.js`）**：跨端回合与 Heartbeat 共用 7 天幂等周期（与 DSH `lint-state.json` 协同防双倍折半 `recall_count`），自动校验并必要时重建 `memory_fts`。
+- **Letta 式休眠期静默记忆整理（Sleep-Time Compute）**：`Stop` Hook 落盘有界脱敏 `sleep-buffer.json`；空闲满 30 分钟且积攒 ≥3 轮后由 Heartbeat 下发 `silent_consolidate`，经宿主模型查重、`memory_remember` 与 `arupa_wiki_note` 静默沉淀至 SQLite 与 V3 `WIKI/{01-SELF,02-BOND,03-INSIGHTS}` 后推进游标并回 `NO_REPLY`。
+- **UI 与 CLI 菜单同步（`lib/ui/view-model.js`、`lib/ui/dashboard-html.js`、`lib/ui/cli-menu.js`）**：Tab 4 遥测新增主动脉搏/今日计数、休眠待整理切片与最近衰减日期，补充执念势阱与 Heartbeat 开关（CLI `[3]` 同步可见）。
 
 ### 观星台重构、JEPA 胶囊开关、默认静默注入与全端文档/UI 基准固化
 - **DSH 前端统一对齐 Canonical UI Spec v1.0（`lib/client.js`、`lib/index.js`、`lib/config.js`、`lib/memory/tools.js`、`lib/memory/export.js`）**：将 DSH Cordis React 设置页统一到星炬 Hero 双胶囊（含四态 `JEPA / M3` 胶囊开关与实时回退）、3D 深空 PSF 高维潜态星图 `<canvas>`（含可交互暖金恒星内核、6 颗姿态信标、外轨记忆星、360° 拖拽、52px 平滑制动与前景核心退让）、4 页签信息架构（「一键坍缩此刻状态」/「查看 Agent 当前起念」/ 5 档事实温度筛选含脱敏原话 `quote` / 只读 `CORE.md` 预览 / Tab 4 遥测三宫格 + `HostExtensionSlot` 折叠区），并打通 DSH Host 端 `PragmaticEncoderPort` 与 `jepa.enabled` 跨端同步（严守零新增 React Hook 与 `37/37` 客户端契约）。
