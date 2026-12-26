@@ -1,4 +1,4 @@
-![Arupa V3.0 — Pharos](docs/arupa-banner.svg)
+![Arupa V3.1 — Pharos](docs/arupa-banner.svg)
 
 # Arupa · 无相
 
@@ -53,7 +53,17 @@ New-Item -ItemType Directory -Force "$HOME/.arupa" | Out-Null
 arupa mcp --http --port 3847 --data-root "$HOME/.arupa/personas/default" --token-file "$HOME/.arupa/mcp.token"
 ```
 
-### 4. Zero-Loss V2 → V3 Migration & Update Check
+### 4. Unified Cross-Agent UI (MCP App / Web Console), CLI Menu & JEPA Installer
+
+```powershell
+arupa                                         # Launch the 7-item interactive TTY menu (alias: arupa menu)
+arupa ui --open                               # Open the loopback web console (same template as AGY MCP App)
+arupa jepa-install --from <dir-or-archive>    # Zip-Slip pre-check + full-tree SHA-256 verified atomic JEPA install
+```
+
+> After reloading AGY Desktop, open **无相 · Arupa** directly from the left sidebar or the `+` side pane (`ui://arupa/dashboard.html`).
+
+### 5. Zero-Loss V2 → V3 Migration & Update Check
 
 ```powershell
 arupa migrate --data-root <path> --dry-run    # Read-only preview
@@ -68,11 +78,11 @@ See [docs/UPDATE.md](docs/UPDATE.md) for the safe in-place upgrade checklist.
 
 ## Core Idea
 
-![Arupa V3.0 Architecture Overview](docs/arupa-architecture.png)
+![Arupa V3.1 Architecture Overview](docs/arupa-architecture.png)
 
-| Dimension | Traditional Roleplay Prompts | Arupa V3.0 · Pharos |
+| Dimension | Traditional Roleplay Prompts | Arupa V3.1 · Pharos |
 |---|---|---|
-| **Architecture** | Coupled to one host framework | **Single-package multi-entry (`.` / `./client` / `./core` / `./mcp` / `./agy`) + 6-port contracts** |
+| **Architecture** | Coupled to one host framework | **Single-package multi-entry (`.` / `./client` / `./core` / `./mcp` / `./agy` / `./ui`) + 6-port contracts** |
 | **Static Prefix** | 2,500–4,000 chars per turn | **~130-char `IDENTITY/CORE.md` anchor (`-95.9%`), byte-stable KV Cache** |
 | **White-Box Layout** | Sprawling folders | **1-core / 3-domain `WIKI/{01-SELF,02-BOND,03-INSIGHTS}` + SQLite v4 + zero-loss migrate** |
 | **Latent & Lens** | Prose mood rewriting | **1024D Predict–Update manifold + 5-day geometric sedimentation + observer-effect lens (0 VRAM)** |

@@ -35,6 +35,10 @@ import {
   JEPA_INTRINSIC_DIM,
 } from '../lib/ports/index.js'
 import {
+  createUnigramTokenizerFromJson,
+  loadUnigramTokenizerFile,
+} from '../lib/ports/unigram-tokenizer.js'
+import {
   MCP_PROTOCOL_VERSION,
   generateAuthToken,
   isStrongToken,
@@ -517,7 +521,7 @@ test('B5: Stdio JSON-RPC 2.0 端到端、损坏 SQLite 无损降级与 bin/ CLI 
     core.dispose()
     assert.equal(lines.length, 3)
     assert.equal(lines[0].result.protocolVersion, MCP_PROTOCOL_VERSION)
-    assert.equal(lines[1].result.tools.length, 7)
+    assert.equal(lines[1].result.tools.length, 9)
     assert.deepEqual(lines[2].result, {})
 
     // 2) Corrupt SQLite degrades gracefully without crashing
@@ -1068,5 +1072,234 @@ test('B7: PR #51 加固回归（发布包 tarball 解包执行 arupa migrate、-
   } finally {
     rmSync(rtDir, { recursive: true, force: true })
     rmSync(dataDir, { recursive: true, force: true })
+  }
+})
+
+test('B8: 纯 JS Unigram tokenizer（Viterbi DP / 中英 emoji / 截断 / <unk> 折叠 / 特殊符防注入 / 自动加载与 prefix 隔离）', async () => {
+  const miniTokenizer = {
+    version: '1.0',
+    pre_tokenizer: { type: 'Metaspace', replacement: '\u2581', add_prefix_space: true },
+    post_processor: {
+      type: 'TemplateProcessing',
+      single: [
+        { SpecialToken: { id: '<s>', type_id: 0 } },
+        { Sequence: { id: 'A', type_id: 0 } },
+        { SpecialToken: { id: '</s>', type_id: 0 } },
+      ],
+      special_tokens: {
+        '<s>': { id: '<s>', ids: [0], tokens: ['<s>'] },
+        '</s>': { id: '</s>', ids: [2], tokens: ['</s>'] },
+      },
+    },
+    added_tokens: [
+      { id: 0, content: '<s>', special: true },
+      { id: 1, content: '<pad>', special: true },
+      { id: 2, content: '</s>', special: true },
+      { id: 3, content: '<unk>', special: true },
+    ],
+    model: {
+      type: 'Unigram',
+      unk_id: 3,
+      vocab: [
+        ['<s>', 0],
+        ['<pad>', 0],
+        ['</s>', 0],
+        ['<unk>', 0],
+        ['\u2581', -3.0],
+        ['\u2581passage', -1.0],
+        [':', -1.5],
+        ['\u2581hello', -1.0],
+        ['\u2581你', -2.0],
+        ['你', -2.5],
+        ['好', -2.5],
+        ['你好', -1.2],
+        ['\u2581你好', -0.8],
+        ['\u2581🎞', -2.2],
+        ['️', -2.4],
+        ['s', -4.0],
+        ['<', -4.5],
+        ['>', -4.5],
+      ],
+    },
+  }
+
+  // 1) Non-Unigram & malformed JSON fail soft to null
+  assert.equal(createUnigramTokenizerFromJson(null), null)
+  assert.equal(createUnigramTokenizerFromJson({ model: { type: 'BPE', vocab: {} } }), null)
+  assert.equal(createUnigramTokenizerFromJson({ model: { type: 'Unigram', vocab: [] } }), null)
+
+  const tok = createUnigramTokenizerFromJson(miniTokenizer)
+  assert.ok(tok)
+  assert.equal(tok.bosId, 0)
+  assert.equal(tok.eosId, 2)
+  assert.equal(tok.unkId, 3)
+
+  // 2) Viterbi chooses higher-scoring merged piece "\u2581你好" over "\u2581你" + "好"
+  const zh = tok.encode('你好', 16)
+  assert.deepEqual(zh.inputIds, [0, 12, 2])
+  assert.deepEqual(zh.attentionMask, [1, 1, 1])
+
+  // 3) Surrogate-pair emoji (🎞️) + NFKC fullwidth ASCII + passage prefix + truncation
+  const em = tok.encode('passage: \uFF48\uFF45\uFF4C\uFF4C\uFF4F\u3000你好 🎞️', 16)
+  assert.deepEqual(em.inputIds, [0, 5, 6, 7, 12, 13, 14, 2])
+  const trunc = tok.encode('passage: hello 你好 🎞️', 5)
+  assert.deepEqual(trunc.inputIds, [0, 5, 6, 7, 2])
+  assert.equal(trunc.attentionMask.length, 5)
+  assert.deepEqual(tok.encode('你好', 2).inputIds, [0, 2])
+  assert.deepEqual(tok.encode('你好', 1).inputIds, [0])
+  assert.deepEqual(tok.encode('你好', 0).inputIds, [0, 12, 2])
+
+  // 4) Consecutive <unk> collapse to single unkId=3
+  const unk = tok.encode('xyz', 16)
+  assert.deepEqual(unk.inputIds, [0, 4, 3, 2])
+
+  // 5) Special token literals in user text must NOT inject BOS/EOS control IDs (even when added_tokens omitted!)
+  const inj = tok.encode('<s></s>', 16)
+  assert.equal(inj.inputIds[0], 0)
+  assert.equal(inj.inputIds[inj.inputIds.length - 1], 2)
+  assert.equal(inj.inputIds.slice(1, -1).includes(0), false, '正文中的字面 <s> 不得注入 BOS ID')
+  assert.equal(inj.inputIds.slice(1, -1).includes(2), false, '正文中的字面 </s> 不得注入 EOS ID')
+  const noAddedTok = createUnigramTokenizerFromJson({
+    pre_tokenizer: { type: 'Metaspace', replacement: '\u2581', add_prefix_space: true },
+    post_processor: miniTokenizer.post_processor,
+    model: {
+      type: 'Unigram',
+      unk_id: 3,
+      vocab: [...miniTokenizer.model.vocab, ['<s>', -0.01], ['</s>', -0.01]],
+    },
+  })
+  const injNoAdded = noAddedTok.encode('<s></s>', 16)
+  assert.equal(injNoAdded.inputIds.slice(1, -1).includes(0), false, '缺省 added_tokens 且含重复项时亦不得注入 BOS')
+  assert.equal(injNoAdded.inputIds.slice(1, -1).includes(2), false, '缺省 added_tokens 且含重复项时亦不得注入 EOS')
+
+  // 5b) Strict score validation & extreme -1e308 underflow guard (never emits ID 0 as fallback)
+  assert.equal(createUnigramTokenizerFromJson({ model: { type: 'Unigram', unk_id: 0, vocab: [['a', null]] } }), null)
+  const underflowTok = createUnigramTokenizerFromJson({
+    post_processor: miniTokenizer.post_processor,
+    model: {
+      type: 'Unigram',
+      unk_id: 3,
+      vocab: [['<s>', 0], ['<pad>', 0], ['</s>', 0], ['<unk>', 0], ['a', -1e308]],
+    },
+  })
+  assert.deepEqual(underflowTok.encode('zzzz', 16).inputIds.slice(1, -1).includes(0), false)
+
+  // 5c) Metaspace replacement containing `$&` is inserted literally, never expanded
+  const dollarTok = createUnigramTokenizerFromJson({
+    pre_tokenizer: { type: 'Metaspace', replacement: '$&', add_prefix_space: true },
+    post_processor: miniTokenizer.post_processor,
+    model: {
+      type: 'Unigram',
+      unk_id: 3,
+      vocab: [['<s>', 0], ['<pad>', 0], ['</s>', 0], ['<unk>', 0], ['$&a', -1], ['$&b', -1]],
+    },
+  })
+  assert.deepEqual(dollarTok.encode('a b', 16).inputIds, [0, 4, 5, 2])
+
+  // 5d) Oversized piece (>64 code points) is excluded BEFORE pieceToId.set, and huge inputs pre-slice safely across UTF-16 surrogate pairs
+  const oversizedPiece = 'x'.repeat(80)
+  const oversizedTok = createUnigramTokenizerFromJson({
+    pre_tokenizer: { type: 'Metaspace', replacement: '\u2581', add_prefix_space: true },
+    post_processor: miniTokenizer.post_processor,
+    model: {
+      type: 'Unigram',
+      unk_id: 3,
+      vocab: [
+        ['<s>', 0],
+        ['<pad>', 0],
+        ['</s>', 0],
+        ['<unk>', 0],
+        ['\u2581', -3.0],
+        [oversizedPiece, -0.1],
+      ],
+    },
+  })
+  const overEnc = oversizedTok.encode(oversizedPiece, 16)
+  assert.equal(overEnc.inputIds.includes(5), false, '超过 64 码点的词片不得写入 pieceToId')
+  assert.deepEqual(overEnc.inputIds, [0, 4, 3, 2])
+  const hugeInput = 'a'.repeat(4096 * 4 - 1) + '🎞️' + 'b'.repeat(5000)
+  const hugeEnc = tok.encode(hugeInput, 16)
+  assert.deepEqual(hugeEnc.inputIds, [0, 4, 3, 2])
+
+  // 6) PragmaticEncoderPort auto-loads tokenizer.json with SHA-256 TOCTOU pin, applies textPrefix ONLY to tokens (not d_next_13), and degrades cleanly on dummy {}
+  const rtDir = makeTempDir('arupa-b8-rt-')
+  const dummyDir = makeTempDir('arupa-b8-dummy-')
+  try {
+    const modelBytes = Buffer.from('FAKE-ONNX')
+    const tokBytes = Buffer.from(JSON.stringify(miniTokenizer))
+    writeFileSync(join(rtDir, DEFAULT_JEPA_MODEL_FILE), modelBytes)
+    writeFileSync(join(rtDir, DEFAULT_JEPA_TOKENIZER_FILE), tokBytes)
+    writeFileSync(join(rtDir, DEFAULT_JEPA_MANIFEST_FILE), JSON.stringify({
+      modelId: 'arupa-jepa-e52-e5-selective-int8',
+      textPrefix: 'passage: ',
+      files: {
+        [DEFAULT_JEPA_MODEL_FILE]: sha256(modelBytes),
+        [DEFAULT_JEPA_TOKENIZER_FILE]: sha256(tokBytes),
+      },
+    }))
+
+    // Symlink tokenizer.json and expectedSha256 mismatch / malformed rejected fail-closed by loader
+    assert.equal(loadUnigramTokenizerFile(join(rtDir, DEFAULT_JEPA_TOKENIZER_FILE), { expectedSha256: '0'.repeat(64) }), null)
+    assert.equal(loadUnigramTokenizerFile(join(rtDir, DEFAULT_JEPA_TOKENIZER_FILE), { expectedSha256: 'not-valid-hex' }), null)
+    assert.equal(loadUnigramTokenizerFile(join(rtDir, DEFAULT_JEPA_TOKENIZER_FILE), { expectedSha256: '' }), null)
+    assert.equal(loadUnigramTokenizerFile(join(rtDir, DEFAULT_JEPA_TOKENIZER_FILE), { expectedSha256: 123 }), null)
+    assert.ok(loadUnigramTokenizerFile(join(rtDir, DEFAULT_JEPA_TOKENIZER_FILE), { expectedSha256: undefined }))
+    const linkTok = join(rtDir, 'tok-link.json')
+    try {
+      symlinkSync(join(rtDir, DEFAULT_JEPA_TOKENIZER_FILE), linkTok)
+      assert.equal(loadUnigramTokenizerFile(linkTok), null)
+    } catch (err) {
+      if (err?.code !== 'EPERM' && err?.code !== 'EACCES') throw err
+    }
+
+    let capturedFeeds = null
+    const mockOrt = {
+      Tensor: class MockTensor {
+        constructor(type, data, dims) {
+          this.type = type
+          this.data = data
+          this.dims = dims
+        }
+      },
+      InferenceSession: {
+        create: async () => ({
+          run: async (feeds) => {
+            capturedFeeds = feeds
+            return { embedding: { data: new Float32Array([3, 4]) } }
+          },
+          release: () => {},
+        }),
+      },
+    }
+
+    const enc = createPragmaticEncoderPort({ runtimeDir: rtDir, onnxRuntime: mockOrt })
+    assert.equal(await enc.ready(), true)
+    assert.equal(enc.status().mode, 'jepa-onnx')
+    const sample = '你好'
+    const emb = await enc.encodeTarget(sample)
+    assert.ok(emb instanceof Float32Array && emb.length === 2)
+    assert.deepEqual(Array.from(capturedFeeds.input_ids.data, Number), [0, 5, 6, 12, 2], 'tokenizer 输入应前置 passage: ')
+    const rawIntrinsic = extractIntrinsic13(sample)
+    assert.deepEqual(Array.from(capturedFeeds.d_next_13.data), Array.from(rawIntrinsic), 'd_next_13 必须基于无前缀原始文本')
+    enc.dispose()
+
+    // Dummy {} tokenizer.json MUST still degrade cleanly with tokenizer-adapter-missing
+    const dummyTokBytes = Buffer.from('{}')
+    writeFileSync(join(dummyDir, DEFAULT_JEPA_MODEL_FILE), modelBytes)
+    writeFileSync(join(dummyDir, DEFAULT_JEPA_TOKENIZER_FILE), dummyTokBytes)
+    writeFileSync(join(dummyDir, DEFAULT_JEPA_MANIFEST_FILE), JSON.stringify({
+      modelId: 'dummy-model',
+      files: {
+        [DEFAULT_JEPA_MODEL_FILE]: sha256(modelBytes),
+        [DEFAULT_JEPA_TOKENIZER_FILE]: sha256(dummyTokBytes),
+      },
+    }))
+    const encDummy = createPragmaticEncoderPort({ runtimeDir: dummyDir, onnxRuntime: mockOrt })
+    assert.equal(await encDummy.ready(), false)
+    assert.equal(encDummy.status().reason, 'tokenizer-adapter-missing')
+    encDummy.dispose()
+  } finally {
+    rmSync(rtDir, { recursive: true, force: true })
+    rmSync(dummyDir, { recursive: true, force: true })
   }
 })

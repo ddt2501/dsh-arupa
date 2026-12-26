@@ -2,6 +2,46 @@
 
 本文件记录 `dsh-arupa`（V2 旧包名 `dsh-doubao-memory`）的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [3.1.2] - 2026-12-26 · 交互式星空点阵观星台、静默 Hook 注入与剪贴板/术语优化
+
+### 观星台重构、默认静默注入与全端体验打磨（本地待测版）
+- **默认隐藏对话思维链中的 Hook 注入（`lib/ui/runtime-config.js`、`lib/agy/hooks.js`）**：新增 `diagnostics.showHookInjection` 开关（默认 `false`），在 AGY Desktop / CLI 默认下改用 `ephemeralMessage`（官方契约转换为隐藏系统消息）保持人格与历史记忆正常生效且不破坏聊天沉浸感；在「运行与诊断」及 CLI 菜单 `[3]` 中开启后切回明文 `systemMessage` 便于测试排查。
+- **3D 深空高维球面、可交互暖金恒星内核与低功耗渲染（`lib/ui/dashboard-html.js`、`lib/ui/view-model.js`）**：移除「复制共在手记」，升级为预烘焙 PSF 星点纹理 + 离屏深空银河底图（DPR 上限 `1.75`、低配电脑丝滑运行）、210 颗星云球面/赤道星带粒子与 2 道极细天球经纬环；让中心**暖金恒星内核（`☉ 恒星内核`）**始终清晰透出并支持悬停制动与点击固定（显示 `CORE.md` 一行底色摘要）；性格信标与记忆星改为天文衍射星芒并消除卡通土星环/菱形。
+- **PR #56 对抗审计修复（`lib/ui/view-model.js`、`lib/mcp/handlers.js`、`lib/ui/jepa-installer.js`）**：
+  - `P1-1`：`genesis_persona` 在写 `WIKI/` 前拦截非空旧版 V2 `VAULT/`（返回 `V2_VAULT_NEEDS_MIGRATION`），防止新建目录遮蔽旧记忆，并同步在 `detectHandwrittenFiles` 扫描 V2 `VAULT/` 与 `IDENTITY/`。
+  - `P2-1`：修复 `buildMigrationSummary` / `apply_migration` 与 `lib/migrate.js` 真实返回字段的对齐（`moves`/`legacyLogs`/`coreAction`/`archived`/`status`/`migratedCount`/`archivedCount`）。
+  - `P2-2`：`installJepaRuntime` 对称拒绝 `target inside source` 目录重叠。
+- **概念理顺与直白文案（`lib/ui/view-model.js`、`lib/ui/dashboard-html.js`、`lib/ui/cli-menu.js`）**：
+  - 将「一键坍缩此刻状态」（只读观测 `observe_collapse`）与剧透封印的「查看 Agent 当前起念」（目标驱动主动搭讪线索 `latent-obsession.json`，严格脱敏零 `psi`/零向量）清晰分开；
+  - 将第 3 页签重命名为「人格档案」，已有 `CORE.md` 时默认折叠空白库初始化向导。
+- **修复 MCP App 剪贴板写入（`lib/mcp/handlers.js`、`lib/ui/dashboard-html.js`）**：在 `ui://arupa/dashboard.html` 的 `_meta.ui.permissions` 补齐 `{ clipboardWrite: {} }`，并为「复制全文」增加 `<textarea>` + `document.execCommand('copy')` 回退逻辑。
+
+## [3.1.1] - 2026-12-26 · 修复 MCP App / Web 控制台内联脚本模板转义导致的渲染空白
+
+### 修复跨端控制台内联脚本正则转义缺陷并补齐语法编译护栏
+- **根因修复（`lib/ui/dashboard-html.js`）**：`renderDashboardHtml()` 改用 `String.raw` 模板并替换内联反引号为 `\x60`，彻底修复普通模板字符串吞掉正则反斜杠导致客户端报 `SyntaxError: Invalid regular expression`、iframe 白屏的问题。
+- **永久回归护栏（`test/v31-multi-agent-ui.test.js`）**：在 `U1` 中新增对 MCP App 与本地 Web 控制台两种模式下全部 `<script>` 块的 `new Function()` 语法编译断言，杜绝同类转义缺陷复发。
+
+## [3.1.0] - 2026-12-26 · 跨 Agent 统一星炬控制台（MCP App + Web UI）与 CLI 交互菜单
+
+### 跨生态统一 UI 布局模板（MCP App 原生面板 + 本地 Web 控制台）、CLI 交互菜单与端侧 JEPA 安装器
+- **统一跨端 UI 域（`./ui` → `lib/ui/`，零外部依赖、DAG 无环）**：
+  - `view-model.js`：复用 `WIKI/`、`SQLite v4`、`1024D` 潜态投影与 5 天沉淀，输出 `< 150 KB` 全脱敏 ViewModel（零宿主机路径、零原始向量、零评分），完整支持 `load_state` / `read_wiki_doc` / `search_facts` / `toggle_pin` / `archive_fact` / `save_settings` / `genesis_persona`（手写文件保护 + 备份覆写）/ `plan_migration` / `apply_migration`。
+  - `dashboard-html.js`：忠实复刻 DSH 星炬 Hero 版头与 280×280 相态干涉星云环 SVG（6 阶傅里叶谐波、36 方位刻度、32 束反向星冕、遵循 `prefers-reduced-motion`），四页签极简底线导航（观星与总览 / 白盒记忆库 / 人格与起念 / 运行与诊断），零外网请求、零 `innerHTML` 写入。
+  - `runtime-config.js`：`<state>/arupa-ui-config.json` 有界无符号链接持久化，已接入 `lib/agy/hooks.js`（`latent.mode = "off"` 时真实静音 `arupaTurnStep`）。
+- **AGY Desktop 原生 MCP App（`lib/mcp/handlers.js`）**：注册第 8 工具 `arupa_dashboard`（支持 `aux_pane` 右侧副面板与 `global` 侧栏入口）、第 9 工具 `arupa_ui_action`（`visibility: ["app"]`，不对模型暴露）及第 5 资源 `ui://arupa/dashboard.html`（`text/html;profile=mcp-app`，严格走 `TurnGate` `assertMemoryReadAllowed` 门控）。
+- **本地回环 Web 控制台（`arupa ui` / `lib/ui/http-console.js`）**：复用同一份 HTML 模板，强制回环绑定（拒 `0.0.0.0`）、256-bit 随机 Token（`#token=` 首帧擦除）、`timingSafeEqual`、严格 `Host`/`Origin`/CSP/`415` 防护与无 shell 浏览器拉起。
+- **零依赖标准 CLI 交互菜单（`arupa` 无参 TTY / `arupa menu` / `lib/ui/cli-menu.js`）**：7 项纯终端菜单支持键盘/数字导航与实时设置切换，非 TTY/CI 环境零阻塞打印命令行速览；`finally` 必恢复终端状态。
+- **端侧 JEPA 安装器（`arupa jepa-install` / `lib/ui/jepa-installer.js`）**：解压前 `tar -tf / -tvf` 预检阻断 Zip-Slip / 盘符冒号 / 符号链接与硬链接，经 `verifyJepaRuntimeBundle`（全树 SHA-256 + Unigram 分词器）校验通过后原子替换，失败无损回滚。
+- **测试基线**：新增 `test/v31-multi-agent-ui.test.js`（`U1–U5`），更新 MCP 工具计数断言（`7 → 9`），基线升至 `677 / 677 PASS`，`test-client-page.mjs` `37 / 37 PASS`。
+
+## [3.0.1] - 2026-12-26 · 零依赖 Unigram 分词器与端侧 JEPA 闭环
+
+### 零依赖纯 JS SentencePiece Unigram 分词器与端侧 JEPA 推理闭环
+- **纯 JS Unigram 分词器（`lib/ports/unigram-tokenizer.js`）**：100% 零外部依赖（仅 `node:crypto` + `node:fs`），支持有界 `O_NOFOLLOW | O_NONBLOCK` + `bigint` `(dev, ino)` 防符号链接读取与 `fd` 级 SHA-256 防 TOCTOU 校验（非法 `expectedSha256` 严格 fail-closed）、超长输入 UTF-16 代理对安全预切片、Unicode 码点级 Viterbi DP、连续 `<unk>` 折叠、特殊控制符 ID + 字面串双封禁防注入，以及 `<= 64` 码点词片入表上限。
+- **`PragmaticEncoderPort` 自动分词接线（`lib/ports/pragmatic-encoder.js`）**：自动加载侧载运行包中的 `tokenizer.json`，按 `manifest.textPrefix`（`e5` 系列默认 `'passage: '`）仅对分词器输入加前缀，确保 13 维语用韵律特征 `extractIntrinsic13` 严格基于无前缀原始文本；空占位 `{}` 仍无损回退 `tokenizer-adapter-missing`。
+- **回归测试（`test/v3-b-mcp-jepa.test.js`）**：新增 `B8` 分词器精确解码、抗注入、超长预切片与 `expectedSha256` fail-closed 回归覆盖（全量基线 `672 / 672 PASS`）。
+
 ## [3.0.0] - 2026-12-25 · 无相 · Arupa 3.0（星炬 / Pharos）
 
 ### 破坏性变更与升级指引（Breaking Major）

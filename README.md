@@ -1,4 +1,4 @@
-![无相 · Arupa V3.0 — 星炬 / Pharos](docs/arupa-banner.svg)
+![无相 · Arupa V3.1 — 星炬 / Pharos](docs/arupa-banner.svg)
 
 # 无相 · Arupa
 
@@ -53,7 +53,17 @@ New-Item -ItemType Directory -Force "$HOME/.arupa" | Out-Null
 arupa mcp --http --port 3847 --data-root "$HOME/.arupa/personas/default" --token-file "$HOME/.arupa/mcp.token"
 ```
 
-### 4. V2 → V3 零损迁移 & 检查更新
+### 4. 跨 Agent 统一控制台（MCP App / 本地 Web UI）、CLI 交互菜单 & JEPA 安装
+
+```powershell
+arupa                                         # 交互式终端启动 7 项标准 CLI 菜单（亦可用 arupa menu）
+arupa ui --open                               # 启动 127.0.0.1 回环图形控制台（同 AGY 原生界面模板）
+arupa jepa-install --from <dir-or-archive>    # 预审归档防 Zip-Slip + 全树 SHA-256 校验后原子安装 JEPA 运行包
+```
+
+> AGY Desktop 重载后，可在左侧边栏或右侧 `+` 副面板直接打开 **无相 · Arupa** 原生 MCP App 控制台（`ui://arupa/dashboard.html`）。
+
+### 5. V2 → V3 零损迁移 & 检查更新
 
 ```powershell
 arupa migrate --data-root <path> --dry-run    # 只读预览
@@ -68,11 +78,11 @@ node RUNTIME/scripts/check-update.mjs --json  # 通用只读更新检查
 
 ## 核心原理
 
-![无相 · Arupa V3.0 架构全景图](docs/arupa-architecture.png)
+![无相 · Arupa V3.1 架构全景图](docs/arupa-architecture.png)
 
-| 维度 | 传统提示词扮演 | 无相 · Arupa V3.0（星炬 / Pharos） |
+| 维度 | 传统提示词扮演 | 无相 · Arupa V3.1（星炬 / Pharos） |
 |---|---|---|
-| **架构形态** | 绑定单一聊天框架 | **单包多入口（`.` / `./client` / `./core` / `./mcp` / `./agy`）+ 6 端口契约** |
+| **架构形态** | 绑定单一聊天框架 | **单包多入口（`.` / `./client` / `./core` / `./mcp` / `./agy` / `./ui`）+ 6 端口契约** |
 | **前缀开销** | 2,500–4,000 字设定小作文 | **~130 字 `IDENTITY/CORE.md` 静态核（`-95.9%`），Prefix Cache 恒等** |
 | **白盒布局** | 散落多目录易冲突 | **1 核 3 域 `WIKI/{01-SELF,02-BOND,03-INSIGHTS}` + SQLite v4 单真源 + 零损迁移** |
 | **潜态与显影** | 每轮重写情绪散文 | **1024D Predict–Update 流形 + 5 天几何沉淀 + 观测者效应透镜（0 VRAM）** |

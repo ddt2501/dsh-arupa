@@ -12,13 +12,14 @@
  *   arupa --version | --help
  */
 
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { resolve, dirname, join } from 'node:path'
 import { createArupaMcpCore } from '../lib/mcp/index.js'
 import { resolveJepaRuntimeDir, createPragmaticEncoderPort, createStaticTurnGate } from '../lib/ports/core.js'
-import { arupaTurnStep, deployAgyPlugin, resolveAgyTurnGate } from '../lib/agy/index.js'
+import { arupaTurnStep, deployAgyPlugin, resolveAgyDataRoot, resolveAgyTurnGate, withArupaWriterLock } from '../lib/agy/index.js'
+import { installJepaRuntime, runInteractiveCliMenu, startLocalUiServer } from '../lib/ui/index.js'
 import { expandHomePath } from '../lib/paths.js'
 
 const BIN_DIR = dirname(fileURLToPath(import.meta.url))
@@ -62,22 +63,142 @@ function printHelp() {
   console.log(`arupa v${readVersion()} — Arupa 3.0 (Pharos) Unified CLI`)
   console.log('')
   console.log('Commands:')
+  console.log('  menu               Interactive terminal menu (default when run with no args in a TTY)')
+  console.log('  ui                 Launch loopback web console (--data-root, --port, --host, --open, --no-jepa)')
   console.log('  migrate ...        Zero-loss v2->v3 layout migration, rollback & --from-dsh clone')
   console.log('  mcp ...            Zero-dependency MCP server (--stdio / --http)')
   console.log('  deploy             Deploy native AGY plugin (--target agy --scope global|workspace --data-root)')
   console.log('  turn-step          Step latent state once and emit sanitized suffix (--data-root --text)')
   console.log('  health             Sanitized health & degraded-mode check (--data-root, --json)')
   console.log('  jepa-status        Check shared JEPA sidecar runtime status (--jepa-dir, --json)')
+  console.log('  jepa-install       Verify and install local JEPA runtime (--from <path> [--target] [--dry-run] [--json])')
   console.log('  --version          Print package version')
   console.log('  --help             Show this help')
+}
+
+function openBrowserNoShell(url) {
+  try {
+    if (process.platform === 'win32') {
+      const p = spawn('rundll32.exe', ['url.dll,FileProtocolHandler', url], { detached: true, stdio: 'ignore', windowsHide: true })
+      p.unref()
+      return true
+    }
+    const opener = process.platform === 'darwin' ? 'open' : 'xdg-open'
+    const p = spawn(opener, [url], { detached: true, stdio: 'ignore', windowsHide: true })
+    p.unref()
+    return true
+  } catch {
+    return false
+  }
 }
 
 const [cmd, ...rest] = process.argv.slice(2)
 
 try {
-  if (!cmd || cmd === '--help' || cmd === '-h' || cmd === 'help') {
+  if (!cmd) {
+    const canTty = Boolean(process.stdin.isTTY && process.stdout.isTTY && process.env.CI !== 'true' && process.env.ARUPA_NON_INTERACTIVE !== '1')
+    if (canTty) {
+      const dataRoot = resolveAgyDataRoot({}, process.env)
+      const enc = createPragmaticEncoderPort({ enabled: true })
+      await enc.ready()
+      const res = await runInteractiveCliMenu({
+        dataRoot,
+        pragmaticEncoder: enc,
+        version: readVersion(),
+        withLock: (fn) => withArupaWriterLock(join(dataRoot, 'RUNTIME', 'state'), fn),
+        onDeployAgy: async (scope) => deployAgyPlugin({ scope, dataRoot, initDataRoot: false }),
+        onLaunchUi: async () => {
+          const srv = await startLocalUiServer({ dataRoot, pragmaticEncoder: enc, version: readVersion(), withLock: (fn) => withArupaWriterLock(join(dataRoot, 'RUNTIME', 'state'), fn) })
+          openBrowserNoShell(srv.launchUrl)
+          return srv
+        },
+      })
+      enc.dispose()
+      process.exit(res.exitCode ?? 0)
+    }
     printHelp()
     process.exit(0)
+  }
+  if (cmd === '--help' || cmd === '-h' || cmd === 'help') {
+    printHelp()
+    process.exit(0)
+  }
+  if (cmd === 'menu') {
+    const { flags, values } = parseFlags(rest, new Set(['no-jepa', 'help']), new Set(['data-root', 'jepa-dir']))
+    if (flags.has('help')) {
+      console.log('Usage: arupa menu [--data-root <path>] [--no-jepa] [--jepa-dir <path>]')
+      process.exit(0)
+    }
+    const dataRoot = resolveAgyDataRoot({ dataRoot: values['data-root'] }, process.env)
+    const enc = createPragmaticEncoderPort({
+      enabled: !flags.has('no-jepa'),
+      ...(values['jepa-dir'] ? { runtimeDir: expandHomePath(values['jepa-dir']) } : {}),
+    })
+    if (!flags.has('no-jepa')) await enc.ready()
+    const res = await runInteractiveCliMenu({
+      dataRoot,
+      pragmaticEncoder: enc,
+      version: readVersion(),
+      withLock: (fn) => withArupaWriterLock(join(dataRoot, 'RUNTIME', 'state'), fn),
+      onDeployAgy: async (scope) => deployAgyPlugin({ scope, dataRoot, initDataRoot: false }),
+      onLaunchUi: async () => {
+        const srv = await startLocalUiServer({ dataRoot, pragmaticEncoder: enc, version: readVersion(), withLock: (fn) => withArupaWriterLock(join(dataRoot, 'RUNTIME', 'state'), fn) })
+        openBrowserNoShell(srv.launchUrl)
+        return srv
+      },
+    })
+    enc.dispose()
+    process.exit(res.exitCode ?? 0)
+  }
+  if (cmd === 'ui') {
+    const { flags, values } = parseFlags(rest, new Set(['open', 'no-jepa', 'json', 'help']), new Set(['data-root', 'host', 'port', 'jepa-dir']))
+    if (flags.has('help')) {
+      console.log('Usage: arupa ui [--data-root <path>] [--host 127.0.0.1] [--port 0] [--open] [--no-jepa] [--jepa-dir <path>] [--json]')
+      process.exit(0)
+    }
+    const dataRoot = resolveAgyDataRoot({ dataRoot: values['data-root'] }, process.env)
+    const port = values.port !== undefined ? Number(values.port) : 0
+    if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error(`Invalid --port: ${values.port}`)
+    const enc = createPragmaticEncoderPort({
+      enabled: !flags.has('no-jepa'),
+      ...(values['jepa-dir'] ? { runtimeDir: expandHomePath(values['jepa-dir']) } : {}),
+    })
+    if (!flags.has('no-jepa')) await enc.ready()
+    const srv = await startLocalUiServer({
+      dataRoot,
+      host: values.host ?? '127.0.0.1',
+      port,
+      pragmaticEncoder: enc,
+      version: readVersion(),
+      withLock: (fn) => withArupaWriterLock(join(dataRoot, 'RUNTIME', 'state'), fn),
+    })
+    if (flags.has('json')) console.log(JSON.stringify({ ok: true, host: srv.host, port: srv.port, url: srv.launchUrl }, null, 2))
+    else console.log(`[arupa ui] Listening on ${srv.launchUrl} (Ctrl+C to stop)`)
+    if (flags.has('open')) openBrowserNoShell(srv.launchUrl)
+    const shutdown = async () => {
+      await srv.close()
+      enc.dispose()
+      process.exit(0)
+    }
+    process.once('SIGINT', shutdown)
+    process.once('SIGTERM', shutdown)
+    await new Promise(() => {})
+  }
+  if (cmd === 'jepa-install') {
+    const { flags, values } = parseFlags(rest, new Set(['dry-run', 'json', 'help']), new Set(['from', 'target']))
+    if (flags.has('help')) {
+      console.log('Usage: arupa jepa-install --from <dir-or-archive> [--target <dir>] [--dry-run] [--json]')
+      process.exit(0)
+    }
+    if (!values.from) throw new Error('Missing required --from <dir-or-archive>')
+    const res = installJepaRuntime({
+      fromPath: values.from,
+      targetDir: values.target,
+      dryRun: flags.has('dry-run'),
+    })
+    if (flags.has('json')) console.log(JSON.stringify(res, null, 2))
+    else console.log(`[arupa jepa-install] ok=${res.ok} dryRun=${res.dryRun} installed=${res.installed} modelId=${res.modelId ?? 'none'} reason=${res.reason ?? 'none'}`)
+    process.exit(res.ok ? 0 : 1)
   }
   if (cmd === '--version' || cmd === '-v') {
     console.log(readVersion())
