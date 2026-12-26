@@ -2,6 +2,16 @@
 
 本文件记录 `dsh-arupa`（V2 旧包名 `dsh-doubao-memory`）的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [3.1.2] - 2026-12-26 · 交互式星空点阵观星台、静默 Hook 注入与剪贴板/术语优化
+
+### 观星台重构、默认静默注入与全端体验打磨（本地待测版）
+- **默认隐藏对话思维链中的 Hook 注入（`lib/ui/runtime-config.js`、`lib/agy/hooks.js`）**：新增 `diagnostics.showHookInjection` 开关（默认 `false`），在 AGY Desktop / CLI 默认下改用 `ephemeralMessage`（官方契约转换为隐藏系统消息）保持人格与历史记忆正常生效且不破坏聊天沉浸感；在「运行与诊断」及 CLI 菜单 `[3]` 中开启后切回明文 `systemMessage` 便于测试排查。
+- **交互式星空点阵 `<canvas>`（`lib/ui/dashboard-html.js`、`lib/ui/view-model.js`）**：移除「复制共在手记」，以高分屏物理点阵画布替代静态 SVG 星云环，支持鼠标扰动回弹、悬停查看 6 项白话性格倾向与唤醒记忆十字星、点击或按钮触发坍缩波纹；支持 `prefers-reduced-motion` 与页签隐藏自动暂停，并严格在每次 `render()` 前清理 RAF / ResizeObserver。
+- **概念理顺与直白文案（`lib/ui/view-model.js`、`lib/ui/dashboard-html.js`、`lib/ui/cli-menu.js`）**：
+  - 将「一键坍缩此刻状态」（只读观测 `observe_collapse`）与剧透封印的「查看 Agent 当前起念」（目标驱动主动搭讪线索 `latent-obsession.json`，严格脱敏零 `psi`/零向量）清晰分开；
+  - 将第 3 页签重命名为「人格档案」，已有 `CORE.md` 时默认折叠空白库初始化向导。
+- **修复 MCP App 剪贴板写入（`lib/mcp/handlers.js`、`lib/ui/dashboard-html.js`）**：在 `ui://arupa/dashboard.html` 的 `_meta.ui.permissions` 补齐 `{ clipboardWrite: {} }`，并为「复制全文」增加 `<textarea>` + `document.execCommand('copy')` 回退逻辑。
+
 ## [3.1.1] - 2026-12-26 · 修复 MCP App / Web 控制台内联脚本模板转义导致的渲染空白
 
 ### 修复跨端控制台内联脚本正则转义缺陷并补齐语法编译护栏

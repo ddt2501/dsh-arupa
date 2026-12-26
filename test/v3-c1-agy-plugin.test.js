@@ -21,6 +21,7 @@ import { openMemoryStore } from '../lib/memory/core.js'
 import { createLatentEngine } from '../lib/latent-engine.js'
 import { createNoopPragmaticEncoder, createStaticTurnGate } from '../lib/ports/core.js'
 import { createArupaMcpCore } from '../lib/mcp/index.js'
+import { writeRuntimeUiConfig } from '../lib/ui/index.js'
 import {
   WRITER_LOCK_FILE,
   withArupaWriterLock,
@@ -297,10 +298,18 @@ test('C1.3: SessionStart / PreInvocation(invocationNum===0 门控与幂等) / St
     const paths = seedPersonaRoot(root)
     const t0 = Date.parse('2026-12-25T11:00:00Z')
 
-    // SessionStart injects CORE.md for owner
+    // SessionStart injects CORE.md as hidden ephemeralMessage by default (showHookInjection=false)
     const ss = await handleSessionStart({ conversationId: 'conv-1' }, { paths, env: {} })
-    assert.ok(ss.injectSteps?.[0]?.systemMessage?.systemMessage?.includes('客观克制'))
+    assert.ok(ss.injectSteps?.[0]?.ephemeralMessage?.includes('客观克制'))
+    assert.equal(ss.injectSteps?.[0]?.systemMessage, undefined, '默认静默模式下不应输出可见 systemMessage')
     assert.deepEqual(Object.keys(ss), ['injectSteps'], '仅允许 protojson 合法键')
+
+    // Diagnostic mode ON switches SessionStart and PreInvocation to visible systemMessage
+    writeRuntimeUiConfig(paths, { diagnostics: { showHookInjection: true } })
+    const ssDiag = await handleSessionStart({ conversationId: 'conv-1' }, { paths, env: {} })
+    assert.ok(ssDiag.injectSteps?.[0]?.systemMessage?.systemMessage?.includes('客观克制'))
+    assert.equal(ssDiag.injectSteps?.[0]?.ephemeralMessage, undefined, '诊断开启时应输出 systemMessage')
+    writeRuntimeUiConfig(paths, { diagnostics: { showHookInjection: false } })
 
     // PreInvocation MUST skip invocationNum > 0, null/false/'', AND missing invocationNum key!
     const piMissing = await handlePreInvocation({
@@ -341,6 +350,35 @@ test('C1.3: SessionStart / PreInvocation(invocationNum===0 门控与幂等) / St
     }, { paths, env: {}, now: t0 + 2000 })
     const engAfterDup = createLatentEngine({ paths, getMode: () => 'active', enableEventLog: false })
     assert.equal(engAfterDup.getState().turnCount, 1, '相同 conversationId+stepIdx+text 必须幂等跳过')
+
+    // PreInvocation respects diagnostics.showHookInjection (default ephemeralMessage vs diagnostic systemMessage)
+    const piOffRoot = makeTempDir('arupa-c1-pioff-')
+    const piOnRoot = makeTempDir('arupa-c1-pion-')
+    try {
+      const piOffPaths = seedPersonaRoot(piOffRoot)
+      const piDefault = await handlePreInvocation({
+        conversationId: 'conv-diag-off',
+        invocationNum: 0,
+        initialNumSteps: 0,
+        lastUserInput: '今晚带尼康 50mm f/1.4 AI-S 镜头去拍夜景',
+      }, { paths: piOffPaths, env: {}, now: t0 + 2500 })
+      assert.ok(piDefault.injectSteps?.[0]?.ephemeralMessage?.includes('50mm'), '默认静默模式下 PreInvocation 应输出 ephemeralMessage')
+      assert.equal(piDefault.injectSteps?.[0]?.systemMessage, undefined)
+
+      const piOnPaths = seedPersonaRoot(piOnRoot)
+      writeRuntimeUiConfig(piOnPaths, { diagnostics: { showHookInjection: true } })
+      const piDiag = await handlePreInvocation({
+        conversationId: 'conv-diag-on',
+        invocationNum: 0,
+        initialNumSteps: 0,
+        lastUserInput: '今晚带尼康 50mm f/1.4 AI-S 镜头去拍夜景',
+      }, { paths: piOnPaths, env: {}, now: t0 + 2500 })
+      assert.ok(piDiag.injectSteps?.[0]?.systemMessage?.systemMessage?.includes('50mm'), '诊断开启时 PreInvocation 应输出 systemMessage')
+      assert.equal(piDiag.injectSteps?.[0]?.ephemeralMessage, undefined)
+    } finally {
+      rmSync(piOffRoot, { recursive: true, force: true })
+      rmSync(piOnRoot, { recursive: true, force: true })
+    }
 
     // Stop skips when continuationActive=true
     const transcriptFile = join(root, 'antigravity-cli', 'brain', 'conv-1', 'transcript.jsonl')
@@ -396,10 +434,16 @@ test('C1.3: SessionStart / PreInvocation(invocationNum===0 门控与幂等) / St
     const engAfterStopDup = createLatentEngine({ paths, getMode: () => 'active', isSelfUtteranceSeedsEnabled: () => true, enableEventLog: false })
     assert.equal(engAfterStopDup.getSelfUtteranceCount(), 1, '相同 stopKey 必须幂等去重')
 
-    // CLI subprocess: session-start & detached stop return valid JSON promptly
+    // CLI subprocess: session-start defaults to hidden ephemeralMessage; diagnostic toggle emits systemMessage
     const cliSs = runHookCli('session-start', { conversationId: 'conv-cli' }, { dataRoot: root })
     assert.equal(cliSs.status, 0, cliSs.stderr)
-    assert.ok(JSON.parse(cliSs.stdout).injectSteps[0].systemMessage.systemMessage.includes('客观克制'))
+    assert.ok(JSON.parse(cliSs.stdout).injectSteps[0].ephemeralMessage.includes('客观克制'))
+
+    writeRuntimeUiConfig(paths, { diagnostics: { showHookInjection: true } })
+    const cliSsDiag = runHookCli('session-start', { conversationId: 'conv-cli-diag' }, { dataRoot: root })
+    assert.equal(cliSsDiag.status, 0, cliSsDiag.stderr)
+    assert.ok(JSON.parse(cliSsDiag.stdout).injectSteps[0].systemMessage.systemMessage.includes('客观克制'))
+    writeRuntimeUiConfig(paths, { diagnostics: { showHookInjection: false } })
 
     const cliStop = runHookCli('stop', {
       conversationId: 'conv-cli-detached',
@@ -561,7 +605,7 @@ test('C1.6: arupa deploy --target agy --scope workspace + 真实 agy plugin vali
       encoding: 'utf8',
     })
     assert.equal(ssViaLauncher.status, 0, ssViaLauncher.stderr)
-    assert.ok(JSON.parse(ssViaLauncher.stdout).injectSteps[0].systemMessage.systemMessage.includes('绝不可覆盖现有核心'))
+    assert.ok(JSON.parse(ssViaLauncher.stdout).injectSteps[0].ephemeralMessage.includes('绝不可覆盖现有核心'))
 
     const piViaLauncher = spawnSync(process.execPath, [runHook, 'pre-invocation'], {
       input: JSON.stringify({

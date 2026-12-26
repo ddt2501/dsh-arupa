@@ -40,6 +40,7 @@ import {
   renderDashboardHtml,
   startLocalUiServer,
   stepCliMenuKey,
+  writeRuntimeUiConfig,
 } from '../lib/ui/index.js'
 
 function makeTempDir(prefix = 'arupa-u-') {
@@ -137,13 +138,18 @@ test('U1: MCP App 注册（ui:// 资源、aux_pane/global 入口、app-only 动�
     const uiResMeta = core.resources.find((r) => r.uri === DASHBOARD_RESOURCE_URI)
     assert.ok(uiResMeta)
     assert.equal(uiResMeta.mimeType, DASHBOARD_MIME_TYPE)
+    assert.deepEqual(uiResMeta._meta?.ui?.permissions?.clipboardWrite, {}, 'ui 资源元数据必须声明 clipboardWrite 权限')
 
     const uiRes = await core.readResource(DASHBOARD_RESOURCE_URI)
     const html = uiRes.contents[0].text
     assert.equal(uiRes.contents[0].mimeType, DASHBOARD_MIME_TYPE)
+    assert.deepEqual(uiRes.contents[0]._meta?.ui?.permissions?.clipboardWrite, {}, 'readResource 返回体必须声明 clipboardWrite 权限')
     assert.ok(html.length > 5000 && html.length < 150_000)
     assert.ok(!/https?:\/\//i.test(html.replaceAll('http://www.w3.org/2000/svg', '')), 'MCP App 单文件 HTML 不得包含外部 http(s) URL')
     assert.ok(!html.includes('innerHTML'), 'MCP App HTML 严禁使用 innerHTML')
+    assert.ok(!html.includes('复制共在手记'), 'UI HTML 必须已移除「复制共在手记」')
+    assert.ok(html.includes('starfield-canvas') && html.includes("'canvas'"), 'UI HTML 必须包含交互式星空点阵 canvas')
+    assert.ok(html.includes('人格档案'), 'Tab 3 必须已重命名为「人格档案」')
     assert.ok(!html.includes(root), 'UI HTML 模板不得泄漏宿主机路径')
 
     const dashCall = await core.callTool('arupa_dashboard', { section: 'overview' })
@@ -151,7 +157,11 @@ test('U1: MCP App 注册（ui:// 资源、aux_pane/global 入口、app-only 动�
     const serialized = JSON.stringify(dashCall.structuredContent)
     assert.ok(!serialized.includes(root), 'arupa_dashboard 返回体严禁泄漏宿主机绝对路径')
     assert.equal(dashCall.structuredContent.view.observatory.restricted, false)
+    assert.equal(dashCall.structuredContent.view.observatory.journalMarkdown, undefined, 'ViewModel 不得再返回 journalMarkdown')
+    assert.ok(dashCall.structuredContent.view.observatory.obsession, 'ViewModel 必须返回脱敏 obsession 状态')
+    assert.equal('psi' in dashCall.structuredContent.view.observatory.obsession, false, 'obsession 不得暴露数值 psi')
     assert.equal(dashCall.structuredContent.view.whitebox.wiki.docCount, 3)
+    assert.equal(dashCall.structuredContent.view.persona.config.diagnostics.showHookInjection, false, 'showHookInjection 默认必须关闭')
     core.dispose()
 
     const localHtml = renderDashboardHtml({ localMode: true })
@@ -183,6 +193,7 @@ test('U2: arupa_ui_action 全生命周期、TurnGate 隔离、手写保护、设
       pragmaticEncoder: createNoopPragmaticEncoder('off'),
     })
     assert.equal((await peerCore.callTool('arupa_ui_action', { action: 'load_state' })).isError, true)
+    assert.equal((await peerCore.callTool('arupa_ui_action', { action: 'observe_collapse' })).isError, true)
     assert.equal((await peerCore.callTool('arupa_ui_action', { action: 'save_settings', settings: { latent: { mode: 'off' } } })).isError, true)
     await assert.rejects(() => peerCore.readResource(DASHBOARD_RESOURCE_URI), { code: 'PERMISSION_DENIED' })
     peerCore.dispose()
@@ -196,15 +207,41 @@ test('U2: arupa_ui_action 全生命周期、TurnGate 隔离、手写保护、设
     const roLoad = await roCore.callTool('arupa_ui_action', { action: 'load_state' })
     assert.ok(!roLoad.isError)
     assert.equal(roLoad.structuredContent.view.observatory.restricted, true)
+    assert.equal((await roCore.callTool('arupa_ui_action', { action: 'observe_collapse' })).isError, true)
     assert.equal((await roCore.callTool('arupa_ui_action', { action: 'toggle_pin', id: 1, pinned: true })).isError, true)
     roCore.dispose()
 
-    // owner full lifecycle
+    // owner full lifecycle (seed obsession file to verify zero-psi redaction)
+    const nowMs = Date.now()
+    writeFile(join(paths.state, 'latent-obsession.json'), JSON.stringify({
+      version: 1,
+      state: 'preparing',
+      psi: 0.67,
+      vObs: [0.1, 0.2, 0.3],
+      anchorCue: `记得问问 C:\\Users\\secret\\notes.md 的事`,
+      notes: [{ text: '提前查一下 D:\\secret\\plan.txt', source: 'prep', at: nowMs - 3600_000 }],
+      prepCount: 1,
+      createdAt: nowMs - 86_400_000,
+      updatedAt: nowMs - 3600_000,
+      expiresAt: nowMs + 5 * 86_400_000,
+    }))
     const core = createArupaMcpCore({
       paths,
       turnGate: createStaticTurnGate({ role: 'owner', source: 'test' }),
       pragmaticEncoder: createNoopPragmaticEncoder('off'),
     })
+
+    // observe_collapse returns plain labels + sanitized obsession with zero psi/vObs/paths
+    const collapse = await core.callTool('arupa_ui_action', { action: 'observe_collapse' })
+    assert.ok(!collapse.isError)
+    assert.ok(collapse.structuredContent.snapshot.settledLabel)
+    assert.ok(collapse.structuredContent.snapshot.axes.every((a) => Boolean(a.plainLabel)))
+    assert.equal(collapse.structuredContent.obsession.active, true)
+    assert.equal(collapse.structuredContent.obsession.phaseLabel, '正在暗中积累线索')
+    assert.equal('psi' in collapse.structuredContent.obsession, false)
+    assert.equal('vObs' in collapse.structuredContent.obsession, false)
+    assert.ok(!JSON.stringify(collapse.structuredContent.obsession).includes('C:\\Users\\secret'))
+    assert.ok(!JSON.stringify(collapse.structuredContent.obsession).includes('D:\\secret'))
 
     // Traversal rejected on read_wiki_doc
     const trav = await core.callTool('arupa_ui_action', { action: 'read_wiki_doc', path: '../IDENTITY/CORE.md' })
@@ -239,6 +276,20 @@ test('U2: arupa_ui_action 全生命周期、TurnGate 隔离、手写保护、设
     assert.ok(!backedUp.isError)
     assert.ok(existsSync(join(root, 'IDENTITY', 'SNAPSHOTS')))
 
+    // save_settings persists diagnostics.showHookInjection true -> false
+    const saveDiagOn = await core.callTool('arupa_ui_action', {
+      action: 'save_settings',
+      settings: { diagnostics: { showHookInjection: true } },
+    })
+    assert.ok(!saveDiagOn.isError)
+    assert.equal(saveDiagOn.structuredContent.config.diagnostics.showHookInjection, true)
+    const saveDiagOff = await core.callTool('arupa_ui_action', {
+      action: 'save_settings',
+      settings: { diagnostics: { showHookInjection: false } },
+    })
+    assert.ok(!saveDiagOff.isError)
+    assert.equal(saveDiagOff.structuredContent.config.diagnostics.showHookInjection, false)
+
     // save_settings persists to arupa-ui-config.json and silences arupaTurnStep when mode === 'off'
     const saveOff = await core.callTool('arupa_ui_action', {
       action: 'save_settings',
@@ -254,6 +305,7 @@ test('U2: arupa_ui_action 全生命周期、TurnGate 隔离、手写保护、设
     assert.equal(stepOff.skipped, true)
     assert.equal(stepOff.reason, 'latent-off')
     assert.equal(stepOff.suffix, '')
+    writeRuntimeUiConfig(paths, { latent: { mode: 'active' } })
     core.dispose()
 
     // Fresh root allows genesis_persona cleanly and marks files generated-by
@@ -379,14 +431,15 @@ test('U3: arupa ui 本地回环 Web 控制台安全基线（拒 0.0.0.0、GET / 
 test('U4: CLI 交互菜单纯状态机导航/切换与非 TTY 零阻塞直出', () => {
   assert.equal(MENU_ITEMS.length, 7)
   let st = createCliMenuState({
-    header: { version: '3.1.0', layout: 'v3', latentMode: 'active', turnCount: 5, factCount: 2, jepa: { mode: 'jepa-onnx' } },
-    persona: { config: { latent: { mode: 'active', associativePriming: true } } },
+    header: { version: '3.1.2', layout: 'v3', latentMode: 'active', turnCount: 5, factCount: 2, jepa: { mode: 'jepa-onnx' } },
+    persona: { config: { latent: { mode: 'active', associativePriming: true }, diagnostics: { showHookInjection: false } } },
     whitebox: { wiki: { docs: [] }, facts: { counts: {}, items: [] } },
     runtime: { jepa: { mode: 'jepa-onnx', ready: true }, migration: { alreadyV3: true } },
   })
   const home = renderCliMenuFrame(st)
   assert.ok(home.includes('无相 · Arupa'))
-  assert.ok(home.includes('星炬观星与健康快照'))
+  assert.ok(home.includes('星炬观星与状态坍缩'))
+  assert.ok(home.includes('人格档案与空白库初始化'))
 
   st = stepCliMenuKey(st, { name: 'down' }).state
   assert.equal(st.cursor, 1)
@@ -394,6 +447,14 @@ test('U4: CLI 交互菜单纯状态机导航/切换与非 TTY 零阻塞直出', 
   assert.equal(enterSettings.state.screen, 'settings')
   const toggleMode = stepCliMenuKey(enterSettings.state, { name: 'return' })
   assert.deepEqual(toggleMode.effect, { type: 'save_settings', patch: { latent: { mode: 'shadow' } } })
+  // Move cursor to diagnostics.showHookInjection (row 7: mode=0, 6 latent toggles=1..6, diagnostics=7)
+  let sDiag = enterSettings.state
+  for (let i = 0; i < 7; i++) sDiag = stepCliMenuKey(sDiag, { name: 'down' }).state
+  assert.equal(sDiag.subCursor, 7)
+  const toggleDiag = stepCliMenuKey(sDiag, { name: 'return' })
+  assert.deepEqual(toggleDiag.effect, { type: 'save_settings', patch: { diagnostics: { showHookInjection: true } } })
+  const settingsFrame = renderCliMenuFrame(sDiag)
+  assert.ok(settingsFrame.includes('诊断：思维链显示人格与历史片段注入'))
   const back = stepCliMenuKey(toggleMode.state, { str: 'b' }).state
   assert.equal(back.screen, 'home')
   assert.equal(stepCliMenuKey(back, { str: 'q' }).state.shouldQuit, true)
