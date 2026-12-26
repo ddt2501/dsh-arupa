@@ -1,0 +1,479 @@
+/**
+ * Stage 2A · Arupa 3.1 跨 Agent 统一 Web UI 模板（MCP App + `arupa ui`）、零依赖 CLI 交互菜单与 JEPA 安装器测试（U1 – U5）
+ */
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { spawnSync } from 'node:child_process'
+import { request as httpRequest } from 'node:http'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+
+import { PACKAGE_ROOT, resolvePaths } from '../lib/paths.js'
+import { openMemoryStore } from '../lib/memory/core.js'
+import {
+  DEFAULT_JEPA_MANIFEST_FILE,
+  DEFAULT_JEPA_MODEL_FILE,
+  DEFAULT_JEPA_TOKENIZER_FILE,
+  createNoopPragmaticEncoder,
+  createStaticTurnGate,
+} from '../lib/ports/core.js'
+import { createArupaMcpCore } from '../lib/mcp/index.js'
+import { arupaTurnStep } from '../lib/agy/index.js'
+import {
+  DASHBOARD_MIME_TYPE,
+  DASHBOARD_RESOURCE_URI,
+  MENU_ITEMS,
+  UI_CONFIG_FILENAME,
+  createCliMenuState,
+  installJepaRuntime,
+  renderCliMenuFrame,
+  renderDashboardHtml,
+  startLocalUiServer,
+  stepCliMenuKey,
+} from '../lib/ui/index.js'
+
+function makeTempDir(prefix = 'arupa-u-') {
+  return mkdtempSync(join(tmpdir(), prefix))
+}
+
+function writeFile(filePath, content) {
+  mkdirSync(dirname(filePath), { recursive: true })
+  writeFileSync(filePath, content, 'utf8')
+}
+
+function sha256(buf) {
+  return createHash('sha256').update(buf).digest('hex')
+}
+
+function seedRoot(root) {
+  writeFile(join(root, 'IDENTITY', 'CORE.md'), '# CORE\n客观冷静的协作伙伴。\n')
+  writeFile(join(root, 'WIKI', '01-SELF', '边界.md'), '---\n断言:\n  - 坚持实证\n---\n# 边界\n只讲真实证据。\n')
+  writeFile(join(root, 'WIKI', '02-BOND', '约定.md'), '---\n断言:\n  - 简洁直接\n---\n# 约定\n直奔主题。\n')
+  writeFile(
+    join(root, 'RUNTIME', 'manas-system', 'data', 'manas-latent', '2026-12-20.json'),
+    JSON.stringify({
+      cycleDate: '2026-12-20',
+      postureCentroid: [0.15, -0.1, 0.25, 0.05, -0.05, 0.1],
+      postureSpread: [0.22, 0.28, 0.26, 0.3, 0.28, 0.24],
+    }),
+  )
+  const paths = resolvePaths({ dataRoot: root })
+  const store = openMemoryStore(paths.memoryDb)
+  store.insert({
+    subject: '用户',
+    predicate: '常用相机',
+    object: '尼康 FM2',
+    type: 'fact',
+    quote: '平时出门常带尼康 FM2',
+    source_ref: 'session:u1',
+    confidence: 0.92,
+  })
+  store.close()
+  return paths
+}
+
+function makeMiniUnigramJson() {
+  return {
+    version: '1.0',
+    pre_tokenizer: { type: 'Metaspace', replacement: '\u2581', add_prefix_space: true },
+    post_processor: {
+      type: 'TemplateProcessing',
+      single: [
+        { SpecialToken: { id: '<s>', type_id: 0 } },
+        { Sequence: { id: 'A', type_id: 0 } },
+        { SpecialToken: { id: '</s>', type_id: 0 } },
+      ],
+      special_tokens: {
+        '<s>': { id: '<s>', ids: [0], tokens: ['<s>'] },
+        '</s>': { id: '</s>', ids: [2], tokens: ['</s>'] },
+      },
+    },
+    added_tokens: [
+      { id: 0, content: '<s>', special: true },
+      { id: 1, content: '<pad>', special: true },
+      { id: 2, content: '</s>', special: true },
+      { id: 3, content: '<unk>', special: true },
+    ],
+    model: {
+      type: 'Unigram',
+      unk_id: 3,
+      vocab: [['<s>', 0], ['<pad>', 0], ['</s>', 0], ['<unk>', 0], ['\u2581hi', -1]],
+    },
+  }
+}
+
+test('U1: MCP App 注册（ui:// 资源、aux_pane/global 入口、app-only 动作、零外链/零 innerHTML/零路径泄漏）', async () => {
+  const root = makeTempDir('arupa-u1-')
+  try {
+    const paths = seedRoot(root)
+    const core = createArupaMcpCore({
+      paths,
+      turnGate: createStaticTurnGate({ role: 'owner', source: 'test' }),
+      pragmaticEncoder: createNoopPragmaticEncoder('off'),
+    })
+
+    const dashTool = core.tools.find((t) => t.name === 'arupa_dashboard')
+    assert.ok(dashTool, '必须注册 arupa_dashboard')
+    assert.equal(dashTool._meta.ui.resourceUri, DASHBOARD_RESOURCE_URI)
+    assert.equal(dashTool._meta['ui/resourceUri'], DASHBOARD_RESOURCE_URI)
+    const epTypes = dashTool._meta['com.google.antigravity/ui'].entrypoints.map((e) => e.type)
+    assert.ok(epTypes.includes('aux_pane'))
+    assert.ok(epTypes.includes('global'))
+
+    const actTool = core.tools.find((t) => t.name === 'arupa_ui_action')
+    assert.ok(actTool, '必须注册 arupa_ui_action')
+    assert.deepEqual(actTool._meta.ui.visibility, ['app'], 'arupa_ui_action 必须仅对 app 可见')
+
+    const uiResMeta = core.resources.find((r) => r.uri === DASHBOARD_RESOURCE_URI)
+    assert.ok(uiResMeta)
+    assert.equal(uiResMeta.mimeType, DASHBOARD_MIME_TYPE)
+
+    const uiRes = await core.readResource(DASHBOARD_RESOURCE_URI)
+    const html = uiRes.contents[0].text
+    assert.equal(uiRes.contents[0].mimeType, DASHBOARD_MIME_TYPE)
+    assert.ok(html.length > 5000 && html.length < 150_000)
+    assert.ok(!/https?:\/\//i.test(html.replaceAll('http://www.w3.org/2000/svg', '')), 'MCP App 单文件 HTML 不得包含外部 http(s) URL')
+    assert.ok(!html.includes('innerHTML'), 'MCP App HTML 严禁使用 innerHTML')
+    assert.ok(!html.includes(root), 'UI HTML 模板不得泄漏宿主机路径')
+
+    const dashCall = await core.callTool('arupa_dashboard', { section: 'overview' })
+    assert.ok(!dashCall.isError)
+    const serialized = JSON.stringify(dashCall.structuredContent)
+    assert.ok(!serialized.includes(root), 'arupa_dashboard 返回体严禁泄漏宿主机绝对路径')
+    assert.equal(dashCall.structuredContent.view.observatory.restricted, false)
+    assert.equal(dashCall.structuredContent.view.whitebox.wiki.docCount, 3)
+    core.dispose()
+
+    const localHtml = renderDashboardHtml({ localMode: true })
+    assert.ok(localHtml.includes('window.__ARUPA_LOCAL__'))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('U2: arupa_ui_action 全生命周期、TurnGate 隔离、手写保护、设置持久化与 latent.mode=off 生效', async () => {
+  const root = makeTempDir('arupa-u2-')
+  const cleanRoot = makeTempDir('arupa-u2-gen-')
+  try {
+    const paths = seedRoot(root)
+
+    // peer_bot fail-closed on read, UI resource read, and write
+    const peerCore = createArupaMcpCore({
+      paths,
+      turnGate: createStaticTurnGate({ role: 'peer_bot', source: 'test' }),
+      pragmaticEncoder: createNoopPragmaticEncoder('off'),
+    })
+    assert.equal((await peerCore.callTool('arupa_ui_action', { action: 'load_state' })).isError, true)
+    assert.equal((await peerCore.callTool('arupa_ui_action', { action: 'save_settings', settings: { latent: { mode: 'off' } } })).isError, true)
+    await assert.rejects(() => peerCore.readResource(DASHBOARD_RESOURCE_URI), { code: 'PERMISSION_DENIED' })
+    peerCore.dispose()
+
+    // readonly can read whitebox/facts but observatory is restricted & writes denied
+    const roCore = createArupaMcpCore({
+      paths,
+      turnGate: createStaticTurnGate({ role: 'readonly', source: 'test' }),
+      pragmaticEncoder: createNoopPragmaticEncoder('off'),
+    })
+    const roLoad = await roCore.callTool('arupa_ui_action', { action: 'load_state' })
+    assert.ok(!roLoad.isError)
+    assert.equal(roLoad.structuredContent.view.observatory.restricted, true)
+    assert.equal((await roCore.callTool('arupa_ui_action', { action: 'toggle_pin', id: 1, pinned: true })).isError, true)
+    roCore.dispose()
+
+    // owner full lifecycle
+    const core = createArupaMcpCore({
+      paths,
+      turnGate: createStaticTurnGate({ role: 'owner', source: 'test' }),
+      pragmaticEncoder: createNoopPragmaticEncoder('off'),
+    })
+
+    // Traversal rejected on read_wiki_doc
+    const trav = await core.callTool('arupa_ui_action', { action: 'read_wiki_doc', path: '../IDENTITY/CORE.md' })
+    assert.equal(trav.isError, true)
+
+    // Valid doc read
+    const doc = await core.callTool('arupa_ui_action', { action: 'read_wiki_doc', path: '01-SELF/边界.md' })
+    assert.ok(!doc.isError)
+    assert.ok(doc.structuredContent.doc.content.includes('只讲真实证据'))
+
+    // search_facts, toggle_pin, archive_fact
+    const pin = await core.callTool('arupa_ui_action', { action: 'toggle_pin', id: 1, pinned: true })
+    assert.ok(!pin.isError)
+    assert.equal(pin.structuredContent.facts.counts.pinned, 1)
+
+    const arch = await core.callTool('arupa_ui_action', { action: 'archive_fact', id: 1 })
+    assert.ok(!arch.isError)
+    assert.equal(arch.structuredContent.facts.counts.archived, 1)
+
+    // genesis_persona protects handwritten CORE.md, and succeeds with backup when overwriteWithBackup=true
+    const blocked = await core.callTool('arupa_ui_action', {
+      action: 'genesis_persona',
+      genesis: { userName: '老友', assistantName: '星炬', selfDescription: '测试定位' },
+    })
+    assert.equal(blocked.isError, true)
+    assert.ok(blocked.content[0].text.includes('HANDWRITTEN_PROTECTED'))
+
+    const backedUp = await core.callTool('arupa_ui_action', {
+      action: 'genesis_persona',
+      genesis: { userName: '老友', assistantName: '星炬', selfDescription: '备份覆写定位', overwriteWithBackup: true },
+    })
+    assert.ok(!backedUp.isError)
+    assert.ok(existsSync(join(root, 'IDENTITY', 'SNAPSHOTS')))
+
+    // save_settings persists to arupa-ui-config.json and silences arupaTurnStep when mode === 'off'
+    const saveOff = await core.callTool('arupa_ui_action', {
+      action: 'save_settings',
+      settings: { latent: { mode: 'off' } },
+    })
+    assert.ok(!saveOff.isError)
+    assert.ok(existsSync(join(paths.state, UI_CONFIG_FILENAME)))
+    const stepOff = await arupaTurnStep({
+      paths,
+      turnGate: createStaticTurnGate({ role: 'owner', source: 'test' }),
+      userText: '测试静止模式',
+    })
+    assert.equal(stepOff.skipped, true)
+    assert.equal(stepOff.reason, 'latent-off')
+    assert.equal(stepOff.suffix, '')
+    core.dispose()
+
+    // Fresh root allows genesis_persona cleanly and marks files generated-by
+    const cleanPaths = resolvePaths({ dataRoot: cleanRoot })
+    const genCore = createArupaMcpCore({
+      paths: cleanPaths,
+      turnGate: createStaticTurnGate({ role: 'owner', source: 'test' }),
+      pragmaticEncoder: createNoopPragmaticEncoder('off'),
+    })
+    const genOk = await genCore.callTool('arupa_ui_action', {
+      action: 'genesis_persona',
+      genesis: { userName: '林深', assistantName: '无相', selfDescription: '冷静精准的技术伙伴', coreTraits: ['客观', '直白'] },
+    })
+    assert.ok(!genOk.isError)
+    assert.ok(readFileSync(join(cleanRoot, 'IDENTITY', 'CORE.md'), 'utf8').includes('<!-- generated-by: dsh-arupa -->'))
+    assert.ok(existsSync(join(cleanRoot, 'WIKI', '01-SELF', '风格与边界.md')))
+    assert.ok(existsSync(join(cleanRoot, 'WIKI', '02-BOND', '关系定位.md')))
+    genCore.dispose()
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+    rmSync(cleanRoot, { recursive: true, force: true })
+  }
+})
+
+test('U3: arupa ui 本地回环 Web 控制台安全基线（拒 0.0.0.0、GET / 零泄漏、Token/Origin/Host/415 校验）', async () => {
+  const root = makeTempDir('arupa-u3-')
+  try {
+    const paths = seedRoot(root)
+    await assert.rejects(
+      () => startLocalUiServer({ paths, host: '0.0.0.0', pragmaticEncoder: createNoopPragmaticEncoder('off') }),
+      /UI_NON_LOOPBACK_REJECTED/,
+    )
+
+    const srv = await startLocalUiServer({ paths, host: '127.0.0.1', port: 0, pragmaticEncoder: createNoopPragmaticEncoder('off') })
+    try {
+      const tokenMatch = /#token=([0-9a-f]+)/.exec(srv.launchUrl)
+      assert.ok(tokenMatch)
+      const token = tokenMatch[1]
+
+      const rPage = await fetch(`${srv.baseUrl}/`)
+      assert.equal(rPage.status, 200)
+      assert.ok(rPage.headers.get('content-security-policy')?.includes("default-src 'none'"))
+      const pageText = await rPage.text()
+      assert.ok(!pageText.includes(token), 'GET / 严禁将鉴权 token 写进 HTML')
+      assert.ok(!pageText.includes('尼康 FM2'), 'GET / 严禁泄漏任何用户记忆')
+
+      const r401 = await fetch(`${srv.baseUrl}/api/rpc`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'load_state' }),
+      })
+      assert.equal(r401.status, 401)
+
+      const r415 = await fetch(`${srv.baseUrl}/api/rpc`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain', 'X-Arupa-UI-Token': token },
+        body: '{}',
+      })
+      assert.equal(r415.status, 415)
+
+      const r415Suffix = await fetch(`${srv.baseUrl}/api/rpc`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json-evil', 'X-Arupa-UI-Token': token },
+        body: '{}',
+      })
+      assert.equal(r415Suffix.status, 415)
+
+      const r413 = await fetch(`${srv.baseUrl}/api/rpc`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Arupa-UI-Token': token },
+        body: JSON.stringify({ action: 'load_state', pad: 'x'.repeat(256 * 1024 + 1024) }),
+      })
+      assert.equal(r413.status, 413)
+
+      const r400 = await fetch(`${srv.baseUrl}/api/rpc`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Arupa-UI-Token': token },
+        body: '{invalid-json',
+      })
+      assert.equal(r400.status, 400)
+
+      const r404 = await fetch(`${srv.baseUrl}/nope`)
+      assert.equal(r404.status, 404)
+
+      const rOrigin = await fetch(`${srv.baseUrl}/api/rpc`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Arupa-UI-Token': token, Origin: 'https://evil.example' },
+        body: JSON.stringify({ action: 'load_state' }),
+      })
+      assert.equal(rOrigin.status, 403)
+
+      const hostStatus = await new Promise((resolveStatus, reject) => {
+        const req = httpRequest({
+          hostname: '127.0.0.1',
+          port: srv.port,
+          path: '/api/rpc',
+          method: 'POST',
+          headers: { Host: 'evil.rebind:80', 'Content-Type': 'application/json', 'X-Arupa-UI-Token': token },
+        }, (res) => { res.resume(); resolveStatus(res.statusCode) })
+        req.on('error', reject)
+        req.end(JSON.stringify({ action: 'load_state' }))
+      })
+      assert.equal(hostStatus, 403)
+
+      const rOk = await fetch(`${srv.baseUrl}/api/rpc`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Arupa-UI-Token': token },
+        body: JSON.stringify({ action: 'load_state' }),
+      })
+      assert.equal(rOk.status, 200)
+      const json = await rOk.json()
+      assert.equal(json.ok, true)
+      assert.equal(json.view.header.hostSurface, 'local-web')
+      assert.ok(!JSON.stringify(json).includes(root))
+    } finally {
+      await srv.close()
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('U4: CLI 交互菜单纯状态机导航/切换与非 TTY 零阻塞直出', () => {
+  assert.equal(MENU_ITEMS.length, 7)
+  let st = createCliMenuState({
+    header: { version: '3.1.0', layout: 'v3', latentMode: 'active', turnCount: 5, factCount: 2, jepa: { mode: 'jepa-onnx' } },
+    persona: { config: { latent: { mode: 'active', associativePriming: true } } },
+    whitebox: { wiki: { docs: [] }, facts: { counts: {}, items: [] } },
+    runtime: { jepa: { mode: 'jepa-onnx', ready: true }, migration: { alreadyV3: true } },
+  })
+  const home = renderCliMenuFrame(st)
+  assert.ok(home.includes('无相 · Arupa'))
+  assert.ok(home.includes('星炬观星与健康快照'))
+
+  st = stepCliMenuKey(st, { name: 'down' }).state
+  assert.equal(st.cursor, 1)
+  const enterSettings = stepCliMenuKey(st, { str: '3' })
+  assert.equal(enterSettings.state.screen, 'settings')
+  const toggleMode = stepCliMenuKey(enterSettings.state, { name: 'return' })
+  assert.deepEqual(toggleMode.effect, { type: 'save_settings', patch: { latent: { mode: 'shadow' } } })
+  const back = stepCliMenuKey(toggleMode.state, { str: 'b' }).state
+  assert.equal(back.screen, 'home')
+  assert.equal(stepCliMenuKey(back, { str: 'q' }).state.shouldQuit, true)
+
+  const arupaCli = resolve(PACKAGE_ROOT, 'bin', 'arupa.mjs')
+  const nonTty = spawnSync(process.execPath, [arupaCli, 'menu'], {
+    encoding: 'utf8',
+    env: { ...process.env, ARUPA_NON_INTERACTIVE: '1' },
+    timeout: 5000,
+  })
+  assert.equal(nonTty.status, 0)
+  assert.ok(nonTty.stdout.includes('非交互终端'))
+})
+
+test('U5: installJepaRuntime 与 arupa jepa-install（dry-run / 安装 / 篡改拒装 / 既有目录回滚 / symlink 拒绝）', () => {
+  const srcDir = makeTempDir('arupa-u5-src-')
+  const badDir = makeTempDir('arupa-u5-bad-')
+  const targetParent = makeTempDir('arupa-u5-tgt-')
+  const targetDir = join(targetParent, 'jepa-win-x64')
+  try {
+    const modelBytes = Buffer.from('FAKE-ONNX-V1')
+    const tokBytes = Buffer.from(JSON.stringify(makeMiniUnigramJson()))
+    writeFileSync(join(srcDir, DEFAULT_JEPA_MODEL_FILE), modelBytes)
+    writeFileSync(join(srcDir, DEFAULT_JEPA_TOKENIZER_FILE), tokBytes)
+    writeFileSync(join(srcDir, DEFAULT_JEPA_MANIFEST_FILE), JSON.stringify({
+      modelId: 'test-jepa-v1',
+      textPrefix: 'passage: ',
+      files: {
+        [DEFAULT_JEPA_MODEL_FILE]: sha256(modelBytes),
+        [DEFAULT_JEPA_TOKENIZER_FILE]: sha256(tokBytes),
+      },
+    }))
+
+    // dry-run does not create targetDir
+    const dry = installJepaRuntime({ fromPath: srcDir, targetDir, dryRun: true })
+    assert.equal(dry.ok, true)
+    assert.equal(dry.dryRun, true)
+    assert.equal(dry.installed, false)
+    assert.equal(existsSync(targetDir), false)
+
+    // real install via CLI subprocess
+    const arupaCli = resolve(PACKAGE_ROOT, 'bin', 'arupa.mjs')
+    const cliRes = spawnSync(process.execPath, [arupaCli, 'jepa-install', '--from', srcDir, '--target', targetDir, '--json'], {
+      encoding: 'utf8',
+    })
+    assert.equal(cliRes.status, 0, cliRes.stderr || cliRes.stdout)
+    const parsed = JSON.parse(cliRes.stdout)
+    assert.equal(parsed.ok, true)
+    assert.equal(parsed.installed, true)
+    assert.ok(existsSync(join(targetDir, DEFAULT_JEPA_MODEL_FILE)))
+
+    // tampered source rejected without overwriting existing valid targetDir
+    writeFileSync(join(badDir, DEFAULT_JEPA_MODEL_FILE), Buffer.from('TAMPERED'))
+    writeFileSync(join(badDir, DEFAULT_JEPA_TOKENIZER_FILE), tokBytes)
+    writeFileSync(join(badDir, DEFAULT_JEPA_MANIFEST_FILE), JSON.stringify({
+      modelId: 'test-jepa-bad',
+      files: {
+        [DEFAULT_JEPA_MODEL_FILE]: sha256(modelBytes),
+        [DEFAULT_JEPA_TOKENIZER_FILE]: sha256(tokBytes),
+      },
+    }))
+    const badRes = installJepaRuntime({ fromPath: badDir, targetDir })
+    assert.equal(badRes.ok, false)
+    assert.ok(String(badRes.reason).startsWith('hash-mismatch:'))
+    assert.equal(readFileSync(join(targetDir, DEFAULT_JEPA_MODEL_FILE), 'utf8'), 'FAKE-ONNX-V1', '失败安装不得破坏既有目标目录')
+
+    // real archive (.tar.gz) install succeeds with pre-extraction listing inspection
+    const archivePath = join(targetParent, 'jepa-bundle.tar.gz')
+    const archiveTargetDir = join(targetParent, 'jepa-from-tar')
+    const mkTar = spawnSync('tar', ['-czf', archivePath, '-C', srcDir, '.'], { encoding: 'utf8' })
+    assert.equal(mkTar.status, 0, mkTar.stderr || mkTar.stdout)
+    const tarInstall = installJepaRuntime({ fromPath: archivePath, targetDir: archiveTargetDir })
+    assert.equal(tarInstall.ok, true, `tar.gz install failed: ${tarInstall.reason}`)
+    assert.equal(tarInstall.installed, true)
+    assert.ok(existsSync(join(archiveTargetDir, DEFAULT_JEPA_MODEL_FILE)))
+
+    // symlinked source rejected
+    const linkSrc = join(targetParent, 'src-link')
+    try {
+      symlinkSync(srcDir, linkSrc, process.platform === 'win32' ? 'junction' : 'dir')
+      const symRes = installJepaRuntime({ fromPath: linkSrc, targetDir: join(targetParent, 'jepa-sym') })
+      assert.equal(symRes.ok, false)
+      assert.equal(symRes.reason, 'symlink-rejected')
+    } catch (err) {
+      if (err?.code !== 'EPERM' && err?.code !== 'EACCES') throw err
+    }
+  } finally {
+    rmSync(srcDir, { recursive: true, force: true })
+    rmSync(badDir, { recursive: true, force: true })
+    rmSync(targetParent, { recursive: true, force: true })
+  }
+})

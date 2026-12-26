@@ -1,7 +1,7 @@
 {
   "name": "dsh-arupa",
-  "version": "3.0.1",
-  "description": "无相 · Arupa 3.0（代号 星炬 / Pharos）：跨生态近零上下文人格记忆引擎 — 单包多入口（DSH / ./core / ./mcp / ./agy）× 1 核 3 域白盒记忆（WIKI/ + SQLite v4 + 零损迁移）× 1024D Predict–Update 潜态流形与观测者效应透镜 × 零依赖 MCP（Stdio + Streamable HTTP）× AGY Desktop/CLI 共享外置库与跨进程单写者锁 × 可选 JEPA 侧载无损回退 M3。",
+  "version": "3.1.0",
+  "description": "无相 · Arupa 3.1（代号 星炬 / Pharos）：跨生态近零上下文人格记忆引擎 — 单包多入口（DSH / ./core / ./mcp / ./agy / ./ui）× 1 核 3 域白盒记忆（WIKI/ + SQLite v4 + 零损迁移）× 1024D Predict–Update 潜态流形与观测者透镜 × 零依赖 MCP App 统一星炬控制台 + arupa ui 回环控制台 + 标准 CLI 交互菜单 × 可选 JEPA 侧载与一键校验安装器。",
   "type": "module",
   "main": "lib/index.js",
   "icon": "./assets/icon.svg",
@@ -11,6 +11,7 @@
     "./core": "./lib/core.js",
     "./mcp": "./lib/mcp/index.js",
     "./agy": "./lib/agy/index.js",
+    "./ui": "./lib/ui/index.js",
     "./icon": "./assets/icon.svg",
     "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json"
@@ -57,8 +58,8 @@
     "test:baseline": "node scripts/check-baseline.mjs"
   },
   "testBaseline": {
-    "tests": 671,
-    "pass": 671,
+    "tests": 676,
+    "pass": 676,
     "failures": [],
     "failureReasons": {}
   },

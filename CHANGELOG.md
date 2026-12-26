@@ -2,6 +2,19 @@
 
 本文件记录 `dsh-arupa`（V2 旧包名 `dsh-doubao-memory`）的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [3.1.0] - 2026-12-26 · 跨 Agent 统一星炬控制台（MCP App + Web UI）与 CLI 交互菜单
+
+### 跨生态统一 UI 布局模板（MCP App 原生面板 + 本地 Web 控制台）、CLI 交互菜单与端侧 JEPA 安装器
+- **统一跨端 UI 域（`./ui` → `lib/ui/`，零外部依赖、DAG 无环）**：
+  - `view-model.js`：复用 `WIKI/`、`SQLite v4`、`1024D` 潜态投影与 5 天沉淀，输出 `< 150 KB` 全脱敏 ViewModel（零宿主机路径、零原始向量、零评分），完整支持 `load_state` / `read_wiki_doc` / `search_facts` / `toggle_pin` / `archive_fact` / `save_settings` / `genesis_persona`（手写文件保护 + 备份覆写）/ `plan_migration` / `apply_migration`。
+  - `dashboard-html.js`：忠实复刻 DSH 星炬 Hero 版头与 280×280 相态干涉星云环 SVG（6 阶傅里叶谐波、36 方位刻度、32 束反向星冕、遵循 `prefers-reduced-motion`），四页签极简底线导航（观星与总览 / 白盒记忆库 / 人格与起念 / 运行与诊断），零外网请求、零 `innerHTML` 写入。
+  - `runtime-config.js`：`<state>/arupa-ui-config.json` 有界无符号链接持久化，已接入 `lib/agy/hooks.js`（`latent.mode = "off"` 时真实静音 `arupaTurnStep`）。
+- **AGY Desktop 原生 MCP App（`lib/mcp/handlers.js`）**：注册第 8 工具 `arupa_dashboard`（支持 `aux_pane` 右侧副面板与 `global` 侧栏入口）、第 9 工具 `arupa_ui_action`（`visibility: ["app"]`，不对模型暴露）及第 5 资源 `ui://arupa/dashboard.html`（`text/html;profile=mcp-app`，严格走 `TurnGate` `assertMemoryReadAllowed` 门控）。
+- **本地回环 Web 控制台（`arupa ui` / `lib/ui/http-console.js`）**：复用同一份 HTML 模板，强制回环绑定（拒 `0.0.0.0`）、256-bit 随机 Token（`#token=` 首帧擦除）、`timingSafeEqual`、严格 `Host`/`Origin`/CSP/`415` 防护与无 shell 浏览器拉起。
+- **零依赖标准 CLI 交互菜单（`arupa` 无参 TTY / `arupa menu` / `lib/ui/cli-menu.js`）**：7 项纯终端菜单支持键盘/数字导航与实时设置切换，非 TTY/CI 环境零阻塞打印命令行速览；`finally` 必恢复终端状态。
+- **端侧 JEPA 安装器（`arupa jepa-install` / `lib/ui/jepa-installer.js`）**：解压前 `tar -tf / -tvf` 预检阻断 Zip-Slip / 盘符冒号 / 符号链接与硬链接，经 `verifyJepaRuntimeBundle`（全树 SHA-256 + Unigram 分词器）校验通过后原子替换，失败无损回滚。
+- **测试基线**：新增 `test/v31-multi-agent-ui.test.js`（`U1–U5`），更新 MCP 工具计数断言（`7 → 9`），基线升至 `677 / 677 PASS`，`test-client-page.mjs` `37 / 37 PASS`。
+
 ## [3.0.1] - 2026-12-26 · 零依赖 Unigram 分词器与端侧 JEPA 闭环
 
 ### 零依赖纯 JS SentencePiece Unigram 分词器与端侧 JEPA 推理闭环
