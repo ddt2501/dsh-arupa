@@ -40,6 +40,7 @@ import {
   installJepaRuntime,
   renderCliMenuFrame,
   renderDashboardHtml,
+  readRuntimeUiConfig,
   startLocalUiServer,
   stepCliMenuKey,
   writeRuntimeUiConfig,
@@ -1035,6 +1036,70 @@ test('U6: DSH client.js 统一对齐 CANONICAL_UI_CONTRACT（4 页签、3D 星�
 
     const idx = JSON.parse(readFileSync(join(osHome, DISCOVERY_REL), 'utf8'))
     assert.equal(idx.entries[dataRoot].views.presence, presencePath)
+
+    // PR #58 P1-1: external shared config write MUST NOT be clobbered by unrelated DSH settings update,
+    // and DSH presence.json MUST follow the shared state
+    const sharedCfgPaths = { dataRoot: stateDir, state: stateDir }
+    writeRuntimeUiConfig(sharedCfgPaths, { jepa: { enabled: false } })
+    config.devMode = { enabled: true }
+    host.handlers['settings/document-updated']('arupa')
+    assert.equal(readRuntimeUiConfig(sharedCfgPaths).jepa.enabled, false, '保存其他 DSH 设置时不得覆盖外部关闭的 JEPA')
+    const pvAfterExtOff = JSON.parse(readFileSync(presencePath, 'utf8'))
+    assert.equal(pvAfterExtOff.jepa.enabled, false, '外部关闭 JEPA 后 DSH presence.json 必须同步为 false')
+    assert.equal(pvAfterExtOff.jepa.mode, 'm3-fallback')
+
+    // Explicit DSH toggle (false -> true) DOES update shared config & presence.json
+    config.jepa.enabled = false
+    host.handlers['settings/document-updated']('arupa')
+    config.jepa.enabled = true
+    host.handlers['settings/document-updated']('arupa')
+    assert.equal(readRuntimeUiConfig(sharedCfgPaths).jepa.enabled, true, 'DSH 显式重开 JEPA 应回写共享配置')
+    const pvAfterDshOn = JSON.parse(readFileSync(presencePath, 'utf8'))
+    assert.equal(pvAfterDshOn.jepa.enabled, true)
+
+    // PR #58 P2-1: tight-budget recall_memory JEPA rerank keeps hits/text/count/more/reinforceById consistent
+    const { mountFactMemoryTools } = await import('../lib/memory/index.js')
+    const rrDir = join(tmp, 'rerank-mem')
+    const rrDb = join(rrDir, 'memory.db')
+    mkdirSync(rrDir, { recursive: true })
+    const rrStore = openMemoryStore(rrDb)
+    try {
+      const jia1 = rrStore.insert({
+        subject: '甲', predicate: '相机记录甲一', object: '这是一条非常非常长的关于相机设备的详细说明文字',
+        type: 'fact', quote: '甲一相机记录', source_ref: 's:rr', confidence: 0.92,
+      })
+      const jia2 = rrStore.insert({
+        subject: '甲', predicate: '相机记录甲二', object: '这是另一条非常非常长的关于相机镜头的详细补充文字',
+        type: 'fact', quote: '甲二相机记录', source_ref: 's:rr', confidence: 0.90,
+      })
+      const yiId = rrStore.insert({
+        subject: '乙', predicate: '相机', object: '富士',
+        type: 'fact', quote: '乙相机是富士', source_ref: 's:rr', confidence: 0.55,
+      })
+      const registeredTools = new Map()
+      const rrScope = {
+        tools: { register: (def) => { registeredTools.set(def.name, def); return () => {} } },
+        systemPrompt: { section: () => () => {} },
+      }
+      const fakeEnc = {
+        status: () => ({ installed: true, enabled: true, ready: true, mode: 'jepa-onnx' }),
+        ready: async () => true,
+        encodeContext: async () => Float32Array.from([1, 0]),
+        encodeTarget: async (txt) => (String(txt).includes('富士') ? Float32Array.from([1, 0]) : Float32Array.from([0, 1])),
+      }
+      mountFactMemoryTools(rrScope, () => rrStore, rrDb, join(rrDir, 'rr.log'), { pragmaticEncoder: fakeEnc })
+      const recallTool = registeredTools.get('recall_memory')
+      assert.ok(recallTool)
+      const out = await recallTool.execute({ query: '相机', max_tokens: 22 })
+      assert.equal(out.count, 1, `紧预算重排后应仅展示乙 1 条，实际 count=${out.count}, text=${out.text}`)
+      assert.equal(out.more, 2, `未展示的甲 2 条应准确计入 more，实际 more=${out.more}`)
+      assert.ok(out.text.includes('乙') && !out.text.includes('甲'), `展示文本与 count 不一致: ${out.text}`)
+      assert.equal(rrStore.get(yiId).recall_count, 1, '已展示的乙应被 reinforce 一次')
+      assert.equal(rrStore.get(jia1).recall_count, 0, '未展示的甲一不得被 reinforce')
+      assert.equal(rrStore.get(jia2).recall_count, 0, '未展示的甲二不得被 reinforce')
+    } finally {
+      rrStore.close()
+    }
   } finally {
     globalThis.window = origWindow
     globalThis.document = origDoc
