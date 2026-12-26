@@ -1196,6 +1196,31 @@ test('B8: 纯 JS Unigram tokenizer（Viterbi DP / 中英 emoji / 截断 / <unk> 
   })
   assert.deepEqual(dollarTok.encode('a b', 16).inputIds, [0, 4, 5, 2])
 
+  // 5d) Oversized piece (>64 code points) is excluded BEFORE pieceToId.set, and huge inputs pre-slice safely across UTF-16 surrogate pairs
+  const oversizedPiece = 'x'.repeat(80)
+  const oversizedTok = createUnigramTokenizerFromJson({
+    pre_tokenizer: { type: 'Metaspace', replacement: '\u2581', add_prefix_space: true },
+    post_processor: miniTokenizer.post_processor,
+    model: {
+      type: 'Unigram',
+      unk_id: 3,
+      vocab: [
+        ['<s>', 0],
+        ['<pad>', 0],
+        ['</s>', 0],
+        ['<unk>', 0],
+        ['\u2581', -3.0],
+        [oversizedPiece, -0.1],
+      ],
+    },
+  })
+  const overEnc = oversizedTok.encode(oversizedPiece, 16)
+  assert.equal(overEnc.inputIds.includes(5), false, '超过 64 码点的词片不得写入 pieceToId')
+  assert.deepEqual(overEnc.inputIds, [0, 4, 3, 2])
+  const hugeInput = 'a'.repeat(4096 * 4 - 1) + '🎞️' + 'b'.repeat(5000)
+  const hugeEnc = tok.encode(hugeInput, 16)
+  assert.deepEqual(hugeEnc.inputIds, [0, 4, 3, 2])
+
   // 6) PragmaticEncoderPort auto-loads tokenizer.json with SHA-256 TOCTOU pin, applies textPrefix ONLY to tokens (not d_next_13), and degrades cleanly on dummy {}
   const rtDir = makeTempDir('arupa-b8-rt-')
   const dummyDir = makeTempDir('arupa-b8-dummy-')
@@ -1213,8 +1238,12 @@ test('B8: 纯 JS Unigram tokenizer（Viterbi DP / 中英 emoji / 截断 / <unk> 
       },
     }))
 
-    // Symlink tokenizer.json and expectedSha256 mismatch rejected by loader
+    // Symlink tokenizer.json and expectedSha256 mismatch / malformed rejected fail-closed by loader
     assert.equal(loadUnigramTokenizerFile(join(rtDir, DEFAULT_JEPA_TOKENIZER_FILE), { expectedSha256: '0'.repeat(64) }), null)
+    assert.equal(loadUnigramTokenizerFile(join(rtDir, DEFAULT_JEPA_TOKENIZER_FILE), { expectedSha256: 'not-valid-hex' }), null)
+    assert.equal(loadUnigramTokenizerFile(join(rtDir, DEFAULT_JEPA_TOKENIZER_FILE), { expectedSha256: '' }), null)
+    assert.equal(loadUnigramTokenizerFile(join(rtDir, DEFAULT_JEPA_TOKENIZER_FILE), { expectedSha256: 123 }), null)
+    assert.ok(loadUnigramTokenizerFile(join(rtDir, DEFAULT_JEPA_TOKENIZER_FILE), { expectedSha256: undefined }))
     const linkTok = join(rtDir, 'tok-link.json')
     try {
       symlinkSync(join(rtDir, DEFAULT_JEPA_TOKENIZER_FILE), linkTok)

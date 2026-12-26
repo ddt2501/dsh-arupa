@@ -2,6 +2,13 @@
 
 本文件记录 `dsh-arupa`（V2 旧包名 `dsh-doubao-memory`）的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [3.0.1] - 2026-12-26 · 零依赖 Unigram 分词器与端侧 JEPA 闭环
+
+### 零依赖纯 JS SentencePiece Unigram 分词器与端侧 JEPA 推理闭环
+- **纯 JS Unigram 分词器（`lib/ports/unigram-tokenizer.js`）**：100% 零外部依赖（仅 `node:crypto` + `node:fs`），支持有界 `O_NOFOLLOW | O_NONBLOCK` + `bigint` `(dev, ino)` 防符号链接读取与 `fd` 级 SHA-256 防 TOCTOU 校验（非法 `expectedSha256` 严格 fail-closed）、超长输入 UTF-16 代理对安全预切片、Unicode 码点级 Viterbi DP、连续 `<unk>` 折叠、特殊控制符 ID + 字面串双封禁防注入，以及 `<= 64` 码点词片入表上限。
+- **`PragmaticEncoderPort` 自动分词接线（`lib/ports/pragmatic-encoder.js`）**：自动加载侧载运行包中的 `tokenizer.json`，按 `manifest.textPrefix`（`e5` 系列默认 `'passage: '`）仅对分词器输入加前缀，确保 13 维语用韵律特征 `extractIntrinsic13` 严格基于无前缀原始文本；空占位 `{}` 仍无损回退 `tokenizer-adapter-missing`。
+- **回归测试（`test/v3-b-mcp-jepa.test.js`）**：新增 `B8` 分词器精确解码、抗注入、超长预切片与 `expectedSha256` fail-closed 回归覆盖（全量基线 `672 / 672 PASS`）。
+
 ## [3.0.0] - 2026-12-25 · 无相 · Arupa 3.0（星炬 / Pharos）
 
 ### 破坏性变更与升级指引（Breaking Major）
