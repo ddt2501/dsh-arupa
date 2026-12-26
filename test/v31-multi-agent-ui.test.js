@@ -243,6 +243,35 @@ test('U2: arupa_ui_action 全生命周期、TurnGate 隔离、手写保护、设
     assert.ok(!JSON.stringify(collapse.structuredContent.obsession).includes('C:\\Users\\secret'))
     assert.ok(!JSON.stringify(collapse.structuredContent.obsession).includes('D:\\secret'))
 
+    // Edge cases for readObsessionPeek: expired, refractory, malformed JSON
+    writeFile(join(paths.state, 'latent-obsession.json'), JSON.stringify({
+      version: 1,
+      state: 'incubating',
+      psi: 0.4,
+      anchorCue: '过期念头',
+      createdAt: nowMs - 15 * 86_400_000,
+      updatedAt: nowMs - 10 * 86_400_000,
+      expiresAt: nowMs - 1000,
+    }))
+    const obsExpired = await core.callTool('arupa_ui_action', { action: 'observe_collapse' })
+    assert.equal(obsExpired.structuredContent.obsession.active, false)
+    assert.equal(obsExpired.structuredContent.obsession.state, 'dormant')
+
+    writeFile(join(paths.state, 'latent-obsession.json'), JSON.stringify({
+      version: 1,
+      state: 'dormant',
+      psi: 0,
+      refractoryUntil: nowMs + 3 * 86_400_000,
+    }))
+    const obsRefractory = await core.callTool('arupa_ui_action', { action: 'observe_collapse' })
+    assert.equal(obsRefractory.structuredContent.obsession.active, false)
+    assert.equal(obsRefractory.structuredContent.obsession.inRefractory, true)
+
+    writeFile(join(paths.state, 'latent-obsession.json'), '{broken-json')
+    const obsMalformed = await core.callTool('arupa_ui_action', { action: 'observe_collapse' })
+    assert.equal(obsMalformed.structuredContent.obsession.active, false)
+    assert.equal(obsMalformed.structuredContent.obsession.state, 'dormant')
+
     // Traversal rejected on read_wiki_doc
     const trav = await core.callTool('arupa_ui_action', { action: 'read_wiki_doc', path: '../IDENTITY/CORE.md' })
     assert.equal(trav.isError, true)
@@ -432,7 +461,19 @@ test('U4: CLI 交互菜单纯状态机导航/切换与非 TTY 零阻塞直出', 
   assert.equal(MENU_ITEMS.length, 7)
   let st = createCliMenuState({
     header: { version: '3.1.2', layout: 'v3', latentMode: 'active', turnCount: 5, factCount: 2, jepa: { mode: 'jepa-onnx' } },
-    persona: { config: { latent: { mode: 'active', associativePriming: true }, diagnostics: { showHookInjection: false } } },
+    observatory: {
+      restricted: false,
+      snapshot: {
+        settledness: 'adapting',
+        settledLabel: '自然磨合微调中',
+        orientationSummary: '温和克制',
+        axes: [{ plainLabel: '相处温度', label: '共在', qualitative: '平衡' }],
+        illuminatedSeeds: [],
+      },
+      obsession: { active: false, phaseLabel: '当前无特殊起念' },
+      manas: [],
+    },
+    persona: { corePreview: '# CORE\n', config: { latent: { mode: 'active', associativePriming: true }, diagnostics: { showHookInjection: false } } },
     whitebox: { wiki: { docs: [] }, facts: { counts: {}, items: [] } },
     runtime: { jepa: { mode: 'jepa-onnx', ready: true }, migration: { alreadyV3: true } },
   })
@@ -440,6 +481,12 @@ test('U4: CLI 交互菜单纯状态机导航/切换与非 TTY 零阻塞直出', 
   assert.ok(home.includes('无相 · Arupa'))
   assert.ok(home.includes('星炬观星与状态坍缩'))
   assert.ok(home.includes('人格档案与空白库初始化'))
+
+  const overviewFrame = renderCliMenuFrame(stepCliMenuKey(st, { str: '1' }).state)
+  assert.ok(overviewFrame.includes('自然磨合微调中'))
+  assert.ok(overviewFrame.includes('Agent 起念'))
+  const personaFrame = renderCliMenuFrame(stepCliMenuKey(st, { str: '4' }).state)
+  assert.ok(personaFrame.includes('人格档案与空白库初始化'))
 
   st = stepCliMenuKey(st, { name: 'down' }).state
   assert.equal(st.cursor, 1)
