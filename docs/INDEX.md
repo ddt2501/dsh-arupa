@@ -29,6 +29,7 @@
 | [PROPOSAL-STUDY2-NON-PROMPT-ATTRIBUTION.md](PROPOSAL-STUDY2-NON-PROMPT-ATTRIBUTION.md) | **研究二方案（Pre-registered v1.2.1）** | **无提示词改写下的条件分布偏移与方差归因**：Confirmatory 精确 Shapley（`C1/C2b/C3-soft/C4` × `M0–M3/M5/M6`）+ Exploratory 扩展轨（`C2c/C5/C6/M4/M7`）+ 外部参照对比轨（`G1/W1a/W1b`）与「`3.0-A2 ↔ Stage II-2`」交替路线 |
 | [RESEARCH-V3.0-STUDY2-PILOT.md](RESEARCH-V3.0-STUDY2-PILOT.md) | **研究二试点报告（Stage II-1）** | **跨家族黑盒 LLM 试点实测**：`Gemini Carbon → Claude Sonnet 5.5`（`416/416` 洁净调用、`uniquePrefixSha256 = 1`），Layer A 通道归因协同与 Layer B `1.21×–1.43×` 端到端传导效率 |
 | [RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md](RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md) | **V3.0 实证基石专论（结项定稿）** | **Study II 全量盲评 Shapley 归因 + Arupa-JEPA 去话题语用表征结项专论**：`5,800` 次跨家族盲评确立 `K_110 (C1+C2b)` 与 `M3` 双塔统治力（砍除 `C4/C2c/C6`）；冻结 4 出口 `SPLINCE` + 同话题硬负例 + `E1` 韵律波形残差达成零重叠 `Hit@10 = 0.3600` 与 `147.19 MB` `Selective-INT8 ONNX`（`P50 6.76 ms`，保真 `99.13%`） |
+| [COMPANION-PERSONA-AI-BOUNDARY.md](COMPANION-PERSONA-AI-BOUNDARY.md) | **定位边界（陪伴类 persona AI）** | 区分情感陪伴产品的常见形态与 Arupa 人格记忆引擎边界；仅比较可观察产品形态与公开工程设计，不评估闭源内部实现 |
 | [RESEARCH-V2.3-PULSAR.md](RESEARCH-V2.3-PULSAR.md) | **学术报告** | V2.3 脉冲星数学推导、合成消融实验、负结果与文献引用 |
 | [ARUPA-2.0-GUIDE.md](ARUPA-2.0-GUIDE.md) | **现役手册（V3.1）** | 无相 · Arupa V3.1 架构与技术总手册（6 导出入口、9 工具 / 5 Resources MCP App、纯 JS 分词器、静默 Hook 与统一 UI 域） |
 | [UPDATE.md](UPDATE.md) | 现役运维 | 通用只读更新检查脚本与 Agent 安全升级清单 |
