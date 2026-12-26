@@ -156,6 +156,15 @@ test('U1: MCP App 注册（ui:// 资源、aux_pane/global 入口、app-only 动�
 
     const localHtml = renderDashboardHtml({ localMode: true })
     assert.ok(localHtml.includes('window.__ARUPA_LOCAL__'))
+
+    // Permanent regression guard: every inline <script> block MUST parse cleanly in JS
+    for (const docHtml of [html, localHtml]) {
+      const scripts = [...docHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+      assert.ok(scripts.length >= 1, 'HTML 必须包含内联脚本')
+      for (const m of scripts) {
+        assert.doesNotThrow(() => new Function(m[1]), '内联脚本存在语法错误（检查 template literal 转义）')
+      }
+    }
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

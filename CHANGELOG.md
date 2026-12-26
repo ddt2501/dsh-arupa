@@ -2,6 +2,12 @@
 
 本文件记录 `dsh-arupa`（V2 旧包名 `dsh-doubao-memory`）的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [3.1.1] - 2026-12-26 · 修复 MCP App / Web 控制台内联脚本模板转义导致的渲染空白
+
+### 修复跨端控制台内联脚本正则转义缺陷并补齐语法编译护栏
+- **根因修复（`lib/ui/dashboard-html.js`）**：`renderDashboardHtml()` 改用 `String.raw` 模板并替换内联反引号为 `\x60`，彻底修复普通模板字符串吞掉正则反斜杠导致客户端报 `SyntaxError: Invalid regular expression`、iframe 白屏的问题。
+- **永久回归护栏（`test/v31-multi-agent-ui.test.js`）**：在 `U1` 中新增对 MCP App 与本地 Web 控制台两种模式下全部 `<script>` 块的 `new Function()` 语法编译断言，杜绝同类转义缺陷复发。
+
 ## [3.1.0] - 2026-12-26 · 跨 Agent 统一星炬控制台（MCP App + Web UI）与 CLI 交互菜单
 
 ### 跨生态统一 UI 布局模板（MCP App 原生面板 + 本地 Web 控制台）、CLI 交互菜单与端侧 JEPA 安装器
