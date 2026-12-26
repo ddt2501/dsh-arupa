@@ -19,9 +19,11 @@ import { openMemoryStore } from '../lib/memory/core.js'
 import { createStaticTurnGate } from '../lib/ports/core.js'
 import { arupaTurnStep, deployAgyPlugin, handlePreInvocation, handleStop } from '../lib/agy/index.js'
 import { createArupaMcpCore } from '../lib/mcp/index.js'
-import { buildDashboardViewModel } from '../lib/ui/index.js'
+import { buildDashboardViewModel, writeRuntimeUiConfig } from '../lib/ui/index.js'
+import { apply as applyDshPlugin } from '../lib/index.js'
 import {
   HEARTBEAT_TURN_MARKER,
+  WIKI_NOTE_MARK,
   ackSleepConsolidation,
   commitProactiveSpeak,
   computeElapsedNhppDtHours,
@@ -384,11 +386,21 @@ test('H5：arupa heartbeat --webhook 拒外网 SSRF + deployAgyPlugin 生成默�
     assert.notEqual(credUrl.status, 0)
     assert.match(credUrl.stderr, /WEBHOOK_LOOPBACK_ONLY/)
 
-    // commitProactiveSpeak: mismatched triggerId rejected, and missing-material SPECIFIC_FACT_REF blocked
+    // commitProactiveSpeak: missing/no-active triggerId fail-closed, and missing-material SPECIFIC_FACT_REF blocked
     const mismatch = commitProactiveSpeak(paths, { triggerId: 'stale-id', draftText: '今晚早点休息吧。' })
     assert.equal(mismatch.approved, false)
-    assert.equal(mismatch.reason, 'trigger-mismatch')
-    const specFact = commitProactiveSpeak(paths, { triggerId: '', draftText: '你昨天说的那个项目最近怎么样了' })
+    assert.equal(mismatch.reason, 'no-active-trigger')
+    const missingId = commitProactiveSpeak(paths, { triggerId: '', draftText: '你昨天说的那个项目最近怎么样了' })
+    assert.equal(missingId.approved, false)
+    assert.equal(missingId.reason, 'missing-trigger-id')
+    const noMatNow = Date.parse('2026-12-26T12:30:00+08:00')
+    writeProactiveState(paths, {
+      paused: false,
+      todayCount: 0,
+      unansweredCount: 0,
+      crossHost: { activeTrigger: { id: 'hb-nomat', action: 'proactive_speak', createdAtMs: noMatNow, hasMaterial: false, isObsessionBurst: false, motive: 'spontaneous', topic: 'idle' } },
+    })
+    const specFact = commitProactiveSpeak(paths, { triggerId: 'hb-nomat', draftText: '你昨天说的那个项目最近怎么样了', nowMs: noMatNow })
     assert.equal(specFact.approved, false)
     assert.equal(specFact.reason, 'validate-failed')
 
@@ -416,5 +428,188 @@ test('H5：arupa heartbeat --webhook 拒外网 SSRF + deployAgyPlugin 生成默�
   } finally {
     rmSync(root, { recursive: true, force: true })
     rmSync(fakeHome, { recursive: true, force: true })
+  }
+})
+
+test('H6：PR #60 审计回归（P1-1 严格 triggerId+提交闸门 / P1-2 手写保护+备份 / P2-1 DSH 共享配置读取 / P2-2 DB 内置衰减游标）', async () => {
+  const { root, paths } = mkTempRoot('arupa-h6-')
+  try {
+    // ── P1-1: empty/omitted/mismatched/expired/paused/daily-cap on commitProactiveSpeak + MCP + CLI ──
+    const t0 = Date.parse('2026-12-26T12:00:00+08:00')
+    writeProactiveState(paths, {
+      paused: false,
+      todayCount: 0,
+      unansweredCount: 0,
+      crossHost: {
+        activeTrigger: { id: 'hb-valid-1', action: 'proactive_speak', createdAtMs: t0, hasMaterial: true, isObsessionBurst: false, motive: 'spontaneous', topic: '午休' },
+      },
+    })
+    assert.equal(commitProactiveSpeak(paths, { triggerId: '', draftText: '今天辛苦了，歇会儿吧。', nowMs: t0 }).reason, 'missing-trigger-id')
+    assert.equal(commitProactiveSpeak(paths, { draftText: '今天辛苦了，歇会儿吧。', nowMs: t0 }).reason, 'missing-trigger-id')
+    assert.equal(commitProactiveSpeak(paths, { triggerId: 'wrong-id', draftText: '今天辛苦了，歇会儿吧。', nowMs: t0 }).reason, 'trigger-mismatch')
+    assert.equal(commitProactiveSpeak(paths, { triggerId: 'hb-valid-1', draftText: '今天辛苦了，歇会儿吧。', nowMs: t0 + 16 * 60_000 }).reason, 'trigger-expired')
+
+    // Re-arm and test paused / daily-cap re-check at commit time
+    writeProactiveState(paths, {
+      paused: true,
+      todayCount: 0,
+      unansweredCount: 0,
+      crossHost: { activeTrigger: { id: 'hb-paused', action: 'proactive_speak', createdAtMs: t0, hasMaterial: true, isObsessionBurst: false, motive: 'spontaneous', topic: '午休' } },
+    })
+    assert.equal(commitProactiveSpeak(paths, { triggerId: 'hb-paused', draftText: '今天辛苦了，歇会儿吧。', nowMs: t0 }).reason, 'paused')
+
+    writeProactiveState(paths, {
+      paused: false,
+      todayCount: 2,
+      unansweredCount: 0,
+      crossHost: { activeTrigger: { id: 'hb-cap', action: 'proactive_speak', createdAtMs: t0, hasMaterial: true, isObsessionBurst: false, motive: 'spontaneous', topic: '午休' } },
+    })
+    assert.equal(commitProactiveSpeak(paths, { triggerId: 'hb-cap', draftText: '今天辛苦了，歇会儿吧。', nowMs: t0, uiConfig: { proactive: { maxPerDay: 2 } } }).reason, 'daily-cap')
+
+    // MCP & CLI require non-empty triggerId
+    const ownerCore = createArupaMcpCore({ dataRoot: root, turnGate: createStaticTurnGate({ role: 'owner', source: 'mcp' }) })
+    try {
+      const mcpNoId = await ownerCore.callTool('arupa_heartbeat', { action: 'commit_speak', draftText: '今天辛苦了，歇会儿吧。' })
+      assert.equal(mcpNoId.isError, true)
+    } finally {
+      ownerCore.dispose()
+    }
+    const cliNoId = spawnSync(process.execPath, [ARUPA_BIN, 'heartbeat', 'ack', '--data-root', root, '--text', '今天辛苦了，歇会儿吧。'], {
+      encoding: 'utf8',
+      windowsHide: true,
+    })
+    assert.notEqual(cliNoId.status, 0)
+    assert.match(cliNoId.stderr, /--trigger-id/)
+
+    // ── P1-2: handwritten & protected persona docs refuse overwrite without allowOverwrite + backup when forced ──
+    const stylePath = join(paths.wiki, '01-SELF', '风格与边界.md')
+    writeFileSync(stylePath, '# 手写风格\n永远不要覆盖我。\n', 'utf8')
+    assert.throws(
+      () => writeSafeWikiNote(paths, { domain: '01-SELF', slug: '风格与边界', topic: '自动整理', body: '覆盖内容', nowMs: t0 }),
+      (err) => err?.code === 'HANDWRITTEN_PROTECTED',
+    )
+    assert.ok(readFileSync(stylePath, 'utf8').includes('永远不要覆盖我。'))
+
+    const bondPath = join(paths.wiki, '02-BOND', '手写默契.md')
+    writeFileSync(bondPath, '# 手写默契\n原始珍贵记录。\n', 'utf8')
+    assert.throws(
+      () => writeSafeWikiNote(paths, { domain: '02-BOND', slug: '手写默契', topic: '自动整理', body: '覆盖内容', nowMs: t0 }),
+      (err) => err?.code === 'HANDWRITTEN_PROTECTED',
+    )
+    const forced = writeSafeWikiNote(paths, { domain: '02-BOND', slug: '手写默契', topic: '自动整理', body: '新内容', allowOverwrite: true, nowMs: t0 })
+    assert.equal(forced.ok, true)
+    assert.ok(forced.backupPath && forced.backupPath.startsWith('ARCHIVE/wiki-notes/'))
+    assert.ok(readFileSync(join(root, ...forced.backupPath.split('/')), 'utf8').includes('原始珍贵记录。'))
+
+    // Auto-created note (with WIKI_NOTE_MARK) can be updated smoothly without allowOverwrite
+    const auto1 = writeSafeWikiNote(paths, { domain: '03-INSIGHTS', slug: '动态观察', topic: '动态观察', body: 'v1', nowMs: t0 })
+    assert.equal(auto1.ok, true)
+    assert.ok(readFileSync(join(paths.wiki, '03-INSIGHTS', '动态观察.md'), 'utf8').includes(WIKI_NOTE_MARK))
+    const auto2 = writeSafeWikiNote(paths, { domain: '03-INSIGHTS', slug: '动态观察', topic: '动态观察', body: 'v2', nowMs: t0 + 1000 })
+    assert.equal(auto2.ok, true)
+    assert.equal(auto2.backupPath, undefined)
+    assert.ok(readFileSync(join(paths.wiki, '03-INSIGHTS', '动态观察.md'), 'utf8').includes('v2'))
+
+    // ── P2-1: DSH reads shared arupa-ui-config.json for proactive.enabled & obsessionEnabled ──
+    const dshRoot = join(root, 'dsh-inst')
+    const dshPaths = resolvePaths({ dataRoot: dshRoot })
+    mkdirSync(dshPaths.state, { recursive: true })
+    mkdirSync(dshPaths.identity, { recursive: true })
+    mkdirSync(join(dshPaths.wiki, '01-SELF'), { recursive: true })
+    writeFileSync(dshPaths.coreMd, '# Core\n直说。\n', 'utf8')
+    const handlers = {}
+    const disposers = []
+    let capturedGetPaused = null
+    const fakeCtx = {
+      effect: (fn) => {
+        const d = fn?.()
+        if (typeof d === 'function') disposers.push(d)
+      },
+      on: (ev, fn) => { handlers[ev] = fn; return () => {} },
+      inject: (deps, fn) => {
+        const arr = Array.isArray(deps) ? deps : []
+        if (arr.includes('agents') && arr.includes('llm')) {
+          fn({
+            effect: () => () => {},
+            on: () => () => {},
+            agents: { roots: () => [] },
+            llm: { stream: async function* () {} },
+            get: () => null,
+            tools: { register: () => () => {} },
+          })
+        }
+      },
+      get: () => null,
+    }
+    const dshCfg = {
+      dataRoot: dshRoot,
+      stateDir: dshPaths.state,
+      proactive: { enabled: true, paused: false, impulseEngine: 'active', obsession: { enabled: true } },
+      latent: { mode: 'active' },
+      jepa: { enabled: false },
+    }
+    writeRuntimeUiConfig(dshPaths, { proactive: { enabled: false }, latent: { obsessionEnabled: false } })
+    applyDshPlugin(fakeCtx, dshCfg)
+    try {
+      const obsFile = join(dshPaths.state, 'latent-obsession.json')
+      assert.equal(existsSync(obsFile), false, '共享配置关闭执念后 DSH 不得孵化 latent-obsession.json')
+      // Trigger unrelated DSH settings update -> shared false must NOT be overwritten
+      dshCfg.devMode = { enabled: true }
+      handlers['settings/document-updated']?.('arupa')
+      const sharedAfter = JSON.parse(readFileSync(join(dshPaths.state, 'arupa-ui-config.json'), 'utf8'))
+      assert.equal(sharedAfter.proactive.enabled, false)
+      assert.equal(sharedAfter.latent.obsessionEnabled, false)
+      void capturedGetPaused
+    } finally {
+      for (const d of disposers) { try { d() } catch { /* ignore */ } }
+    }
+
+    // ── P2-2: runPeriodicMemoryDecay stores epoch-min stamp in memory.db PRAGMA application_id ──
+    const decayRoot = join(root, 'decay-p2')
+    const decayPaths = resolvePaths({ dataRoot: decayRoot })
+    mkdirSync(decayPaths.memoryDir, { recursive: true })
+    mkdirSync(decayPaths.state, { recursive: true })
+    const tDecay = Date.parse('2026-12-20T12:00:00Z')
+    const ds = openMemoryStore(decayPaths.memoryDb)
+    let factId
+    try {
+      factId = ds.insert({
+        subject: '用户',
+        predicate: '习惯',
+        object: '晚上十一点关机',
+        type: 'preference',
+        importance: 0.7,
+        quote: '我晚上十一点关机',
+        source_ref: 'conv:h6',
+        created_at: new Date(tDecay).toISOString(),
+      })
+      for (let i = 0; i < 4; i++) ds.reinforceById(factId, tDecay)
+    } finally {
+      ds.close()
+    }
+    const first = runPeriodicMemoryDecay(decayPaths, { nowMs: tDecay })
+    assert.equal(first.ran, true)
+    const sAfter1 = openMemoryStore(decayPaths.memoryDb, { readonly: true })
+    let rc1
+    let appId
+    try {
+      rc1 = sAfter1.get(factId).recall_count
+      appId = Number(sAfter1.db.prepare('PRAGMA application_id').get()?.application_id ?? 0)
+    } finally { sAfter1.close() }
+    assert.equal(rc1, 2)
+    assert.equal(appId, Math.floor(tDecay / 60_000), 'memory.db header PRAGMA application_id 必须记录衰减分钟戳')
+
+    // Simulate proactive.json write loss / reset -> DB PRAGMA application_id MUST prevent double-decay and self-heal proactive.json!
+    writeFileSync(join(decayPaths.state, 'proactive.json'), JSON.stringify({ paused: false, crossHost: { lastDecayAtMs: 0 } }), 'utf8')
+    const second = runPeriodicMemoryDecay(decayPaths, { nowMs: tDecay + 3_600_000 })
+    assert.equal(second.ran, false)
+    assert.equal(second.reason, 'not-due')
+    const sAfter2 = openMemoryStore(decayPaths.memoryDb, { readonly: true })
+    let rc2
+    try { rc2 = sAfter2.get(factId).recall_count } finally { sAfter2.close() }
+    assert.equal(rc2, 2, 'proactive.json 丢失/重置后 1 小时重试不得二次折半 recall_count')
+    assert.equal(readProactiveState(decayPaths).crossHost.lastDecayAtMs, appId * 60_000, '应从 memory.db PRAGMA application_id 自愈回填 lastDecayAtMs')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
   }
 })

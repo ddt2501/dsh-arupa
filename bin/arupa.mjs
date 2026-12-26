@@ -355,6 +355,7 @@ try {
         console.log('Usage: arupa heartbeat ack --trigger-id <id> --text <draft> [--data-root <path>] [--json]')
         process.exit(0)
       }
+      if (!values['trigger-id'] || !values['trigger-id'].trim()) throw new Error('Missing required --trigger-id')
       if (!values.text) throw new Error('Missing required --text')
       const dataRoot = resolveAgyDataRoot({ dataRoot: values['data-root'] }, process.env)
       const envGate = resolveAgyTurnGate(process.env)
