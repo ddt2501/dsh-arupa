@@ -29,7 +29,7 @@ import {
   createStaticTurnGate,
 } from '../lib/ports/core.js'
 import { createArupaMcpCore } from '../lib/mcp/index.js'
-import { arupaTurnStep } from '../lib/agy/index.js'
+import { arupaTurnStep, resolveAgyTurnGate } from '../lib/agy/index.js'
 import {
   CANONICAL_UI_CONTRACT,
   DASHBOARD_MIME_TYPE,
@@ -168,6 +168,18 @@ test('U1: MCP App 注册（ui:// 资源、aux_pane/global 入口、app-only 动�
     for (const band of CANONICAL_UI_CONTRACT.factTemperatureBands) {
       assert.ok(html.includes(`'${band}'`), `HTML 缺少规范事实温度档: ${band}`)
     }
+    // PR #57 P1-1 / P2-1 / P2-2 doc & runtime parity guardrails
+    assert.equal(resolveAgyTurnGate({}).role, 'owner')
+    assert.equal(resolveAgyTurnGate({}).valid, true)
+    assert.equal(resolveAgyTurnGate({ ARUPA_TURN_ROLE: '' }).valid, false)
+    const installDoc = readFileSync(join(PACKAGE_ROOT, 'docs', 'INSTALL-GUIDE.md'), 'utf8')
+    assert.ok(installDoc.includes('"layout": "v3"'), 'INSTALL-GUIDE 健康示例 layout 必须为 v3')
+    assert.ok(!installDoc.includes('v3-wiki'), 'INSTALL-GUIDE 不得残留不存在的 v3-wiki')
+    assert.ok(!installDoc.includes('缺失值'), 'INSTALL-GUIDE 不得将未设置 ARUPA_TURN_ROLE 误写为 fail-closed')
+    assert.ok(installDoc.includes('未设置') && installDoc.includes('必须显式'), 'INSTALL-GUIDE 必须明确未设置=owner 与多 Bot 必须显式设置')
+    const userDoc = readFileSync(join(PACKAGE_ROOT, 'docs', 'USER-GUIDE.md'), 'utf8')
+    assert.ok(userDoc.includes('5 档') && userDoc.includes('全部有效'), 'USER-GUIDE 必须与代码 5 个事实温度档一致')
+    assert.ok(!userDoc.includes('编辑保存'), 'USER-GUIDE 不得承诺不存在的 CORE.md 在线编辑保存能力')
     assert.ok(!html.includes(root), 'UI HTML 模板不得泄漏宿主机路径')
 
     const dashCall = await core.callTool('arupa_dashboard', { section: 'overview' })

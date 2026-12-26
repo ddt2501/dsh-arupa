@@ -239,7 +239,7 @@ arupa health --data-root "$HOME/.arupa/personas/default" --json
 {
   "ok": true,
   "degraded": false,
-  "layout": "v3-wiki",
+  "layout": "v3",
   "factMemoryReady": true,
   "jepa": { "mode": "jepa-onnx" }
 }
@@ -255,9 +255,11 @@ arupa health --data-root "$HOME/.arupa/personas/default" --json
    说明你的目标目录里已有旧版 V2 `VAULT/`，这是防遮蔽安全护栏。先运行 `arupa migrate --data-root <路径> --dry-run` 确认并 `--apply` 升级，或在确定要保持 V2 只读挂载时加 `--no-init`。
 3. **如何在多 Bot / 群聊桥接（如飞书桥）场景下隔离私人记忆？**  
    通过环境变量控制 `ARUPA_TURN_ROLE`：
+   - **未设置 `ARUPA_TURN_ROLE`（环境变量不存在）**：默认视为本机单用户直连 **`owner`**（开箱即用，拥有完整读写权限）；
    - `owner`：主人私聊，完整读写权限；
-   - `peer_bot` / `handoff` / `readonly`：非主人回合，自动收紧私人记忆写入/读取边界；
-   - 非法或缺失值默认 **fail-closed** 拒绝越权访问；临时完全禁用可设 `ARUPA_DISABLED=1`。
+   - `peer_bot` / `handoff` / `readonly`：非主人回合，自动收紧私人记忆写入/潜态观测边界；
+   - **显式设置为空串、空白或未知值**时一律 **fail-closed**（`valid: false`，拒绝一切读写、注入与观察）；
+   - **多 Bot / 群聊桥接安全红线**：非主人回合**必须显式注入** `ARUPA_TURN_ROLE=peer_bot`（或 `handoff` / `readonly`），或直接设 `ARUPA_DISABLED=1`——**切勿漏设该变量**，否则会按本地直连默认回落为 `owner`！
 4. **如何检查是否有新版本发布？**  
    运行只读检查脚本（详见 [docs/UPDATE.md](UPDATE.md)）：
    ```powershell

@@ -124,7 +124,7 @@ arupa deploy --target agy --scope workspace --workspace <projectDir> --data-root
   - 预烘焙 5 张离屏 PSF 星点/内核贴图与静态银河微尘底图（`dpr <= 1.75`、低配友好）；
   - 中心交互式暖金恒星内核（前景星经过中心视窗自动透明退让 `alpha *= 0.45`）+ 6 颗蓝青姿态信标 + 外圈动态 WIKI 亮金十字星；
   - 拖拽 360° 轨道旋转 + 磁吸悬停迟滞锁定 + 自转平滑刹停 + 单击固定；支持 `prefers-reduced-motion` 与隐藏页暂停。
-- **严格权限闸门**：`ARUPA_TURN_ROLE=owner|peer_bot|handoff|readonly`（非法/空值 fail-closed）、`ARUPA_DISABLED=1`。`PreInvocation` 正向严格门控 `invocationNum === 0/'0'`，`Stop` 仅接受允许目录内的 `.jsonl` 并异步拉起 detached worker 收尾。
+- **严格权限闸门**：未设置 `ARUPA_TURN_ROLE` 时默认本地直连 `owner`；一旦显式设置，任何空串/空白/非法值一律 **fail-closed**（多 Bot 桥接非主人回合必须显式设置 `peer_bot`/`handoff`/`readonly` 或 `ARUPA_DISABLED=1`）。`PreInvocation` 正向严格门控 `invocationNum === 0/'0'`，`Stop` 仅接受允许目录内的 `.jsonl` 并异步拉起 detached worker 收尾。
 
 ---
 
