@@ -132,5 +132,5 @@
 | **AGY Desktop** | `ui://arupa/dashboard.html`（MCP App） | **✅ 基准参照端** | 完整实现本规范 + `updateModelContext` + `showHookInjection` |
 | **本地 Web / 通用 MCP** | `arupa ui`（回环 HTTP 控制台） | **✅ 已对齐** | 复用同一 `renderDashboardHtml({ localMode: true })`，无 `updateModelContext` 按钮 |
 | **纯终端 CLI** | `arupa` / `arupa menu` | **✅ 已对齐** | 7 项菜单映射 4 页签 + 部署/JEPA/迁移，`[6]` `t` 键同步 `JEPA` 开关 |
-| **DSH Desktop / Web** | `lib/client.js`（Cordis React） | **⏳ 待按本规范统一** | 后续重构时复用本规范 Hero + 双胶囊 + 3D 星图 + 4 页签骨架，将 DSH 专属 `configForms`（Phase 三相调度 / 主动搭讪模型路由）收拢进 Tab 4 `HostExtensionSlot` 折叠区；严守 `scripts/test-client-page.mjs` 的 **3 槽注册**与**零跨视图 React Hook 数量漂移**红线 |
+| **DSH Desktop / Web** | `lib/client.js`（Cordis React） | **✅ 已对齐** | 已统一复用本规范星炬 Hero + 双胶囊（含 `JEPA / M3` 四态开关）+ 3D 深空高维潜态星图 `<canvas>` + 4 页签骨架 + 5 档 SQLite 事实筛选（含脱敏原话 `quote`）；DSH 专属 `configForms`（潜态微调 / 主动搭讪引力引擎 / 检索回退 / 三相模型路由 / 时间轴）收拢进 Tab 4 `HostExtensionSlot` 折叠区，严守 `scripts/test-client-page.mjs` 的 **3 槽注册**与**零跨视图 React Hook 数量漂移**红线 |
 | **未来新宿主** | VS Code / Cursor / 独立壳 | 可直接接入 | 优先直接嵌入 `renderDashboardHtml` 并桥接 `handleUiAction` JSON-RPC |

@@ -15,7 +15,7 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, existsSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, existsSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply as plugin } from '../lib/index.js'
@@ -48,6 +48,12 @@ function mountWith(cfg, { settings } = {}) {
     factMemory: { enabled: false },
     ...cfg,
   })
+  const dispose = () => {
+    for (const d of host.effects.splice(0).reverse()) {
+      try { d() } catch { /* ignore */ }
+    }
+    try { rmSync(dir, { recursive: true, force: true }) } catch { /* ignore */ }
+  }
   return {
     dir,
     host,
@@ -55,6 +61,7 @@ function mountWith(cfg, { settings } = {}) {
     commands,
     settings: services.settings,
     auditPath: join(dir, 'devmode-audit.log'),
+    dispose,
   }
 }
 
@@ -70,9 +77,10 @@ test('lastToggle：尚未切换过 ⇒ null；值不变 ⇒ 不产生新记录',
   assert.equal(lastToggle(), null)
 })
 
-test('mount 时 devMode 真的从关变开 ⇒ lastToggle + 审计一行 source=mount', () => {
+test('mount 时 devMode 真的从关变开 ⇒ lastToggle + 审计一行 source=mount', (tc) => {
   setDevMode(false, 'test-setup')          // 不写审计（不经过 index.applyDevMode）
-  const { auditPath } = mountWith({ devMode: { enabled: true } })
+  const { auditPath, dispose } = mountWith({ devMode: { enabled: true } })
+  tc.after(dispose)
 
   assert.equal(isDevMode(), true)
   const t = lastToggle()
@@ -86,10 +94,11 @@ test('mount 时 devMode 真的从关变开 ⇒ lastToggle + 审计一行 source=
   assert.equal(lines[0], `${t.at} | false->true | mount`)
 })
 
-test('设置页钩子触发切换 ⇒ source=ui；值没变时不写审计', () => {
+test('设置页钩子触发切换 ⇒ source=ui；值没变时不写审计', (tc) => {
   setDevMode(false, 'test-setup')
   const live = { devMode: { enabled: false } }
-  const { handlers, auditPath } = mountWith(live)   // mount 读 false ⇒ 与当前一致，不写
+  const { handlers, auditPath, dispose } = mountWith(live)   // mount 读 false ⇒ 与当前一致，不写
+  tc.after(dispose)
   assert.equal(isDevMode(), false)
   assert.deepEqual(auditLines(auditPath), [], 'mount 没变化就不该写审计')
 
@@ -110,10 +119,11 @@ test('设置页钩子触发切换 ⇒ source=ui；值没变时不写审计', () 
   assert.equal(auditLines(auditPath).length, 1)
 })
 
-test('斜杠命令 /chat 关 ⇒ source=command；/dev 再开也记一行；并走宿主 settings 持久化', async () => {
+test('斜杠命令 /chat 关 ⇒ source=command；/dev 再开也记一行；并走宿主 settings 持久化', async (tc) => {
   setDevMode(true, 'test-setup')                 // 固定起始态，不依赖上一个测试
   const settings = makeSettings({ revision: 5, value: { devMode: { enabled: true } } })
-  const { commands, settings: settingsSvc, auditPath } = mountWith({ devMode: { enabled: true } }, { settings })
+  const { commands, settings: settingsSvc, auditPath, dispose } = mountWith({ devMode: { enabled: true } }, { settings })
+  tc.after(dispose)
   assert.deepEqual(auditLines(auditPath), [], 'mount 读到的值与当前一致 ⇒ 不写审计')
 
   // /chat（走宿主 execute 的同一路径：构造 invocation + await handler）
@@ -148,10 +158,11 @@ test('斜杠命令 /chat 关 ⇒ source=command；/dev 再开也记一行；并�
   setDevMode(false, 'test-teardown')
 })
 
-test('审计文件超 512KB ⇒ 轮转成 devmode-audit.log.1（与 log.js 同一套轮转）', () => {
+test('审计文件超 512KB ⇒ 轮转成 devmode-audit.log.1（与 log.js 同一套轮转）', (tc) => {
   setDevMode(false, 'test-setup')
   const live = { devMode: { enabled: false } }
-  const { handlers, auditPath } = mountWith(live)
+  const { handlers, auditPath, dispose } = mountWith(live)
+  tc.after(dispose)
   assert.deepEqual(auditLines(auditPath), [], 'mount 无变化不该写审计')
 
   // 模拟长期运行：先塞一个超 512KB 的审计文件
