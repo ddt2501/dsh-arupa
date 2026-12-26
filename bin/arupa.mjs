@@ -19,8 +19,8 @@ import { resolve, dirname, join } from 'node:path'
 import { createArupaMcpCore } from '../lib/mcp/index.js'
 import { resolveJepaRuntimeDir, createPragmaticEncoderPort, createStaticTurnGate } from '../lib/ports/core.js'
 import { arupaTurnStep, deployAgyPlugin, resolveAgyDataRoot, resolveAgyTurnGate, withArupaWriterLock } from '../lib/agy/index.js'
-import { installJepaRuntime, runInteractiveCliMenu, startLocalUiServer } from '../lib/ui/index.js'
-import { expandHomePath } from '../lib/paths.js'
+import { installJepaRuntime, readRuntimeUiConfig, runInteractiveCliMenu, startLocalUiServer } from '../lib/ui/index.js'
+import { expandHomePath, resolvePaths } from '../lib/paths.js'
 
 const BIN_DIR = dirname(fileURLToPath(import.meta.url))
 const PKG_ROOT = resolve(BIN_DIR, '..')
@@ -99,8 +99,14 @@ try {
     const canTty = Boolean(process.stdin.isTTY && process.stdout.isTTY && process.env.CI !== 'true' && process.env.ARUPA_NON_INTERACTIVE !== '1')
     if (canTty) {
       const dataRoot = resolveAgyDataRoot({}, process.env)
-      const enc = createPragmaticEncoderPort({ enabled: true })
-      await enc.ready()
+      const pathsForRoot = resolvePaths({ dataRoot })
+      const enc = createPragmaticEncoderPort({
+        enabled: true,
+        isEnabled: () => {
+          try { return readRuntimeUiConfig(pathsForRoot).jepa.enabled !== false } catch { return false }
+        },
+      })
+      if (enc.status().enabled) await enc.ready()
       const res = await runInteractiveCliMenu({
         dataRoot,
         pragmaticEncoder: enc,
@@ -130,11 +136,17 @@ try {
       process.exit(0)
     }
     const dataRoot = resolveAgyDataRoot({ dataRoot: values['data-root'] }, process.env)
+    const pathsForRoot = resolvePaths({ dataRoot })
     const enc = createPragmaticEncoderPort({
       enabled: !flags.has('no-jepa'),
       ...(values['jepa-dir'] ? { runtimeDir: expandHomePath(values['jepa-dir']) } : {}),
+      ...(flags.has('no-jepa') ? {} : {
+        isEnabled: () => {
+          try { return readRuntimeUiConfig(pathsForRoot).jepa.enabled !== false } catch { return false }
+        },
+      }),
     })
-    if (!flags.has('no-jepa')) await enc.ready()
+    if (!flags.has('no-jepa') && enc.status().enabled) await enc.ready()
     const res = await runInteractiveCliMenu({
       dataRoot,
       pragmaticEncoder: enc,
@@ -157,13 +169,19 @@ try {
       process.exit(0)
     }
     const dataRoot = resolveAgyDataRoot({ dataRoot: values['data-root'] }, process.env)
+    const pathsForRoot = resolvePaths({ dataRoot })
     const port = values.port !== undefined ? Number(values.port) : 0
     if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error(`Invalid --port: ${values.port}`)
     const enc = createPragmaticEncoderPort({
       enabled: !flags.has('no-jepa'),
       ...(values['jepa-dir'] ? { runtimeDir: expandHomePath(values['jepa-dir']) } : {}),
+      ...(flags.has('no-jepa') ? {} : {
+        isEnabled: () => {
+          try { return readRuntimeUiConfig(pathsForRoot).jepa.enabled !== false } catch { return false }
+        },
+      }),
     })
-    if (!flags.has('no-jepa')) await enc.ready()
+    if (!flags.has('no-jepa') && enc.status().enabled) await enc.ready()
     const srv = await startLocalUiServer({
       dataRoot,
       host: values.host ?? '127.0.0.1',
@@ -267,12 +285,19 @@ try {
   }
   if (cmd === 'health') {
     const { flags, values } = parseSimpleArgs(rest)
+    const dataRoot = values['data-root'] ? expandHomePath(values['data-root']) : undefined
+    const pathsForRoot = resolvePaths({ dataRoot })
     const core = createArupaMcpCore({
-      dataRoot: values['data-root'] ? expandHomePath(values['data-root']) : undefined,
+      dataRoot,
       turnGate: createStaticTurnGate({ role: 'owner', source: 'cli-health' }),
       pragmaticEncoder: createPragmaticEncoderPort({
         enabled: !flags.has('no-jepa'),
         ...(values['jepa-dir'] ? { runtimeDir: expandHomePath(values['jepa-dir']) } : {}),
+        ...(flags.has('no-jepa') ? {} : {
+          isEnabled: () => {
+            try { return readRuntimeUiConfig(pathsForRoot).jepa.enabled !== false } catch { return false }
+          },
+        }),
       }),
     })
     if (!flags.has('no-jepa')) await core.ready()

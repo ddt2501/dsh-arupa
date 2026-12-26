@@ -38,7 +38,7 @@
 │   └── 03-INSIGHTS/               # 跨周期洞察与模式
 └── RUNTIME/
     ├── memory/memory.db           # SQLite v4 事实库（128B TCM + 日期戳 + WAL 现开只读）
-    ├── state/                     # latent-state.json / latent-events.ndjson / ui-runtime-config.json / 单写者锁 / 游标
+    ├── state/                     # latent-state.json / latent-events.ndjson / arupa-ui-config.json / 单写者锁 / 游标
     └── manas-system/data/         # 5 天 0 LLM 几何沉淀 manas-latent/*.json
 ```
 
@@ -80,6 +80,7 @@ arupa migrate --from-dsh <dshDataRoot> --to "$HOME/.arupa/personas/default" --ap
 - **纯 JS SentencePiece Unigram 分词器（`lib/ports/unigram-tokenizer.js`）**：自研零外部依赖 Viterbi 分词器，彻底摆脱 Python 与原生分词器绑定。
 - **一键校验安装器（`arupa jepa-install --from <path>`）**：预审压缩包防止 Zip-Slip 路径穿越、双向拒绝源/目标目录互相包含（`canonicalizeMaybeMissing`）、校验 `manifest.json`（`O_NOFOLLOW` + inode 复核）与 `node_modules/` 全依赖树 SHA-256，核验全绿后原子替换落盘。
 - **缺模型、缺依赖、哈希不符或推理异常时一律无损回退纯代数 `M3`**（零崩溃、零阻塞）。
+- **免重启开关与胶囊 UI 同步**：`PragmaticEncoderPort` 暴露 `installed` 与 `setEnabled(bool)` / `isEnabled` 回调，偏好持久化于 `RUNTIME/state/arupa-ui-config.json`（`jepa.enabled`，默认 `true`）。未安装时版头静态显示 `M3`；已安装时可在星炬版头 **`JEPA` 胶囊开关**、「运行与诊断」页或 CLI 菜单第 `6` 项（`t` 键）一键开启/关闭，关闭后实时旁路 ONNX 并回退 `M3`（`recall_memory` / `arupa_health` / `arupa ui` 跨进程同步）。
 
 ---
 
@@ -115,9 +116,10 @@ arupa deploy --target agy --scope workspace --workspace <projectDir> --data-root
 
 - **为何外置 `dataRoot`**：AGY Desktop（`~/.gemini/antigravity/plugin_data/`）与 CLI（`~/.gemini/antigravity-cli/plugin_data/`）物理分离；Arupa 绝不使用 `$PLUGIN_DATA`，确保双端共享同一份 `memory.db` 与潜态状态。
 - **跨进程互斥与幂等**：`.arupa-writer.lock`（死 PID 回收、绝不按墙钟抢占活进程）+ `agy-hook-cursor.json` 去重游标。
-- **静默 Hook 注入与诊断开关（`RUNTIME/state/ui-runtime-config.json`）**：
+- **静默 Hook 注入与诊断开关（`RUNTIME/state/arupa-ui-config.json`）**：
   - `diagnostics.showHookInjection` 默认为 **`false`**：`PreInvocation` 以 `ephemeralMessage` 静默注入身份与记忆线索（保留完整人格与 `ARUPA_TURN_ROLE` 隔离，但思维链干净无出戏提示）；
   - 置为 **`true`**（可在图形控制台「运行与诊断」页或 CLI 菜单第 `3` 项一键切换）：改为可见 `systemMessage`，便于排查验证注入内容。
+  - `jepa.enabled` 默认为 **`true`**：已安装 JEPA 时可经顶部 `JEPA` 胶囊开关实时切换（关闭即无损回退 `M3`）。
 - **3D 深空高维球面控制台（`lib/ui/dashboard-html.js`）**：
   - 预烘焙 5 张离屏 PSF 星点/内核贴图与静态银河微尘底图（`dpr <= 1.75`、低配友好）；
   - 中心交互式暖金恒星内核（前景星经过中心视窗自动透明退让 `alpha *= 0.45`）+ 6 颗蓝青姿态信标 + 外圈动态 WIKI 亮金十字星；

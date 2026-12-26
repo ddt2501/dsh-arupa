@@ -192,6 +192,8 @@ arupa health --data-root "$HOME/.arupa/personas/default" --json
 
 看到 `"jepa": { "mode": "jepa-onnx" }` 即代表已成功加载。**如果 AGY Desktop 之前已经开着，请重载一次窗口**，让常驻的 MCP 子进程切换至 `jepa-onnx`。
 
+> **随时免重启开关 JEPA**：安装完成后，顶部星炬版头会自动出现可点击的 **`JEPA` 胶囊开关**（终端菜单第 `6` 项也可按 **`t`** 键切换）。随时可以关闭并自动无损回退到 `M3`，无需卸载运行包或重启宿主；未安装 JEPA 时版头只静态显示 `M3`。
+
 ---
 
 ## 7. V2 → V3 零损升级与跨端克隆（`arupa migrate`）
@@ -243,7 +245,7 @@ arupa health --data-root "$HOME/.arupa/personas/default" --json
 }
 ```
 
-- 未安装 JEPA 包时 `"jepa.mode"` 为 `"m3-fallback"`，仍属于健康可用状态（并非故障）。
+- 未安装 JEPA 包时 `"jepa.mode"` 为 `"m3-fallback"`（`installed: false`），版头静态显示 `M3`，仍属于健康可用状态（并非故障）；已安装但手动关闭时 `installed: true, enabled: false, mode: "m3-fallback"`。
 
 ### 8.2 常见问题
 
