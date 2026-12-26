@@ -479,7 +479,7 @@ test('C1.4: MCP arupa_turn_step 与 bin/arupa-mcp.mjs 读取 ARUPA_TURN_ROLE 环
       { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'arupa_turn_step', arguments: { text: '准备重构模块边界', conversation_id: 'm1', step_idx: 0 } } },
     ], { dataRoot: root, env: { ARUPA_TURN_ROLE: 'owner' } })
 
-    assert.equal(ownerRes[0].result.tools.length, 9)
+    assert.equal(ownerRes[0].result.tools.length, 12)
     assert.ok(ownerRes[0].result.tools.some((t) => t.name === 'arupa_turn_step'))
     const step1 = ownerRes[1].result.structuredContent
     assert.equal(step1.ok, true)

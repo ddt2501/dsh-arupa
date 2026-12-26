@@ -669,10 +669,10 @@ test('U4: CLI 交互菜单纯状态机导航/切换与非 TTY 零阻塞直出', 
   assert.equal(enterSettings.state.screen, 'settings')
   const toggleMode = stepCliMenuKey(enterSettings.state, { name: 'return' })
   assert.deepEqual(toggleMode.effect, { type: 'save_settings', patch: { latent: { mode: 'shadow' } } })
-  // Move cursor to diagnostics.showHookInjection (row 7: mode=0, 6 latent toggles=1..6, diagnostics=7)
+  // Move cursor to diagnostics.showHookInjection (row 9: mode=0, 7 latent toggles=1..7, proactive=8, diagnostics=9)
   let sDiag = enterSettings.state
-  for (let i = 0; i < 7; i++) sDiag = stepCliMenuKey(sDiag, { name: 'down' }).state
-  assert.equal(sDiag.subCursor, 7)
+  for (let i = 0; i < 9; i++) sDiag = stepCliMenuKey(sDiag, { name: 'down' }).state
+  assert.equal(sDiag.subCursor, 9)
   const toggleDiag = stepCliMenuKey(sDiag, { name: 'return' })
   assert.deepEqual(toggleDiag.effect, { type: 'save_settings', patch: { diagnostics: { showHookInjection: true } } })
   const settingsFrame = renderCliMenuFrame(sDiag)

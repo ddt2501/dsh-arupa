@@ -17,9 +17,14 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { resolve, dirname, join } from 'node:path'
 import { createArupaMcpCore } from '../lib/mcp/index.js'
-import { resolveJepaRuntimeDir, createPragmaticEncoderPort, createStaticTurnGate } from '../lib/ports/core.js'
+import { assertOwnerTurn, resolveJepaRuntimeDir, createPragmaticEncoderPort, createStaticTurnGate } from '../lib/ports/core.js'
 import { arupaTurnStep, deployAgyPlugin, resolveAgyDataRoot, resolveAgyTurnGate, withArupaWriterLock } from '../lib/agy/index.js'
 import { installJepaRuntime, readRuntimeUiConfig, runInteractiveCliMenu, startLocalUiServer } from '../lib/ui/index.js'
+import {
+  evaluateHeartbeatTick,
+  commitProactiveSpeak,
+  getProactiveStatusView,
+} from '../lib/proactive/core.js'
 import { expandHomePath, resolvePaths } from '../lib/paths.js'
 
 const BIN_DIR = dirname(fileURLToPath(import.meta.url))
@@ -72,6 +77,7 @@ function printHelp() {
   console.log('  health             Sanitized health & degraded-mode check (--data-root, --json)')
   console.log('  jepa-status        Check shared JEPA sidecar runtime status (--jepa-dir, --json)')
   console.log('  jepa-install       Verify and install local JEPA runtime (--from <path> [--target] [--dry-run] [--json])')
+  console.log('  heartbeat          Evaluate zero-token NHPP/Obsession pre-gate, ack, or status')
   console.log('  --version          Print package version')
   console.log('  --help             Show this help')
 }
@@ -322,6 +328,105 @@ try {
     }
     if (flags.has('json')) console.log(JSON.stringify(out, null, 2))
     else console.log(`[arupa jepa-status] found=${out.found} mode=${out.mode} reason=${out.reason ?? 'none'}`)
+    process.exit(0)
+  }
+  if (cmd === 'heartbeat') {
+    const sub = rest[0] && !rest[0].startsWith('--') ? rest[0] : 'tick'
+    const subRest = sub === 'tick' && rest[0] !== 'tick' ? rest : rest.slice(1)
+    if (sub === 'status') {
+      const { flags, values } = parseFlags(subRest, new Set(['json', 'help']), new Set(['data-root']))
+      if (flags.has('help')) {
+        console.log('Usage: arupa heartbeat status [--data-root <path>] [--json]')
+        process.exit(0)
+      }
+      const dataRoot = resolveAgyDataRoot({ dataRoot: values['data-root'] }, process.env)
+      const envGate = resolveAgyTurnGate(process.env)
+      assertOwnerTurn(envGate.turnGate, 'cli:heartbeat:status')
+      const pathsForRoot = resolvePaths({ dataRoot })
+      const uiCfg = readRuntimeUiConfig(pathsForRoot)
+      const status = getProactiveStatusView(pathsForRoot, { uiConfig: uiCfg })
+      if (flags.has('json')) console.log(JSON.stringify(status, null, 2))
+      else console.log(`[arupa heartbeat status] enabled=${status.enabled} obsession=${status.obsession.state} today=${status.todayCount}/${status.maxPerDay} unanswered=${status.unansweredCount}/${status.maxUnanswered} sleepBuffer=${status.sleepBufferCount} lastDecay=${status.lastDecayDate ?? 'never'}`)
+      process.exit(0)
+    }
+    if (sub === 'ack') {
+      const { flags, values } = parseFlags(subRest, new Set(['json', 'help']), new Set(['data-root', 'trigger-id', 'text']))
+      if (flags.has('help')) {
+        console.log('Usage: arupa heartbeat ack --trigger-id <id> --text <draft> [--data-root <path>] [--json]')
+        process.exit(0)
+      }
+      if (!values.text) throw new Error('Missing required --text')
+      const dataRoot = resolveAgyDataRoot({ dataRoot: values['data-root'] }, process.env)
+      const envGate = resolveAgyTurnGate(process.env)
+      assertOwnerTurn(envGate.turnGate, 'cli:heartbeat:ack')
+      const pathsForRoot = resolvePaths({ dataRoot })
+      const uiCfg = readRuntimeUiConfig(pathsForRoot)
+      const res = await withArupaWriterLock(pathsForRoot.state, async () => commitProactiveSpeak(pathsForRoot, {
+        triggerId: values['trigger-id'] ?? '',
+        draftText: values.text,
+        uiConfig: uiCfg,
+      }))
+      if (flags.has('json')) console.log(JSON.stringify(res, null, 2))
+      else console.log(res.approved ? res.finalText : 'NO_REPLY')
+      process.exit(0)
+    }
+    if (sub !== 'tick') throw new Error(`Unknown heartbeat subcommand: ${sub}`)
+    const { flags, values } = parseFlags(
+      subRest,
+      new Set(['gate', 'force', 'json', 'help']),
+      new Set(['data-root', 'action', 'webhook']),
+    )
+    if (flags.has('help')) {
+      console.log('Usage: arupa heartbeat [tick] [--data-root <path>] [--gate] [--force] [--action proactive_speak|silent_prep|silent_consolidate] [--webhook http://127.0.0.1:...] [--json]')
+      process.exit(0)
+    }
+    const webhookUrl = values.webhook ?? ''
+    if (webhookUrl) {
+      let parsedUrl
+      try { parsedUrl = new URL(webhookUrl) } catch { throw new Error('Invalid --webhook URL') }
+      const host = parsedUrl.hostname.toLowerCase()
+      const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '::1' || host === '[::1]'
+      if (parsedUrl.protocol !== 'http:' || !isLoopback || parsedUrl.username || parsedUrl.password) {
+        throw new Error('WEBHOOK_LOOPBACK_ONLY: --webhook only accepts credential-free http://127.0.0.1 / localhost / [::1]')
+      }
+    }
+    const dataRoot = resolveAgyDataRoot({ dataRoot: values['data-root'] }, process.env)
+    const pathsForRoot = resolvePaths({ dataRoot })
+    const uiCfg = readRuntimeUiConfig(pathsForRoot)
+    const envGate = resolveAgyTurnGate(process.env)
+    if (envGate.disabled) {
+      if (!flags.has('gate')) console.log(JSON.stringify({ triggered: false, action: 'noop', reason: 'disabled' }))
+      process.exit(0)
+    }
+    assertOwnerTurn(envGate.turnGate, 'cli:heartbeat:tick')
+    const tickRes = await withArupaWriterLock(pathsForRoot.state, async () => evaluateHeartbeatTick(pathsForRoot, {
+      uiConfig: uiCfg,
+      force: flags.has('force'),
+      forceAction: values.action ?? '',
+    }))
+    if (tickRes.triggered && webhookUrl) {
+      const ctrl = new AbortController()
+      const timer = setTimeout(() => ctrl.abort(), 5000)
+      try {
+        await fetch(webhookUrl, {
+          method: 'POST',
+          redirect: 'error',
+          headers: { 'Content-Type': 'application/cloudevents+json' },
+          body: JSON.stringify(tickRes),
+          signal: ctrl.signal,
+        })
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+    if (flags.has('gate') && !tickRes.triggered) {
+      process.exit(0)
+    }
+    if (flags.has('json') || flags.has('gate')) {
+      console.log(JSON.stringify(tickRes, null, 2))
+    } else {
+      console.log(`[arupa heartbeat] triggered=${tickRes.triggered} action=${tickRes.action} reason=${tickRes.reason ?? 'ok'}`)
+    }
     process.exit(0)
   }
   console.error(`[arupa] Unknown command: ${cmd}`)

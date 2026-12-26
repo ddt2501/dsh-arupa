@@ -171,7 +171,19 @@ arupa ui --open                                   # 打开本地浏览器图形�
 arupa health --data-root "$HOME/.arupa/personas/default" --json   # 体检
 arupa jepa-status --json                          # 查看 JEPA 状态
 arupa jepa-install --from <压缩包或目录>           # 校验并原子安装 JEPA
+arupa heartbeat status --data-root "$HOME/.arupa/personas/default" --json   # 查看执念/主动脉搏/休眠缓冲与衰减状态
+arupa heartbeat --data-root "$HOME/.arupa/personas/default" --gate --json   # 零 Token 前置门控（未命中静默 exit 0）
+arupa heartbeat --data-root "$HOME/.arupa/personas/default" --webhook http://127.0.0.1:9000/hook  # 仅限本地回环 Webhook
 arupa deploy --target agy --scope global --data-root "$HOME/.arupa/personas/default"
 arupa migrate --data-root <路径> --dry-run        # 迁移预检（零写入）
 arupa migrate --data-root <路径> --apply          # 备份并零损迁移至 V3
 ```
+
+### 跨端主动脉搏与 OpenClaw / 任意常驻宿主对接
+
+Arupa **不绑定任何特定 IM 渠道**。任何常驻宿主（如 OpenClaw 的 `HEARTBEAT.md` 或本地网关定时任务）均可直接复用标准 `NO_REPLY` 静默契约：
+
+- 调用 MCP 工具 `arupa_heartbeat({ action: "poll" })`（或执行 `arupa heartbeat --gate --json`）；
+- 若返回 `NO_REPLY`（未触发），保持沉默；
+- 若返回 `proactive_speak`、`silent_prep`（后台调用 `arupa_prep_clue` 攒线索）或 `silent_consolidate`（休眠期整理 `sleep-buffer.json` 写入 SQLite / `WIKI/`），按指令执行并严守 `NO_REPLY`；
+- 记忆衰减（`decayBatch`）与 FTS5 完整性校验每 7 天自动幂等执行一次，并与 DSH `lint-state.json` 协同防止双倍衰减。
