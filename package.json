@@ -1,0 +1,105 @@
+{
+  "name": "dsh-arupa",
+  "version": "3.1.1",
+  "description": "无相 · Arupa 3.1（代号 星炬 / Pharos）：跨生态近零上下文人格记忆引擎 — 单包多入口（DSH / ./core / ./mcp / ./agy / ./ui）× 1 核 3 域白盒记忆（WIKI/ + SQLite v4 + 零损迁移）× 1024D Predict–Update 潜态流形与观测者透镜 × 零依赖 MCP App 统一星炬控制台 + arupa ui 回环控制台 + 标准 CLI 交互菜单 × 可选 JEPA 侧载与一键校验安装器。",
+  "type": "module",
+  "main": "lib/index.js",
+  "icon": "./assets/icon.svg",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./core": "./lib/core.js",
+    "./mcp": "./lib/mcp/index.js",
+    "./agy": "./lib/agy/index.js",
+    "./ui": "./lib/ui/index.js",
+    "./icon": "./assets/icon.svg",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "arupa": "./bin/arupa.mjs",
+    "arupa-mcp": "./bin/arupa-mcp.mjs"
+  },
+  "license": "MIT",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "persona",
+    "memory",
+    "llm-wiki",
+    "manas",
+    "snapshot",
+    "sqlite",
+    "fact-memory",
+    "forgetting-curve"
+  ],
+  "engines": {
+    "node": ">=22.19.0",
+    "dsh": ">=0.2.0-rc.2 <0.4.0-0"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "^3.18.2",
+    "zod": "4.4.3"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-storage-domain": ">=0.2.2-rc.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-storage-domain": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "test": "node --test",
+    "check:update": "node RUNTIME/scripts/check-update.mjs",
+    "install:profiles": "node scripts/install.mjs --profile all",
+    "release": "node scripts/release.mjs",
+    "test:baseline": "node scripts/check-baseline.mjs"
+  },
+  "testBaseline": {
+    "tests": 677,
+    "pass": 677,
+    "failures": [],
+    "failureReasons": {}
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-plugin-manager",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
+    }
+  },
+  "files": [
+    "lib/",
+    "bin/",
+    "cordis.patch.yml",
+    "locale/",
+    "RUNTIME/prompts/",
+    "RUNTIME/manas-system/",
+    "RUNTIME/scripts/",
+    "templates/",
+    "assets/",
+    "docs/",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "PHILOSOPHY.md",
+    "PHILOSOPHY.en.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ddt2501/dsh-arupa.git"
+  },
+  "homepage": "https://github.com/ddt2501/dsh-arupa#readme",
+  "bugs": {
+    "url": "https://github.com/ddt2501/dsh-arupa/issues"
+  }
+}
