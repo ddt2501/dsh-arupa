@@ -15,10 +15,12 @@
 
 ---
 
-## 第二层：V3.0 星炬（Pharos）架构与现役文档
+## 第二层：V3.1 星炬（Pharos）架构与现役文档
 
 | 文档 | 状态 | 说明 |
 | --- | --- | --- |
+| [INSTALL-GUIDE.md](INSTALL-GUIDE.md) | **现役安装指南（V3.1）** | 全平台安装与接入说明：AGY Desktop/CLI、通用 MCP（Stdio/HTTP）、DSH、JEPA 一键校验安装、V2→V3 零损迁移与 FAQ |
+| [USER-GUIDE.md](USER-GUIDE.md) | **现役用户手册（V3.1）** | 面向普通用户的直白使用说明：3D 潜态星图与暖金核、一键坍缩 vs 起念、白盒记忆库、人格档案、思维链静音开关与 CLI 交互菜单 |
 | [PLAN-V3.0-PHAROS-ARCHITECTURE.md](PLAN-V3.0-PHAROS-ARCHITECTURE.md) | **现役蓝图（Locked Spec v1.5）** | 单包多入口（`.` / `./client` / `./core` / `./mcp` + `bin/`）、纯 JS 依赖进包、零外部依赖 MCP、七条不变量（含 `K_110` 减法与默认开启 JEPA 无损降级）、6 端口契约（含 `PragmaticEncoderPort`）、1 核 3 域零损迁移、AGY 桌面端/CLI 双端统一部署与 A1–D 实施路线 |
 | [RESEARCH-V3.0-PHAROS-PRELIMINARY.md](RESEARCH-V3.0-PHAROS-PRELIMINARY.md) | **现役研究（v1.2）** | 3.0 开工前先行研究：工程深化、真轨迹实验法、字节 OpenViking 等竞品对照、AGY 原生插件 6 大硬坑与 MCP 生态对齐 |
 | [RESEARCH-V3.0-PHILOSOPHY-AND-MATH.md](RESEARCH-V3.0-PHILOSOPHY-AND-MATH.md) | **深度研究（v1.2）** | 哲学四处深化与数学内核六处实证优化（含 `manifold.js` P0 Predict–Update 缺陷解剖、Karcher 均值、FPE 连续时间与拒绝过度数学化边界） |
@@ -27,7 +29,7 @@
 | [RESEARCH-V3.0-STUDY2-PILOT.md](RESEARCH-V3.0-STUDY2-PILOT.md) | **研究二试点报告（Stage II-1）** | **跨家族黑盒 LLM 试点实测**：`Gemini Carbon → Claude Sonnet 5.5`（`416/416` 洁净调用、`uniquePrefixSha256 = 1`），Layer A 通道归因协同与 Layer B `1.21×–1.43×` 端到端传导效率 |
 | [RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md](RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md) | **V3.0 实证基石专论（结项定稿）** | **Study II 全量盲评 Shapley 归因 + Arupa-JEPA 去话题语用表征结项专论**：`5,800` 次跨家族盲评确立 `K_110 (C1+C2b)` 与 `M3` 双塔统治力（砍除 `C4/C2c/C6`）；冻结 4 出口 `SPLINCE` + 同话题硬负例 + `E1` 韵律波形残差达成零重叠 `Hit@10 = 0.3600` 与 `147.19 MB` `Selective-INT8 ONNX`（`P50 6.76 ms`，保真 `99.13%`） |
 | [RESEARCH-V2.3-PULSAR.md](RESEARCH-V2.3-PULSAR.md) | **学术报告** | V2.3 脉冲星数学推导、合成消融实验、负结果与文献引用 |
-| [ARUPA-2.0-GUIDE.md](ARUPA-2.0-GUIDE.md) | **现役手册（V3.0.0）** | 无相 · Arupa V3.0 星炬（Pharos）总手册（1 核 3 域、零损迁移、MCP、AGY 双端接入与 JEPA 侧载） |
+| [ARUPA-2.0-GUIDE.md](ARUPA-2.0-GUIDE.md) | **现役手册（V3.1）** | 无相 · Arupa V3.1 架构与技术总手册（6 导出入口、9 工具 / 5 Resources MCP App、纯 JS 分词器、静默 Hook 与统一 UI 域） |
 | [UPDATE.md](UPDATE.md) | 现役运维 | 通用只读更新检查脚本与 Agent 安全升级清单 |
 | [INSTALL-ISOLATION.md](INSTALL-ISOLATION.md) | 现役运维 | 开发仓与 DSH 安装目录隔离规范 |
 | [DETAIL.zh.md](DETAIL.zh.md) · [DETAIL.md](DETAIL.md) | 商店契约 | DSH 插件商店详情页（由 `test/docs-contract.test.js` 校验） |
