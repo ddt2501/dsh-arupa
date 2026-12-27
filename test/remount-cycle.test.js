@@ -78,7 +78,7 @@ function makeServices() {
 }
 
 /** 广覆盖配置：factMemory/proactive/snapshot/devMode 开；memory/phases 关（避免异步调度/真子进程）。 */
-function cfg(dir, assistant = '豆包') {
+function cfg(dir, assistant = '星炬') {
   return {
     dataRoot: dir,
     stateDir: dir,
@@ -113,14 +113,14 @@ test('P2.6 核心：连续 mount→dispose 3 次，单例复位/监听摘/store 
       hosts.push(host)
 
       // ── mount ──
-      plugin(host.ctx, cfg(dir, `豆包${cycle}`))
+      plugin(host.ctx, cfg(dir, `星炬${cycle}`))
 
       // 挂载态正确：store 可用、devMode 开、标题前缀跟随当前人格
       const store = getFactMemoryStore()
       assert.ok(store, `第 ${cycle} 次 mount 后主 store 必须可用`)
       assert.equal(store.count(), 0)
       assert.equal(isDevMode(), true, `第 ${cycle} 次 mount devMode 应为开`)
-      assert.equal(getPhaseTitlePrefix(), `豆包${cycle}·`, `第 ${cycle} 次 mount 标题前缀应跟随人格`)
+      assert.equal(getPhaseTitlePrefix(), `星炬${cycle}·`, `第 ${cycle} 次 mount 标题前缀应跟随人格`)
       // dev/chat 命令已注册（commands 服务在）
       assert.ok(commands.registered().includes('dev'), 'dev 命令应注册')
       assert.ok(commands.registered().includes('chat'), 'chat 命令应注册')

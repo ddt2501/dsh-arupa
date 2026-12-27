@@ -291,7 +291,7 @@ test('actuators & lens: 控制面参数有界、共振区分与中性回落、�
   Object.freeze(st.field)
   Object.freeze(st.posture)
   Object.freeze(st.dispersion)
-  const snap = projectLatentSnapshot(st, { assistantName: '望舒', now: 'not-a-date' })
+  const snap = projectLatentSnapshot(st, { assistantName: '星炬', now: 'not-a-date' })
   assert.equal(snap.axes.length, 6)
   assert.ok(snap.dwellingText.length > 10)
   assert.equal(snap.visual.posture.length, 6)
@@ -299,7 +299,7 @@ test('actuators & lens: 控制面参数有界、共振区分与中性回落、�
   assert.equal(snap.visual.spectrum.length, 24)
   assert.ok(Buffer.byteLength(JSON.stringify(snap), 'utf8') < 4096)
   const md = renderLatentSnapshotMarkdown(snap)
-  assert.ok(md.includes('望舒 · 潜态住相显影（只读透镜）'))
+  assert.ok(md.includes('星炬 · 潜态住相显影（只读透镜）'))
   assert.ok(!/"score"|"rating"|"affinity"|%|打分|得分|好感度|评分/i.test(JSON.stringify(snap) + md), '相层显影绝不允许出现任何评分语义')
 
   // 空对象 {} / null 渲染安全，且主极按偏转幅值挑选
@@ -334,7 +334,7 @@ test('wiki seed manifold: 白盒 Wiki 种子编译为 D=1024 基底并几何驱�
     },
     {
       path: '02-USER/梗.md',
-      content: '## 当前已知的梗\n- 青铜望舒剑鞘挂件常带在双肩包侧袋\n',
+      content: '## 当前已知的梗\n- 青铜星炬剑鞘挂件常带在双肩包侧袋\n',
     },
     {
       path: '05-PROJECTS/工程蓝图.md',
@@ -381,7 +381,7 @@ test('wiki seed manifold: 白盒 Wiki 种子编译为 D=1024 基底并几何驱�
   assert.ok(relStep.state.posture[2] > projStep.state.posture[2], '关系种子向输入应让 q3_共在 比工程项目向输入更靠温度共鸣一侧')
 
   const projSnap = projectLatentSnapshot(relStep.state, {
-    assistantName: '望舒',
+    assistantName: '星炬',
     seedManifold: manifold,
     prevState: projStep.state,
     now: t0 + 20_000,

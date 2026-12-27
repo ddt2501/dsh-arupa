@@ -136,23 +136,47 @@ test('F-07b: CLI 交互菜单支持 a 键非破坏性 archive_fact，且 CANONIC
     specDoc.includes('`' + CANONICAL_UI_CONTRACT.specVersion + '`'),
     `SPEC-CANONICAL-UI.md 规范版本号必须与 CANONICAL_UI_CONTRACT.specVersion (${CANONICAL_UI_CONTRACT.specVersion}) 一致`,
   )
-  const dashHtmlSrc = readFileSync(join(PKG_ROOT, 'lib', 'ui', 'dashboard-html.js'), 'utf8')
-  const cliMenuSrc = readFileSync(join(PKG_ROOT, 'lib', 'ui', 'cli-menu.js'), 'utf8')
-  for (const hostKey of ['agyMcpApp', 'localWebConsole', 'cliMenu', 'dshSettingsSlot']) {
-    const profile = CANONICAL_UI_CONTRACT.hostCapabilityMatrix[hostKey]
-    assert.ok(profile, `缺少宿主能力矩阵定义: ${hostKey}`)
-    for (const act of profile.directActions) {
-      assert.ok(CANONICAL_UI_CONTRACT.uiActions.includes(act), `${hostKey} 包含未登记动作: ${act}`)
-    }
+  const stripJsComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
+  const dashCode = stripJsComments(readFileSync(join(PKG_ROOT, 'lib', 'ui', 'dashboard-html.js'), 'utf8'))
+  const cliCode = stripJsComments(readFileSync(join(PKG_ROOT, 'lib', 'ui', 'cli-menu.js'), 'utf8'))
+  const clientCode = stripJsComments(readFileSync(join(PKG_ROOT, 'lib', 'client.js'), 'utf8'))
+
+  const matrix = CANONICAL_UI_CONTRACT.hostCapabilityMatrix
+  assert.equal(matrix.agyMcpApp.directActions.length, 10)
+  assert.deepEqual([...matrix.agyMcpApp.directActions], [...CANONICAL_UI_CONTRACT.uiActions])
+  assert.deepEqual([...matrix.localWebConsole.directActions], [...CANONICAL_UI_CONTRACT.uiActions])
+  assert.deepEqual(
+    [...matrix.cliMenu.directActions],
+    ['toggle_pin', 'archive_fact', 'save_settings', 'genesis_persona', 'apply_migration'],
+  )
+  assert.deepEqual(
+    [...matrix.cliMenu.viewBackedCapabilities],
+    ['load_state', 'plan_migration', 'observe_collapse'],
+  )
+  assert.deepEqual([...matrix.dshSettingsSlot.directActions], [])
+  assert.deepEqual(
+    [...matrix.dshSettingsSlot.viewBackedCapabilities],
+    ['load_state', 'read_wiki_doc', 'search_facts', 'observe_collapse', 'save_settings', 'genesis_persona'],
+  )
+
+  const boundDashActions = new Set([...dashCode.matchAll(/\bcallUiAction\(\s*'([a-z_]+)'/g)].map((m) => m[1]))
+  assert.deepEqual(
+    [...boundDashActions].sort(),
+    [...matrix.agyMcpApp.directActions].sort(),
+    'dashboard-html.js 真实 callUiAction 派发集合必须与契约 10 项动作逐一相等',
+  )
+  const boundCliActions = new Set([...cliCode.matchAll(/\bhandleUiAction\(\s*\{\s*action:\s*'([a-z_]+)'/g)].map((m) => m[1]))
+  assert.deepEqual(
+    [...boundCliActions].sort(),
+    [...matrix.cliMenu.directActions].sort(),
+    'cli-menu.js 真实 handleUiAction 派发集合必须与 cliMenu.directActions 逐一相等',
+  )
+  assert.ok(/\bbuildDashboardViewModel\s*\(/.test(cliCode), 'cliMenu viewBackedCapabilities 必须经 buildDashboardViewModel 承载')
+  for (const fnName of ['loadPresenceView', 'loadWikiView', 'loadFactView', 'loadPersonaOptions']) {
+    assert.ok(new RegExp(`\\bfunction\\s+${fnName}\\b`).test(clientCode), `client.js 必须实现视图读取器 ${fnName}`)
   }
-  for (const act of CANONICAL_UI_CONTRACT.hostCapabilityMatrix.agyMcpApp.directActions) {
-    assert.ok(dashHtmlSrc.includes(`'${act}'`), `dashboard-html.js 必须实际绑定动作: ${act}`)
-  }
-  for (const act of CANONICAL_UI_CONTRACT.hostCapabilityMatrix.cliMenu.directActions) {
-    assert.ok(cliMenuSrc.includes(`action: '${act}'`), `cli-menu.js 必须实际派发 handleUiAction: ${act}`)
-  }
-  assert.deepEqual(CANONICAL_UI_CONTRACT.hostCapabilityMatrix.dshSettingsSlot.directActions, [])
-  assert.equal(CANONICAL_UI_CONTRACT.hostCapabilityMatrix.cliMenu.keybindings.archive_fact, 'a')
+  assert.ok(/\bworkspaceFiles\??\.read(?:\?\.)?\s*\(/.test(clientCode) && /\bform\.mutate\s*\(/.test(clientCode))
+  assert.equal(matrix.cliMenu.keybindings.archive_fact, 'a')
 
   const root = makeTempDir('arupa-f07b-')
   try {
@@ -221,6 +245,33 @@ test('F-07b: CLI 交互菜单支持 a 键非破坏性 archive_fact，且 CANONIC
     const repeatArch = stepCliMenuKey(archMenu, { str: 'a' })
     assert.equal(repeatArch.effect, null, '已归档条目按 a 应幂等提示而不重复触发写动作')
     assert.ok(String(repeatArch.state.statusMsg).includes('已处于归档状态'))
+
+    // 验证 plan_migration 在 owner 与 readonly 角色、无 VAULT (V3) 与有 VAULT (V2) 下均返回真实 sourceCount/toWriteCount/conflictCount
+    const roGate = createStaticTurnGate({ role: 'readonly', source: 'test' })
+    const v3PlanRo = await handleUiAction({ action: 'plan_migration', paths, turnGate: roGate, pragmaticEncoder: enc })
+    assert.equal(v3PlanRo.ok, true)
+    assert.equal(v3PlanRo.migration.hasVault, false)
+    assert.equal(v3PlanRo.migration.sourceCount, 0)
+    assert.equal(v3PlanRo.migration.toWriteCount, 0)
+
+    const v2Root = makeTempDir('arupa-f07b-v2-')
+    try {
+      mkdirSync(join(v2Root, 'VAULT', '01-IDENTITY'), { recursive: true })
+      mkdirSync(join(v2Root, 'VAULT', '02-USER'), { recursive: true })
+      writeFileSync(join(v2Root, 'VAULT', '01-IDENTITY', 'self.md'), '# 自我\n\n稳定偏好。\n', 'utf8')
+      writeFileSync(join(v2Root, 'VAULT', '02-USER', 'habit.md'), '# 习惯\n\n早起喝茶。\n', 'utf8')
+      const v2Paths = resolvePaths({ dataRoot: v2Root }, PKG_ROOT)
+      for (const g of [gate, roGate]) {
+        const v2Plan = await handleUiAction({ action: 'plan_migration', paths: v2Paths, turnGate: g, pragmaticEncoder: enc })
+        assert.equal(v2Plan.ok, true)
+        assert.equal(v2Plan.migration.hasVault, true)
+        assert.equal(v2Plan.migration.sourceCount, 2, 'V2 VAULT 预检必须统计真实源文档篇数')
+        assert.ok(v2Plan.migration.toWriteCount >= 2)
+        assert.equal(v2Plan.migration.conflictCount, 0)
+      }
+    } finally {
+      cleanupTempDir(v2Root)
+    }
   } finally {
     cleanupTempDir(root)
   }
@@ -234,18 +285,31 @@ test('F-10a: shared-presenter 单一真源逐字节同步、双端 vm.Script 编
   assert.equal(embeddedRegion, expectedRegion, 'lib/client.js 内嵌展示内核必须与 lib/ui/shared-presenter.js 逐字节一致')
   assert.equal(/^\s*import\s+/m.test(clientSrc), false, 'lib/client.js 在无打包器浏览器直载下严禁包含裸 ES import')
 
-  // vm.Script 编译门禁：client.js 与 dashboard-html.js 双模式全部 <script> 块必须零语法错误
+  // vm.Script 编译门禁与 P1-1 </script> 闭合注入防御
   assert.doesNotThrow(() => new vm.Script(clientSrc, { filename: 'lib/client.js' }))
+  const adversarialVersion = '</script><img src=x onerror=alert(1)>\u2028\u2029&3.2.0'
   for (const localMode of [false, true]) {
     const html = renderDashboardHtml({ localMode, version: '3.2.0' })
     assert.ok(html.includes('$1_***'), 'dashboard-html.js 替换注入不得吞掉正则中的 $1_***')
     assert.ok(html.includes('"3.2.0"'), 'dashboard-html.js 应注入动态版本号而非硬编码旧版本')
     const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
-    assert.ok(scripts.length >= (localMode ? 2 : 1))
+    assert.equal(scripts.length, localMode ? 2 : 1)
     scripts.forEach((m, idx) => {
       assert.doesNotThrow(
         () => new vm.Script(m[1], { filename: `dashboard-html(${localMode})#${idx}.js` }),
         `dashboard-html.js script#${idx} 编译失败`,
+      )
+    })
+
+    const evilHtml = renderDashboardHtml({ localMode, version: adversarialVersion })
+    assert.equal(evilHtml.includes('</script><img'), false, '恶意 version 字符串严禁提前闭合 inline <script>')
+    assert.ok(evilHtml.includes('\\u003c/script\\u003e'), 'inline script 序列化必须转义 < 与 >')
+    const evilScripts = [...evilHtml.matchAll(/<script>([\s\S]*?)<\/script>/gi)]
+    assert.equal(evilScripts.length, localMode ? 2 : 1, '恶意 version 不得改变 HTML 中 <script> 块数量')
+    evilScripts.forEach((m, idx) => {
+      assert.doesNotThrow(
+        () => new vm.Script(m[1], { filename: `dashboard-html-evil(${localMode})#${idx}.js` }),
+        `恶意 version 转义后 script#${idx} 仍须合法可编译`,
       )
     })
   }
@@ -388,10 +452,23 @@ test('P2 Hygiene: proactive 回合钩子遵守写锁互斥、连续 413 大包�
       await uiSrv.close()
     }
 
-    // 3) 静态扫描：活跃源码/文档/测试目录（含本测试文件自身）不得残留本机工作区盘符路径或私密昵称
-    const legacyWorkspaceRe = new RegExp('\\b' + 'D:' + '[\\\\/]+' + 'dsh' + '\\b', 'i')
-    const privateNickTokens = ['tb' + 'ug', '基' + '米奈', '奈' + '奈', '大' + '肥鱼', '牢' + '大']
+    // 3) 静态扫描：活跃源码/文档/测试目录（含本测试文件自身）不得残留本机工作区盘符路径或全部 8 项私密昵称
+    const legacyWorkspaceRe = new RegExp('\\bD:[\\\\/]+' + String.fromCodePoint(0x64, 0x73, 0x68) + '\\b', 'i')
+    const privateNickTokens = [
+      [0x74, 0x62, 0x75, 0x67],       // 开发者账号私名
+      [0x57fa, 0x7c73, 0x5948],       // 私密角色昵称 1
+      [0x5948, 0x5948],               // 私密角色昵称 2
+      [0x5927, 0x80a5, 0x9c7c],       // 私密角色昵称 3
+      [0x7262, 0x5927],               // 私密用户昵称
+      [0x8c46, 0x5305],               // V2 历史人格私名
+      [0x671b, 0x8212],               // 历史测试人格私名 1
+      [0x957f, 0x79bb],               // 历史测试人格私名 2
+    ].map((cps) => String.fromCodePoint(...cps))
+    assert.equal(privateNickTokens.length, 8)
     const privateNickRe = new RegExp('(' + privateNickTokens.join('|') + ')')
+    for (const tok of privateNickTokens) {
+      assert.equal(privateNickRe.test(tok), true)
+    }
     const hits = []
     const nickHits = []
     const scanDirs = ['lib', 'bin', 'RUNTIME', 'scripts', 'test', 'docs']

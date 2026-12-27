@@ -30,7 +30,7 @@ const WRITE_API = /\b(writeFileSync|writeFile|appendFileSync|appendFile|mkdirSyn
  * "活目录"字面量：工作区根 / 真实 DSH home / 真实人格目录。
  * ⚠️ 只匹配**字面量**（引号里的绝对路径），临时目录（mkdtemp 的返回值）不会命中。
  */
-const LIVE_PATH = /(['"`])(?:[A-Za-z]:[\\/]+(?:dsh|tools[\\/]+dsh)[\\/]|C:[\\/]+Users[\\/]+[^\\/'"`]+[\\/]+\.dsh[\\/]|persona[\\/]+(?:豆包|助手)[\\/])/
+const LIVE_PATH = /(['"`])(?:[A-Za-z]:[\\/]+(?:dsh|tools[\\/]+dsh)[\\/]|C:[\\/]+Users[\\/]+[^\\/'"`]+[\\/]+\.dsh[\\/]|persona[\\/]+[^\\/'"`]+[\\/])/
 
 /** 收集 `test/` 与 `RUNTIME/scripts/test-*.mjs` 下的测试源文件 */
 function testSources() {

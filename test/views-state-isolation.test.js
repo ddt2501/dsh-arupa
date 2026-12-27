@@ -44,7 +44,7 @@ function mountIsolated() {
   const stateDir = join(tmp, 'state')
   const dshHome = join(tmp, 'dsh-home')       // = profileContext.home = $DSH_HOME（与 osHome 不同！）
   const osHome = join(tmp, 'os-home')         // = os.homedir() = 客户端 $host.home
-  const dataRoot = join(tmp, 'persona', '豆包')
+  const dataRoot = join(tmp, 'persona', '星炬')
   mkdirSync(workspace, { recursive: true })
   mkdirSync(dshHome, { recursive: true })
   mkdirSync(osHome, { recursive: true })

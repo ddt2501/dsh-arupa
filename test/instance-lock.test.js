@@ -128,7 +128,7 @@ test('P1-3：同进程（HMR 重载）⇒ 续用不自锁，旧 release 不误�
 test('P1-3：apply() 在第二实例里只读（不建实例/不写视图/不写库），只记日志', async () => {
   const root = mkdtempSync(join(tmpdir(), 'lock-apply-'))
   const state = join(root, 'state')
-  const dataRoot = join(root, 'persona', '豆包')
+  const dataRoot = join(root, 'persona', '星炬')
   try {
     writeForeignOwner(state, { pid: process.ppid, heartbeat: Date.now() })
     const host = makeHostCtx({

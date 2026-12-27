@@ -210,7 +210,7 @@ test('presence: readVaultSeedDocs 只读采集白盒种子、跳过 07-INDEX 与
     mkdirSync(join(vaultDir, '02-USER'), { recursive: true })
     writeFileSync(join(vaultDir, '07-INDEX.md'), '# Index\n- ignored\n', 'utf8')
     writeFileSync(join(vaultDir, '03-RELATIONSHIP', '模式发现.md'), '---\n断言:\n  - 散步聊桂花乌龙\n---\n', 'utf8')
-    writeFileSync(join(vaultDir, '02-USER', '梗.md'), '## 当前已知的梗\n- 望舒长剑挂件\n', 'utf8')
+    writeFileSync(join(vaultDir, '02-USER', '梗.md'), '## 当前已知的梗\n- 星炬长剑挂件\n', 'utf8')
 
     // 尝试构造符号链接（若 Windows 无权限则跳过 symlink 创建分支）
     const outside = join(tmp, 'secret.md')
@@ -263,21 +263,21 @@ test('presence: buildPresenceView、Markdown「共在手记」与 export-presenc
     const view = buildPresenceView(
       { snapshotLatest, manasData, memoryDb },
       {
-        assistantName: '望舒',
+        assistantName: '星炬',
         userName: '旅人',
         memoryTemperature: summarizeMemoryTemperature(memoryDb),
         now: Date.parse('2026-12-18T12:00:00Z'),
       },
     )
     assert.equal(view.version, PRESENCE_VIEW_VERSION)
-    assert.equal(view.assistantName, '望舒')
+    assert.equal(view.assistantName, '星炬')
     assert.equal(view.current.anchor, '从事务性应答走向稳态共在')
     assert.equal(view.cycles.length, 2)
     assert.equal(view.memoryTemperature.counts.active, 1)
     assert.ok(!JSON.stringify(view).includes(tmp), 'presence.json 不得包含磁盘路径')
 
     const md = renderPresenceJournalMarkdown(view)
-    assert.ok(md.includes('# 望舒 × 旅人 · 共在手记'))
+    assert.ok(md.includes('# 星炬 × 旅人 · 共在手记'))
     assert.ok(md.includes('我此刻安静地守在窗边'))
     assert.ok(md.includes('### 2026-12-02'))
     assert.ok(md.includes('胶片摄影'))
@@ -286,15 +286,15 @@ test('presence: buildPresenceView、Markdown「共在手记」与 export-presenc
 
     // CLI stdout 模式
     const cliStdout = spawnSync(process.execPath, [
-      EXPORT_SCRIPT, '--data-root', dataRoot, '--assistant-name', '望舒', '--user-name', '旅人',
+      EXPORT_SCRIPT, '--data-root', dataRoot, '--assistant-name', '星炬', '--user-name', '旅人',
     ], { encoding: 'utf8' })
     assert.equal(cliStdout.status, 0)
-    assert.ok(cliStdout.stdout.includes('# 望舒 × 旅人 · 共在手记'))
+    assert.ok(cliStdout.stdout.includes('# 星炬 × 旅人 · 共在手记'))
 
     // CLI --out 文件模式
     const outFile = join(tmp, 'exported', 'journal.md')
     const cliOut = spawnSync(process.execPath, [
-      EXPORT_SCRIPT, '--data-root', dataRoot, '--assistant-name', '望舒', '--user-name', '旅人', '--out', outFile,
+      EXPORT_SCRIPT, '--data-root', dataRoot, '--assistant-name', '星炬', '--user-name', '旅人', '--out', outFile,
     ], { encoding: 'utf8' })
     assert.equal(cliOut.status, 0)
     assert.ok(existsSync(outFile))
@@ -334,7 +334,7 @@ test('presence 集成：12 周期+行截断模拟下 Client 仍完整读出，fa
   )
   writeFileSync(
     join(dataRoot, 'VAULT', '02-USER', '梗.md'),
-    '## 当前已知的梗\n- 青铜望舒剑鞘挂件常带在身侧\n',
+    '## 当前已知的梗\n- 青铜星炬剑鞘挂件常带在身侧\n',
     'utf8',
   )
   writeSampleSnapshot(join(dataRoot, 'SNAPSHOT_LATEST.md'))
@@ -352,7 +352,7 @@ test('presence 集成：12 周期+行截断模拟下 Client 仍完整读出，fa
   const config = {
     dataRoot,
     stateDir,
-    persona: { assistantName: '望舒', userName: '旅人' },
+    persona: { assistantName: '星炬', userName: '旅人' },
     proactive: { enabled: false },
     snapshot: { enabled: false },
     memory: { enabled: false, targetCwd: workspace },
@@ -372,7 +372,7 @@ test('presence 集成：12 周期+行截断模拟下 Client 仍完整读出，fa
     const rawPresence = readFileSync(presenceFile, 'utf8')
     const pv = JSON.parse(rawPresence)
     assert.equal(pv.cycles.length, 12)
-    assert.equal(pv.assistantName, '望舒')
+    assert.equal(pv.assistantName, '星炬')
     assert.ok(pv.latent && pv.latent.visual, 'presence.json 应挂载只读潜态显影与 visual 几何签名')
     assert.equal(pv.latent.visual.posture.length, 6)
     assert.equal(pv.latent.visual.spectrum.length, 24)
@@ -382,7 +382,7 @@ test('presence 集成：12 周期+行截断模拟下 Client 仍完整读出，fa
     assert.ok(pv.latent.visual.prevPosture && pv.latent.visual.prevPosture.length === 6, '有 dwelling 时应捕获上一步 prevPosture')
 
     const latentOnlyMd = renderPresenceJournalMarkdown({
-      assistantName: '望舒',
+      assistantName: '星炬',
       userName: '旅人',
       generatedAt: pv.generatedAt,
       current: null,

@@ -34,7 +34,7 @@ import { applyGenesisToWorkspace } from '../lib/persona-genesis.js'
 import { makePersonaFixture } from './support/persona-fixture.mjs'
 
 const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
-const PERSONA = { userName: '用户', assistantName: '豆包' }
+const PERSONA = { userName: '用户', assistantName: '星炬' }
 const MANAS_HEADING = '## 末那识（周期总结节选）'
 
 /** 一份"真实形状"的周期总结（与活库/夹具同款：加粗六问 + 围栏住相块 + 演化锚点） */
@@ -67,7 +67,7 @@ const SNAPSHOT_BODY = [
 ].join('\n')
 
 /** 造一个 tmp 人格目录（null = 不写该文件） */
-function makePersonaDir(t, { soul = '# SOUL\n\n我是豆包，做豆包的事。\n', identity = '# IDENTITY\n\n名字：豆包。\n', snapshot = SNAPSHOT_BODY } = {}) {
+function makePersonaDir(t, { soul = '# SOUL\n\n我是星炬，做星炬的事。\n', identity = '# IDENTITY\n\n名字：星炬。\n', snapshot = SNAPSHOT_BODY } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'f5-persona-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   mkdirSync(join(dir, 'IDENTITY'), { recursive: true })
@@ -271,7 +271,7 @@ test('F5：子代理 / phase 不注入（含末那识节选）；顶层与无上
   // phase 信号 B：标题前缀（默认「助手·」）
   const phaseByTitle = { session: { header: { delegationDepth: 0, title: '助手·reflect' } } }
   assert.equal(o.text({ agent: phaseByTitle }), '', 'phase 标题 ⇒ 判空')
-  assert.ok(o.text({}).includes('豆包'), '无 agent 上下文 ⇒ 保留注入（不误伤主请求）')
+  assert.ok(o.text({}).includes('星炬'), '无 agent 上下文 ⇒ 保留注入（不误伤主请求）')
 })
 
 test('包名迁移兼容：V2 旧标记 generated-by: dsh-doubao-memory 仍被识别且不误判为 foreign', (t) => {

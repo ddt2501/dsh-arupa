@@ -28,7 +28,7 @@ function makeSchedule(tasks) {
 
 test('P1-3：bindingPath 在 <stateDir> 内，不再在 dirname(dataRoot)', () => {
   const root = mkdtempSync(join(tmpdir(), 'binding-path-'))
-  const dataRoot = join(root, 'persona', '豆包')
+  const dataRoot = join(root, 'persona', '星炬')
   const state = join(dataRoot, 'RUNTIME', 'state')
   try {
     const p = bindingPath({ dataRoot, state })
@@ -41,10 +41,10 @@ test('P1-3：bindingPath 在 <stateDir> 内，不再在 dirname(dataRoot)', () =
 
 test('P1-3：旧位置绑定一次性迁移到 stateDir 后 cleanup 仍然生效', async () => {
   const root = mkdtempSync(join(tmpdir(), 'binding-migrate-'))
-  const dataRoot = join(root, 'persona', '豆包')
+  const dataRoot = join(root, 'persona', '星炬')
   const state = join(dataRoot, 'RUNTIME', 'state')
   const logPath = join(root, 'log.jsonl')
-  const titles = ['豆包·Daily Ingest', '豆包·Weekly Wiki']
+  const titles = ['星炬·Daily Ingest', '星炬·Weekly Wiki']
   try {
     mkdirSync(join(root, 'persona'), { recursive: true })
     const legacy = join(dirname(dataRoot), BINDING_FILE)
@@ -75,13 +75,13 @@ test('P1-3：旧位置绑定一次性迁移到 stateDir 后 cleanup 仍然生效
 
 test('P1-3：新位置绑定独立生效（不需要旧文件）', async () => {
   const root = mkdtempSync(join(tmpdir(), 'binding-new-'))
-  const dataRoot = join(root, 'persona', '豆包')
+  const dataRoot = join(root, 'persona', '星炬')
   const state = join(root, 'state')
   const logPath = join(root, 'log.jsonl')
   try {
     mkdirSync(state, { recursive: true })
-    writeFileSync(bindingPath({ dataRoot, state }), JSON.stringify({ dataRoot, titles: ['豆包·Daily Ingest'] }), 'utf8')
-    const sched = makeSchedule([{ id: 'x1', title: '豆包·Daily Ingest' }, { id: 'u1', title: '别的任务' }])
+    writeFileSync(bindingPath({ dataRoot, state }), JSON.stringify({ dataRoot, titles: ['星炬·Daily Ingest'] }), 'utf8')
+    const sched = makeSchedule([{ id: 'x1', title: '星炬·Daily Ingest' }, { id: 'u1', title: '别的任务' }])
     const res = await cleanupPhaseTasks(sched, { dataRoot, state }, logPath)
     assert.equal(res.deleted, 1)
     assert.deepEqual(sched.removed, ['x1'])

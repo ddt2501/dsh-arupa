@@ -10,7 +10,7 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
@@ -64,9 +64,13 @@ test('P2-2：模板 .gitignore 让运行时文件被忽略、人格/记忆文件
 })
 
 test('P2-2：现有人格 .gitignore 含运行时规则（*.tmp-* / views/ / owner / binding）', () => {
-  // 只读引用现有人格目录的 .gitignore（不写）
-  const personaIgnore = join(PKG_ROOT, '..', '..', 'persona', '豆包', '.gitignore')
-  if (!existsSync(personaIgnore)) return   // 开源 clone 没有该人格目录 ⇒ 跳过
+  // 只读枚举同级外部人格目录（若存在）的 .gitignore（不写、不硬编码特定人格名）
+  const personasRoot = join(PKG_ROOT, '..', '..', 'persona')
+  if (!existsSync(personasRoot)) return   // 开源 clone 没有外部人格目录 ⇒ 跳过
+  const personaIgnore = readdirSync(personasRoot)
+    .map((name) => join(personasRoot, name, '.gitignore'))
+    .find((p) => existsSync(p))
+  if (!personaIgnore) return
   const text = readFileSync(personaIgnore, 'utf8')
   for (const needle of ['*.tmp-*', 'RUNTIME/state/views/', 'plugin.owner.json', '.doubao-phase-binding.json']) {
     assert.ok(text.includes(needle), `人格 .gitignore 应含规则：${needle}`)

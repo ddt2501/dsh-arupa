@@ -529,7 +529,7 @@ test('getObsessionView & spoiler-sealed UI button: zero psi, redacted, hidden un
     const presenceFile = join(stateDir, 'views', 'presence.json')
     writeFileSync(presenceFile, JSON.stringify({
       generatedAt: new Date(now).toISOString(),
-      assistantName: '望舒',
+      assistantName: '星炬',
       userName: '旅人',
       cycles: [],
       latent: {
@@ -573,7 +573,7 @@ test('getObsessionView & spoiler-sealed UI button: zero psi, redacted, hidden un
     })
     const captured = {}
     const fakeForm = {
-      getSnapshot: () => ({ status: 'ready', revision: 1, writable: true, value: { persona: { assistantName: '望舒' }, latent: { mode: 'active' }, proactive: { impulseEngine: 'active', obsession: { enabled: true } } } }),
+      getSnapshot: () => ({ status: 'ready', revision: 1, writable: true, value: { persona: { assistantName: '星炬' }, latent: { mode: 'active' }, proactive: { impulseEngine: 'active', obsession: { enabled: true } } } }),
       subscribe: () => () => {},
       mutate: async () => true,
     }

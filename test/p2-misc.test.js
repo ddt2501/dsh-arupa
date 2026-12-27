@@ -35,8 +35,8 @@ test('P2：devMode / phase 标题前缀的模块级单例可复位', () => {
   assert.equal(isDevMode(), false)
   assert.equal(lastToggle(), null, '复位后不残留 lastToggle')
 
-  setPhaseTitlePrefix('豆包·')
-  assert.equal(getPhaseTitlePrefix(), '豆包·')
+  setPhaseTitlePrefix('星炬·')
+  assert.equal(getPhaseTitlePrefix(), '星炬·')
   resetPhaseTitlePrefix()
   assert.equal(getPhaseTitlePrefix(), '助手·')
 })
@@ -53,7 +53,7 @@ test('P2：插件 dispose 时复位单例（热重载不残留上一个人格/�
     plugin(host.ctx, {
       dataRoot: dir,
       stateDir: dir,
-      persona: { assistantName: '豆包' },
+      persona: { assistantName: '星炬' },
       devMode: { enabled: true },
       proactive: { enabled: false },
       snapshot: { enabled: false },
@@ -62,7 +62,7 @@ test('P2：插件 dispose 时复位单例（热重载不残留上一个人格/�
       phases: { enabled: false },
     })
     assert.equal(isDevMode(), true)
-    assert.equal(getPhaseTitlePrefix(), '豆包·')
+    assert.equal(getPhaseTitlePrefix(), '星炬·')
 
     // cordis dispose 是 LIFO：倒序执行登记的 disposer
     for (const d of host.effects.splice(0).reverse()) {
