@@ -1,4 +1,4 @@
-![Arupa V3.1 — Pharos](docs/arupa-banner.svg)
+![Arupa V3.2 — Pharos](docs/arupa-banner.svg)
 
 # Arupa · 无相
 
@@ -80,9 +80,9 @@ See [docs/UPDATE.md](docs/UPDATE.md) for the safe in-place upgrade checklist.
 
 ## Core Idea
 
-![Arupa V3.1 Architecture Overview](docs/arupa-architecture.png)
+![Arupa V3.2 Architecture Overview](docs/arupa-architecture.png)
 
-| Dimension | Traditional Roleplay Prompts | Arupa V3.1 · Pharos |
+| Dimension | Traditional Roleplay Prompts | Arupa V3.2 · Pharos |
 |---|---|---|
 | **Architecture** | Coupled to one host framework | **Single-package multi-entry (`.` / `./client` / `./core` / `./mcp` / `./agy` / `./ui`) + 6-port contracts** |
 | **Static Prefix** | 2,500–4,000 chars per turn | **~130-char `IDENTITY/CORE.md` anchor (`-95.9%`), byte-stable KV Cache** |
@@ -99,9 +99,9 @@ Full architecture, migration guide & rollback notes → [`docs/ARUPA-2.0-GUIDE.m
 ## Documentation
 
 - **Documentation Index**: [docs/INDEX.md](docs/INDEX.md) (ZH)
-- **V3.1 Install & User Guides (ZH)**: [Install Guide](docs/INSTALL-GUIDE.md) · [User Guide (Pharos)](docs/USER-GUIDE.md) · [Canonical UI Spec](docs/SPEC-CANONICAL-UI.md)
+- **V3.2 Install & User Guides (ZH)**: [Install Guide](docs/INSTALL-GUIDE.md) · [User Guide (Pharos)](docs/USER-GUIDE.md) · [Canonical UI Spec](docs/SPEC-CANONICAL-UI.md)
 - **Philosophy (Palimpsest / *sous rature*)**: [PHILOSOPHY.en.md](PHILOSOPHY.en.md) ([中文](PHILOSOPHY.md))
-- **V3.1 Architecture & Technical Guide (Pharos, ZH)**: [docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md)
+- **V3.2 Architecture & Technical Guide (Pharos, ZH)**: [docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md)
 - **V3.0 Empirical Monograph & Architecture (ZH)**: [Empirical Foundations](docs/RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md) · [Paper I (Calibrated)](docs/RESEARCH-V3.0-PAPER1-EMPIRICAL-VALIDATION.md) · [Architecture Spec](docs/PLAN-V3.0-PHAROS-ARCHITECTURE.md) · [Preliminary Research](docs/RESEARCH-V3.0-PHAROS-PRELIMINARY.md) · [Philosophy & Math Deep Dive](docs/RESEARCH-V3.0-PHILOSOPHY-AND-MATH.md)
 - **Chronicle & Experiment Ledger (ZH)**: [Chronicle](docs/CHRONICLE.md) · [Experiments & Negative Results](docs/EXPERIMENTS-LEDGER.md)
 - **Prior Research Report**: [V2.3 Pulsar Report](docs/RESEARCH-V2.3-PULSAR.md)

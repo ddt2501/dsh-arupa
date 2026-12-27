@@ -2,6 +2,30 @@
 
 本文件记录 `dsh-arupa`（V2 旧包名 `dsh-doubao-memory`）的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [3.2.0] - 2026-12-28 · Canonical UI 1.1 四端契约闭环、共享展示内核去重、退役 V1 资产瘦身与回环稳定性加固
+
+### Canonical UI `1.1.0` 四端契约闭环与零延迟同步（PR #64 · `F-07`）
+- **消除 DSH 双次反相 `form.mutate` 绕行（`lib/client.js`、`lib/config.js`、`lib/index.js`）**：
+  - 移除 `toggleJepa` 中的 `!nextOn` 预写 hack，改为单次原子 `form.mutate`；仅当 DSH 本地表单快照与外部 `arupa-ui-config.json` 跨宿主失步时在同一批 ops 中递增 volatile `jepa.syncRev`；
+  - `settings/document-updated` 同步执行 `writePresenceView()` 时立即清理 `5,000 ms` `presenceDebounceTimer`，并在 `presence.json` 暴露实时 `uiConfig` 快照（仅在 DSH 表单未显式固定字段时回填草稿，绝不覆盖用户未保存编辑）。
+- **CLI 非破坏归档与四端能力矩阵固化（`lib/ui/cli-menu.js`、`lib/ui/canonical-contract.js`、`docs/SPEC-CANONICAL-UI.md`、`lib/ui/dashboard-html.js`、`lib/ui/view-model.js`）**：
+  - `arupa menu` 白盒记忆库页新增 `a` 键非破坏性 `archive_fact`（已归档条目幂等提示）与 `[已归档]` 标签；
+  - `CANONICAL_UI_CONTRACT` 升级至 `1.1.0` 并固化 `hostCapabilityMatrix`，Web / MCP App 补齐 `plan_migration`（含真实 `sourceCount / toWriteCount / toArchiveCount / conflictCount`）实现 10/10 动作前端全绑定，CLI 与 DSH 精确区分直派动作与视图承载能力。
+
+### 零依赖共享前端展示内核与内联脚本注入防护（PR #64 · `F-10a`）
+- **单一真相源展示内核（`lib/ui/shared-presenter.js`、`lib/ui/dashboard-html.js`、`lib/client.js`）**：
+  - 抽出零外部依赖纯前端内核（路径/密钥强脱敏 `redactDisplayText`、GFM Markdown AST 解析器、3D 深空 PSF 星图投影与磁吸交互 `mountStarfieldCanvas`、直白文案表），消除 `dashboard-html.js` 与 `lib/client.js` 约 1,800 行重复代码；
+  - `lib/client.js` 严守零裸 ES `import` 与零 React Hook 索引漂移（`37/37` 客户端契约通过），双端纳入 `vm.Script` 编译门禁；
+  - `dashboard-html.js` / `startLocalUiServer` / MCP App 资源全链路动态透传 `package.json` 版本号，并通过 `serializeForInlineScript` 转义 `< > & \u2028 \u2029` 彻底阻断 `</script>` 提前闭合注入。
+
+### 退役 V1 资产瘦身与 P2 并发/回环 `413` 稳定性加固（PR #64 · `F-10b` & P2）
+- **发布包瘦身（`archive/manas-system-v1/`、`RUNTIME/manas-system/REGISTRY.json`、`package.json`、`lib/config.js`）**：
+  - 将 `RUNTIME/manas-system/` 下 18 份退役 V1 SOP/提示词文档归档至 `archive/manas-system-v1/`，发布白名单 `files` 精确收窄至现役 `RUNTIME/manas-system/REGISTRY.json`（保留 `templates/` 下 `ALAYA.md` 播种链路无损），并将遗留兼容配置字段标注 `@deprecated`。
+- **并发锁闭合、Windows `413` 防 `ECONNRESET` 与全树卫生（`lib/proactive/core.js`、`lib/mcp/server.js`、`lib/ui/http-console.js`、`scripts/check-baseline.mjs`）**：
+  - `recordProactiveHumanTurn` 与 `recordProactiveTurnStop` 统一纳入 `withCoreStateLock`；
+  - MCP HTTP 与 `arupa ui` 在返回 HTTP `413` 时写出精确 `Content-Length` 并执行有界零缓冲请求排空（`<= 8 MiB` / `500 ms`），消除 Windows 回环 `fetch` 偶发 `read ECONNRESET`；
+  - `check-baseline.mjs` 在 `win32` 默认 `--test-concurrency=4`（可通过 `ARUPA_TEST_CONCURRENCY` 覆盖），全树测试基线升至 `700 / 700`（0 已知红）。
+
 ## [3.1.3] - 2026-12-27 · DSH 0.4.x 跨代兼容、跨宿主写锁与热重载、L3 全量审计加固
 
 ### DSH `0.4.x` 跨代宿主兼容（PR #63）
