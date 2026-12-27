@@ -43,8 +43,8 @@ function Say($msg) { Write-Host $msg }
 # ── 1. 找来源 ──────────────────────────────────────────────────
 if (-not $Source) {
   $candidates = @(
-    'D:\tools\nodejs\node_cache\_npx\1e7f6d9597241db0\node_modules',
-    'C:\Users\ddt\.dsh\profiles\node_modules'
+    (Join-Path $HOME '.dsh\profiles\node_modules'),
+    (Join-Path $env:USERPROFILE '.dsh\profiles\node_modules')
   )
   foreach ($c in $candidates) {
     if (Test-Path (Join-Path $c 'zod')) { $Source = $c; break }
