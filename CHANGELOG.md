@@ -2,6 +2,35 @@
 
 本文件记录 `dsh-arupa`（V2 旧包名 `dsh-doubao-memory`）的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [3.1.3] - 2026-12-27 · DSH 0.4.x 跨代兼容、跨宿主写锁与热重载、L3 全量审计加固
+
+### DSH `0.4.x` 跨代宿主兼容（PR #63）
+- **版本范围拓宽与双协议无损回退（`package.json`、`lib/client.js`、`lib/agent-utils.js`、`test/dsh-040-compat.test.js`）**：
+  - `engines.dsh` 拓宽至 `>=0.2.0-rc.2 <0.5.0-0`，正式放行 DSH `0.4.0-rc.1` 等 `0.4.x` 版本；
+  - `lib/client.js` 适配 `0.4.0+` 的 `workspaceFiles.read(sid, { path }, { limit })` 对象入参与 `ctx.get('remote:models', false)?.catalog()`，同时保留 `0.2/0.3` 字符串路径与 `remote.session.modelCatalog()` 无损回退（严守零新增 React Hook）；
+  - `lib/agent-utils.js` 新增 `listRootAgents(scope)` 适配 `0.4.0+` 移除 `AgentRegistry.roots()`。
+
+### Phase 1 & Phase 2 全量审计收口（PR #62、PR #63）
+- **跨宿主单写者互斥与长驻引擎热重载（`lib/writer-lock.js`、`lib/latent-engine.js`）**：
+  - 抽出宿主无关根级写锁 `.arupa-writer.lock`（同步/异步 `AsyncLocalStorage` 可重入 + `O_CREAT|O_EXCL|O_NOFOLLOW` + nonce CAS）；
+  - `LatentEngine` 基于 5 份状态文件 `(dev, ino, mtimeNs, size)` 磁盘指纹自动热重载外部进程步进、执念笔记、自言种子与 reset 归零。
+- **Heartbeat 静默动作事务化租约与 `--no-silent` 零弹窗侧车（`lib/proactive/core.js`、`lib/agy/deploy.js`、`bin/arupa.mjs`）**：
+  - `silent_prep` / `silent_consolidate` 启用 15 分钟事务租约与 `rollbackHeartbeatTrigger` 失败回滚，未完成前不预扣永久 `prepCount` 与 6 小时整理冷却；
+  - `run-gate.mjs` 默认附带 `--no-silent`，并修复 Windows 无 shell `agentapi` 解析与失败自动回滚。
+- **11 项共享开关双向同步、纯 V3 `CORE.md` 实心渲染与免重启热挂载（`lib/ui/runtime-config.js`、`lib/index.js`、`lib/persona-prompt.js`）**：
+  - `arupa-ui-config.json` 补齐 `includeUtterancePrompt`（`C2b`）等 11 项开关全双向同步，纯 V3 `WIKI/` 布局默认对齐 Pharos `K_110`；
+  - 纯 V3 `'full'` 模式补齐 `IDENTITY/CORE.md` 正文渲染；运行时开启 `proactive.enabled` 支持 `ensureProactiveMounted()` 免重启懒挂载。
+- **边界防护与基线收紧（`lib/mcp/server.js`、`lib/ui/http-console.js`、`lib/memory/recall.js`、`lib/mcp/handlers.js`、`scripts/check-baseline.mjs`）**：
+  - MCP Stdio 增加 `2 MiB` 分块行扫描器与跨块 UTF-8 拼接，防止无换行超大帧 OOM；
+  - `http-console.js` 收紧精确 `Host:port` 校验、超时与顶层 `500` 脱敏兜底；
+  - 收紧 `widePool` 词面命中保护、`shadow` 模式隔离及静默时段 `dt` 推进复用；`check-baseline.mjs` 升级为严格 `===` 对齐校验（`v3-pharos` 上 `695/695`）。
+
+### L3 对抗审计 8 项 P1 加固（PR #63 复审 0 P0 / 0 P1 通过）
+- **写锁安全（`lib/writer-lock.js`）**：`AsyncLocalStorage` 改为按次可变租约并在 `finally` 立即失活，阻断逃逸定时回调绕过互斥；新增同进程异步持锁计数，同步抢锁快速抛 `ARUPA_LOCK_SYNC_CONTENTION` 防止事件循环死锁。
+- **热重载可靠性（`lib/latent-engine.js`）**：`fileDiskStamp` 仅将 `ENOENT`/`ENOTDIR` 判为 `'missing'`（瞬时 FS 错误返回 `'error'` 不抹态）；仅在有效解析且复核指纹一致时推进 `last*DiskStamp` 防止坏 JSON 导致缓存中毒；`expireObsessionIfNeeded` 全链路加锁复核后再落盘。
+- **配置同步隔离与释放安全（`lib/index.js`）**：V3 初始未改动 Schemastery 配置改为逐键快照检测，避免单键修改将其他未动键翻回 V2 默认；补齐 `isDisposed` 释放守卫与写入失败可重试机制。
+- **Windows 侧车安全与事务锁闭合（`lib/agy/deploy.js`、`lib/proactive/core.js`、`lib/mcp/handlers.js`）**：Windows `.cmd`/`.bat` 拒绝多行及 shell 元字符 prompt 传参（防换行截断与 BatBadBut 风险）、使用绝对路径 `powershell.exe`、修正 `PATH` 扩展名优先级并限制 LS 探针仅访问回环地址；导出 RMW 事务统一包入 `withCoreStateLock`，`ackSleepConsolidation` / `recordObsessionClue` 支持 `triggerId` 防误清，并在 `upToId` 已淘汰（`idx < 0`）时安全释放匹配租约。
+
 ## [3.1.2] - 2026-12-26 · 跨端执念闭环、标准 Heartbeat 脉搏、7 天自动衰减、3D 观星台与全端统一 UI
 
 ### 跨端 3.0 核心欠账一次性收口（零 IM 绑定、零造轮子、严格遵循 `NO_REPLY` 静默契约）
