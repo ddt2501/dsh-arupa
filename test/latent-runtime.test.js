@@ -801,22 +801,22 @@ test('Beta 1 止血: .v1.bak 防静默清空、cycleSamples 拆分迁移、refre
 
     // 10. persona.promptMode 三态与 mountPersonaPrompt volatile 切换/容错测试
     const fullText = renderPersonaSection(
-      { loaded: true, assistantName: '望舒', userName: '牢大', soul: '长篇灵魂散文内容……'.repeat(10), identity: '身份档案', snapshot: '周期总结' },
+      { loaded: true, assistantName: '望舒', userName: '旅人', soul: '长篇灵魂散文内容……'.repeat(10), identity: '身份档案', snapshot: '周期总结' },
       '/persona/demo',
       { promptMode: 'full' },
     )
     const coreText = renderPersonaSection(
-      { loaded: true, assistantName: '望舒', userName: '牢大', soul: '长篇灵魂散文内容……'.repeat(10), identity: '身份档案', snapshot: '周期总结' },
+      { loaded: true, assistantName: '望舒', userName: '旅人', soul: '长篇灵魂散文内容……'.repeat(10), identity: '身份档案', snapshot: '周期总结' },
       '/persona/demo',
       { promptMode: 'core' },
     )
     const noneText = renderPersonaSection(
-      { loaded: true, assistantName: '望舒', userName: '牢大', soul: '长篇灵魂散文', identity: '', snapshot: '' },
+      { loaded: true, assistantName: '望舒', userName: '旅人', soul: '长篇灵魂散文', identity: '', snapshot: '' },
       '/persona/demo',
       { promptMode: 'none' },
     )
     assert.ok(fullText.includes('长篇灵魂散文内容'))
-    assert.ok(coreText.includes('望舒') && coreText.includes('牢大') && coreText.includes('硬边界'))
+    assert.ok(coreText.includes('望舒') && coreText.includes('旅人') && coreText.includes('硬边界'))
     assert.ok(!coreText.includes('长篇灵魂散文内容'), 'core 模式不得注入 SOUL 长散文')
     assert.ok(coreText.length >= 60 && coreText.length <= 160, `core 模式应为极简关系事实核（实际 ${coreText.length} 字）`)
     assert.equal(noneText, '')
@@ -825,7 +825,7 @@ test('Beta 1 止血: .v1.bak 防静默清空、cycleSamples 拆分迁移、refre
     const mountedSections = []
     let pMode = 'core'
     const fakeScope = { systemPrompt: { section: (s) => { mountedSections.push(s); return () => {} } } }
-    mountPersonaPrompt(fakeScope, { dataRoot: join(tmp, 'nonexistent') }, { assistantName: '望舒', userName: '牢大', selfDescription: '回退定位' }, null, null, {
+    mountPersonaPrompt(fakeScope, { dataRoot: join(tmp, 'nonexistent') }, { assistantName: '望舒', userName: '旅人', selfDescription: '回退定位' }, null, null, {
       getPromptMode: () => { if (pMode === 'throw') throw new Error('boom'); return pMode },
     })
     assert.equal(mountedSections.length, 1)

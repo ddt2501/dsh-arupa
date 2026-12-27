@@ -244,7 +244,7 @@ test('C2 ingest: 读会话→LLM 摘要→代码写 RAW/last-ingest/proactive/�
     const llm = makeLlm(llmReply())
     const s = await runIngestPipeline({
       paths, now: NOW, llmCall: llm, services, proactiveStore: store,
-      userName: '牢大', assistantName: '豆包',
+      userName: '旅人', assistantName: '望舒',
     })
     assert.equal(s.skippedRun, undefined)
     assert.equal(s.targetDate, TARGET)
@@ -255,7 +255,7 @@ test('C2 ingest: 读会话→LLM 摘要→代码写 RAW/last-ingest/proactive/�
     // RAW：协议格式逐段
     const raw = readFileSync(join(rawc, `${TARGET}.md`), 'utf8')
     assert.match(raw, new RegExp(`^# ${TARGET}\\n`))
-    for (const h of ['## 主题', '## 关键时刻', '## 牢大提到的新偏好/习惯/梗', '## 牢大纠正/纠正我', '## 我做了哪些事', '## 风险/待办']) {
+    for (const h of ['## 主题', '## 关键时刻', '## 旅人提到的新偏好/习惯/梗', '## 旅人纠正/纠正我', '## 我做了哪些事', '## 风险/待办']) {
       assert.ok(raw.includes(h), `RAW 缺段：${h}`)
     }
     assert.ok(raw.includes('- 10:00 - 排查事实抽取断供'))
@@ -348,24 +348,24 @@ test('C2 ingest prompt: 空对话也给格式（无新会话），有对话时�
   assert.ok(empty.includes('无新会话'))
 
   const full = buildIngestPrompt({
-    targetDate: TARGET, today: TODAY, userName: '用户A', assistantName: '豆包',
+    targetDate: TARGET, today: TODAY, userName: '用户A', assistantName: '望舒',
     sessions: [{ id: 'session-a', cwd: '/tmp/arupa-workspace', messages: [
       { role: 'user', timeMs: inWindow.early, text: '早上的话' },
       { role: 'assistant', timeMs: inWindow.late, text: '晚上的回复' },
     ] }],
   })
   assert.ok(full.includes('[10:00] 用户A：早上的话'))
-  assert.ok(full.includes('[23:56] 豆包：晚上的回复'))
+  assert.ok(full.includes('[23:56] 望舒：晚上的回复'))
   assert.ok(full.includes('真人发言时刻'))
 })
 
 test('C2 ingest RAW 渲染: 空日逐字节同形；正常日空段写 -（无）', () => {
   assert.equal(renderRawReport({ targetDate: TARGET, empty: true }), `# ${TARGET}\n\n-（无新会话）\n`)
   const normal = renderRawReport({
-    targetDate: TARGET, userName: '牢大',
+    targetDate: TARGET, userName: '旅人',
     data: { summary: 's', topics: ['t'], moments: [], preferences: [], corrections: [], actions: [], risks: [], moodLow: null },
   })
-  for (const h of ['## 主题', '## 关键时刻', '## 牢大提到的新偏好/习惯/梗', '## 牢大纠正/纠正我', '## 我做了哪些事', '## 风险/待办']) {
+  for (const h of ['## 主题', '## 关键时刻', '## 旅人提到的新偏好/习惯/梗', '## 旅人纠正/纠正我', '## 我做了哪些事', '## 风险/待办']) {
     assert.ok(normal.includes(h), h)
   }
   assert.ok(normal.includes('-（无）'))
@@ -780,7 +780,7 @@ test('C2 ingest D1: prompt 的 ```json 示例是合法 JSON（可 JSON.parse；m
     }],
   ]
   for (const sessions of sampleSessions) {
-    const prompt = buildIngestPrompt({ targetDate: TARGET, today: TODAY, userName: '用户A', assistantName: '豆包', sessions })
+    const prompt = buildIngestPrompt({ targetDate: TARGET, today: TODAY, userName: '用户A', assistantName: '望舒', sessions })
     const block = /```json\n([\s\S]*?)```/.exec(prompt)
     assert.ok(block, 'prompt 必须含 ```json 示例块')
     // 模型会照抄示例 ⇒ 示例本身必须能 JSON.parse（旧版 risks 后少逗号 + "true | false | null" 会炸）

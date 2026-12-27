@@ -18,6 +18,7 @@ import { recordProactiveHumanTurn, recordProactiveTurnStop } from '../lib/proact
 import { withArupaWriterLock } from '../lib/writer-lock.js'
 import {
   CANONICAL_UI_CONTRACT,
+  DASHBOARD_RESOURCE_URI,
   buildDashboardViewModel,
   handleUiAction,
   createCliMenuState,
@@ -35,7 +36,6 @@ import {
 } from '../lib/ui/index.js'
 
 const PKG_ROOT = fileURLToPath(new URL('..', import.meta.url))
-const SELF_PATH = fileURLToPath(import.meta.url)
 
 function makeTempDir(prefix) {
   return mkdtempSync(join(tmpdir(), prefix))
@@ -131,6 +131,13 @@ test('F-07a: DSH toggleJepa 消除双次反相 mutate，且跨端失步时单次
 })
 
 test('F-07b: CLI 交互菜单支持 a 键非破坏性 archive_fact，且 CANONICAL_UI_CONTRACT 固化四端真实能力矩阵', async () => {
+  const specDoc = readFileSync(join(PKG_ROOT, CANONICAL_UI_CONTRACT.specDocPath), 'utf8')
+  assert.ok(
+    specDoc.includes('`' + CANONICAL_UI_CONTRACT.specVersion + '`'),
+    `SPEC-CANONICAL-UI.md 规范版本号必须与 CANONICAL_UI_CONTRACT.specVersion (${CANONICAL_UI_CONTRACT.specVersion}) 一致`,
+  )
+  const dashHtmlSrc = readFileSync(join(PKG_ROOT, 'lib', 'ui', 'dashboard-html.js'), 'utf8')
+  const cliMenuSrc = readFileSync(join(PKG_ROOT, 'lib', 'ui', 'cli-menu.js'), 'utf8')
   for (const hostKey of ['agyMcpApp', 'localWebConsole', 'cliMenu', 'dshSettingsSlot']) {
     const profile = CANONICAL_UI_CONTRACT.hostCapabilityMatrix[hostKey]
     assert.ok(profile, `缺少宿主能力矩阵定义: ${hostKey}`)
@@ -138,6 +145,13 @@ test('F-07b: CLI 交互菜单支持 a 键非破坏性 archive_fact，且 CANONIC
       assert.ok(CANONICAL_UI_CONTRACT.uiActions.includes(act), `${hostKey} 包含未登记动作: ${act}`)
     }
   }
+  for (const act of CANONICAL_UI_CONTRACT.hostCapabilityMatrix.agyMcpApp.directActions) {
+    assert.ok(dashHtmlSrc.includes(`'${act}'`), `dashboard-html.js 必须实际绑定动作: ${act}`)
+  }
+  for (const act of CANONICAL_UI_CONTRACT.hostCapabilityMatrix.cliMenu.directActions) {
+    assert.ok(cliMenuSrc.includes(`action: '${act}'`), `cli-menu.js 必须实际派发 handleUiAction: ${act}`)
+  }
+  assert.deepEqual(CANONICAL_UI_CONTRACT.hostCapabilityMatrix.dshSettingsSlot.directActions, [])
   assert.equal(CANONICAL_UI_CONTRACT.hostCapabilityMatrix.cliMenu.keybindings.archive_fact, 'a')
 
   const root = makeTempDir('arupa-f07b-')
@@ -331,19 +345,34 @@ test('P2 Hygiene: proactive 回合钩子遵守写锁互斥、连续 413 大包�
         body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'ping' }),
       })
       assert.equal(okResp.status, 200)
+      const pkgVer = JSON.parse(readFileSync(join(PKG_ROOT, 'package.json'), 'utf8')).version
+      const mcpDash = await ownerCore.readResource(DASHBOARD_RESOURCE_URI)
+      assert.ok(
+        mcpDash.contents[0].text.includes(`version: ${JSON.stringify(pkgVer)}`),
+        'MCP App Dashboard 资源握手版本号必须与 package.json version 动态对齐',
+      )
     } finally {
       await mcpSrv.close()
       ownerCore.dispose()
     }
 
+    const pkgVersion = JSON.parse(readFileSync(join(PKG_ROOT, 'package.json'), 'utf8')).version
+    assert.ok(
+      renderDashboardHtml().includes(`version: ${JSON.stringify(pkgVersion)}`),
+      'renderDashboardHtml 默认版本号必须动态对齐 package.json',
+    )
     const uiSrv = await startLocalUiServer({
       paths,
       host: '127.0.0.1',
       port: 0,
       pragmaticEncoder: createNoopPragmaticEncoder('off'),
-      version: '3.2.0',
     })
     try {
+      const indexHtml = await (await fetch(`http://127.0.0.1:${uiSrv.port}/`)).text()
+      assert.ok(
+        indexHtml.includes(`version: ${JSON.stringify(pkgVersion)}`),
+        'startLocalUiServer 首页握手版本号必须透传并与 package.json 一致',
+      )
       const uiToken = new URL(uiSrv.launchUrl).hash.replace(/^#token=/, '')
       const hugeUiPayload = JSON.stringify({ action: 'load_state', params: { pad: 'y'.repeat(400 * 1024) } })
       for (let i = 0; i < 5; i++) {
@@ -359,19 +388,25 @@ test('P2 Hygiene: proactive 回合钩子遵守写锁互斥、连续 413 大包�
       await uiSrv.close()
     }
 
-    // 3) 静态扫描：活跃源码目录（含本测试文件自身）不得残留历史硬编码本机工作区盘符路径
+    // 3) 静态扫描：活跃源码/文档/测试目录（含本测试文件自身）不得残留本机工作区盘符路径或私密昵称
     const legacyWorkspaceRe = new RegExp('\\b' + 'D:' + '[\\\\/]+' + 'dsh' + '\\b', 'i')
+    const privateNickTokens = ['tb' + 'ug', '基' + '米奈', '奈' + '奈', '大' + '肥鱼', '牢' + '大']
+    const privateNickRe = new RegExp('(' + privateNickTokens.join('|') + ')')
     const hits = []
-    const scanDirs = ['lib', 'bin', 'RUNTIME', 'scripts', 'test']
+    const nickHits = []
+    const scanDirs = ['lib', 'bin', 'RUNTIME', 'scripts', 'test', 'docs']
     const walk = (dir) => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
         const full = join(dir, entry.name)
         if (entry.isDirectory()) {
           if (entry.name !== 'node_modules') walk(full)
-        } else if (/\.(?:js|mjs|cjs|ps1|json|md)$/i.test(entry.name)) {
+        } else if (/\.(?:js|mjs|cjs|ps1|json|md|txt)$/i.test(entry.name)) {
           const txt = readFileSync(full, 'utf8')
           if (legacyWorkspaceRe.test(txt)) {
             hits.push(relative(PKG_ROOT, full))
+          }
+          if (privateNickRe.test(txt)) {
+            nickHits.push(relative(PKG_ROOT, full))
           }
         }
       }
@@ -381,6 +416,7 @@ test('P2 Hygiene: proactive 回合钩子遵守写锁互斥、连续 413 大包�
       if (existsSync(abs)) walk(abs)
     }
     assert.deepEqual(hits, [], `活跃源码/测试不得残留本机硬编码路径: ${hits.join(', ')}`)
+    assert.deepEqual(nickHits, [], `活跃源码/测试/文档不得残留私密昵称: ${nickHits.join(', ')}`)
   } finally {
     cleanupTempDir(root)
   }
