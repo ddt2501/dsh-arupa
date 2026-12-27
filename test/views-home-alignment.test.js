@@ -1,8 +1,8 @@
 /**
  * P1-1 **真实集成测试**：指针索引 home 对齐（2026-11-28 真回归修复）。
  *
- * 旧 bug：Host 把索引写到 `profileContext.home`（= $DSH_HOME = C:\Users\ddt\.dsh），
- * 而客户端读 `ctx.remote.$host.home`（= Host 进程 os.homedir() = C:\Users\ddt，
+ * 旧 bug：Host 把索引写到 `profileContext.home`（= $DSH_HOME = C:\Users\<user>\.dsh），
+ * 而客户端读 `ctx.remote.$host.home`（= Host 进程 os.homedir() = C:\Users\<user>，
  * 见 dsh-api-remotes `registerRemoteEvents(...,{home:homedir()})`）⇒ 差一层 ⇒ ENOENT
  * ⇒ 设置页人格下拉/事实浏览静默失效。旧测试只断言"Host 写到 profileContext.home"，
  * 完全测不到这个错配。

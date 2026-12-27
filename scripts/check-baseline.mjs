@@ -163,11 +163,11 @@ if (baseline.failures.length) {
 }
 
 let ok = true
-if (summary.tests >= baseline.tests) console.log(`  ✓ 总测试数 ${summary.tests} >= ${baseline.tests}`)
-else { ok = false; console.error(`  ✗ 总测试数下降: ${summary.tests} < ${baseline.tests}（测试被删了？）`) }
+if (summary.tests === baseline.tests) console.log(`  ✓ 总测试数严格对齐 ${summary.tests} === ${baseline.tests}`)
+else { ok = false; console.error(`  ✗ 总测试数漂移: 实测 ${summary.tests} !== 基线 ${baseline.tests}（增删测试后请同步更新 package.json testBaseline）`) }
 
-if (summary.pass >= baseline.pass) console.log(`  ✓ 通过数 ${summary.pass} >= ${baseline.pass}`)
-else { ok = false; console.error(`  ✗ 通过数下降: ${summary.pass} < ${baseline.pass}`) }
+if (summary.pass === baseline.pass) console.log(`  ✓ 通过数严格对齐 ${summary.pass} === ${baseline.pass}`)
+else { ok = false; console.error(`  ✗ 通过数漂移: 实测 ${summary.pass} !== 基线 ${baseline.pass}`) }
 
 if (added.length === 0 && gone.length === 0) {
   console.log(`  ✓ 失败集合完全一致（${failingNames.length} 项，均为已知红）`)

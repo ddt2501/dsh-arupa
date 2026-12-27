@@ -24,6 +24,7 @@ import {
   evaluateHeartbeatTick,
   commitProactiveSpeak,
   getProactiveStatusView,
+  rollbackHeartbeatTrigger,
 } from '../lib/proactive/core.js'
 import { expandHomePath, resolvePaths } from '../lib/paths.js'
 
@@ -371,10 +372,28 @@ try {
       else console.log(res.approved ? res.finalText : 'NO_REPLY')
       process.exit(0)
     }
+    if (sub === 'rollback') {
+      const { flags, values } = parseFlags(subRest, new Set(['json', 'help']), new Set(['data-root', 'trigger-id']))
+      if (flags.has('help')) {
+        console.log('Usage: arupa heartbeat rollback --trigger-id <id> [--data-root <path>] [--json]')
+        process.exit(0)
+      }
+      if (!values['trigger-id'] || !values['trigger-id'].trim()) throw new Error('Missing required --trigger-id')
+      const dataRoot = resolveAgyDataRoot({ dataRoot: values['data-root'] }, process.env)
+      const envGate = resolveAgyTurnGate(process.env)
+      assertOwnerTurn(envGate.turnGate, 'cli:heartbeat:rollback')
+      const pathsForRoot = resolvePaths({ dataRoot })
+      const res = await withArupaWriterLock(pathsForRoot.state, async () => rollbackHeartbeatTrigger(pathsForRoot, {
+        triggerId: values['trigger-id'].trim(),
+      }))
+      if (flags.has('json')) console.log(JSON.stringify(res, null, 2))
+      else console.log(`[arupa heartbeat rollback] rolledBack=${res.rolledBack} reason=${res.reason}`)
+      process.exit(0)
+    }
     if (sub !== 'tick') throw new Error(`Unknown heartbeat subcommand: ${sub}`)
     const { flags, values } = parseFlags(
       subRest,
-      new Set(['gate', 'force', 'json', 'help']),
+      new Set(['gate', 'force', 'no-silent', 'json', 'help']),
       new Set(['data-root', 'action', 'webhook']),
     )
     if (flags.has('help')) {
@@ -404,18 +423,29 @@ try {
       uiConfig: uiCfg,
       force: flags.has('force'),
       forceAction: values.action ?? '',
+      allowSilent: !flags.has('no-silent'),
     }))
     if (tickRes.triggered && webhookUrl) {
       const ctrl = new AbortController()
       const timer = setTimeout(() => ctrl.abort(), 5000)
       try {
-        await fetch(webhookUrl, {
+        const whRes = await fetch(webhookUrl, {
           method: 'POST',
           redirect: 'error',
           headers: { 'Content-Type': 'application/cloudevents+json' },
           body: JSON.stringify(tickRes),
           signal: ctrl.signal,
         })
+        if (!whRes.ok) {
+          throw new Error(`Webhook delivery failed with HTTP ${whRes.status}`)
+        }
+      } catch (whErr) {
+        if (tickRes.triggerId) {
+          try {
+            await withArupaWriterLock(pathsForRoot.state, async () => rollbackHeartbeatTrigger(pathsForRoot, { triggerId: tickRes.triggerId }))
+          } catch { /* best-effort */ }
+        }
+        throw whErr
       } finally {
         clearTimeout(timer)
       }
