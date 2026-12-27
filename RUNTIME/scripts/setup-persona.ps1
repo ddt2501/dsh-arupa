@@ -7,7 +7,7 @@
 #
 # 用法：
 #   powershell -ExecutionPolicy Bypass -File setup-persona.ps1 `
-#     -DataRoot "D:\dsh\persona\alice" -Workspace "D:\dsh"
+#     -DataRoot "$HOME\.dsh\personas\alice" -Workspace "$HOME\workspace"
 # ============================================================================
 param(
   [Parameter(Mandatory = $true)][string]$DataRoot,

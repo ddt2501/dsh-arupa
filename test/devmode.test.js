@@ -12,7 +12,7 @@ const root = { isRoot: true }
 const sub = { isRoot: false }
 
 test('extOf 取小写扩展名', () => {
-  assert.equal(extOf('D:/dsh/PHILOSOPHY.md'), '.md')
+  assert.equal(extOf('/workspace/project/PHILOSOPHY.md'), '.md')
   assert.equal(extOf('lib/index.JS'), '.js')
   assert.equal(extOf('a/b/card.PNG'), '.png')
   assert.equal(extOf('Makefile'), '')
@@ -24,7 +24,7 @@ test('模式关 ⇒ 全放行', () => {
 })
 
 test('模式开 + 主 agent + 写 .md 文档 ⇒ 放行', () => {
-  assert.equal(writeDenial({ devMode: true, isRoot: true, toolName: 'write', filePath: 'D:/dsh/人格显影-定稿.md' }), null)
+  assert.equal(writeDenial({ devMode: true, isRoot: true, toolName: 'write', filePath: '/workspace/project/人格显影-定稿.md' }), null)
   assert.equal(writeDenial({ devMode: true, isRoot: true, toolName: 'edit', filePath: 'PROGRESS.md' }), null)
 })
 
@@ -45,11 +45,11 @@ test('模式开 + 子代理 ⇒ 不受影响（子代理负责写代码）', () 
 
 test('设计理念工作流：写 .md → pwsh 生 .png → 代码被挡', () => {
   // 1. 写设计理念文档（.md）放行
-  assert.equal(writeDenial({ devMode: true, isRoot: true, toolName: 'write', filePath: 'D:/dsh/_share/人格显影-定稿.md' }), null)
+  assert.equal(writeDenial({ devMode: true, isRoot: true, toolName: 'write', filePath: '/workspace/project/_share/人格显影-定稿.md' }), null)
   // 2. 生成 png 卡片走 pwsh/python，放行
   assert.equal(writeDenial({ devMode: true, isRoot: true, toolName: 'pwsh', filePath: undefined }), null)
   // 3. 若试图直接 edit/write 代码，被挡 → 派子代理
-  assert.ok(writeDenial({ devMode: true, isRoot: true, toolName: 'write', filePath: 'D:/dsh/_share/make_4cards.py' }))
+  assert.ok(writeDenial({ devMode: true, isRoot: true, toolName: 'write', filePath: '/workspace/project/_share/make_4cards.py' }))
 })
 
 test('office 二进制不经 edit/write（扩展名不在文本白名单，但实际走 office_render/脚本）', () => {

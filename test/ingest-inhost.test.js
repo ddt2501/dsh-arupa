@@ -76,7 +76,7 @@ function setup({ raw = true } = {}) {
 
 /** 拼一个 SessionHeader */
 const header = (id, over = {}) => ({
-  version: 4, id, createdAt: ts('2026-11-01T00:00:00+08:00'), cwd: 'D:\\dsh',
+  version: 4, id, createdAt: ts('2026-11-01T00:00:00+08:00'), cwd: '/tmp/arupa-workspace',
   isSeeded: false, delegationDepth: 0, ...over,
 })
 
@@ -172,7 +172,7 @@ const llmReply = (over = {}) => JSON.stringify({
 })
 
 /** 默认会话集：主会话（跨天，缓存 lastPromptAt 命中）+ 子代理 + phase + 注入消息 + 窗口外 */
-function defaultSessions(dataRoot = 'D:/dsh/persona/豆包') {
+function defaultSessions(dataRoot = '/tmp/arupa-fixture/personas/assistant') {
   return [
     {
       header: header('session-main', { createdAt: ts('2026-11-10T09:00:00+08:00') }),
@@ -348,13 +348,13 @@ test('C2 ingest prompt: 空对话也给格式（无新会话），有对话时�
   assert.ok(empty.includes('无新会话'))
 
   const full = buildIngestPrompt({
-    targetDate: TARGET, today: TODAY, userName: '牢大', assistantName: '豆包',
-    sessions: [{ id: 'session-a', cwd: 'D:/dsh', messages: [
+    targetDate: TARGET, today: TODAY, userName: '用户A', assistantName: '豆包',
+    sessions: [{ id: 'session-a', cwd: '/tmp/arupa-workspace', messages: [
       { role: 'user', timeMs: inWindow.early, text: '早上的话' },
       { role: 'assistant', timeMs: inWindow.late, text: '晚上的回复' },
     ] }],
   })
-  assert.ok(full.includes('[10:00] 牢大：早上的话'))
+  assert.ok(full.includes('[10:00] 用户A：早上的话'))
   assert.ok(full.includes('[23:56] 豆包：晚上的回复'))
   assert.ok(full.includes('真人发言时刻'))
 })
@@ -772,7 +772,7 @@ test('C2 ingest D1: prompt 的 ```json 示例是合法 JSON（可 JSON.parse；m
   const sampleSessions = [
     [],
     [{
-      id: 'session-a', cwd: 'D:/dsh',
+      id: 'session-a', cwd: '/tmp/arupa-workspace',
       messages: [
         { role: 'user', timeMs: inWindow.early, text: '早上的话' },
         { role: 'assistant', timeMs: inWindow.late, text: '晚上的回复' },
@@ -780,7 +780,7 @@ test('C2 ingest D1: prompt 的 ```json 示例是合法 JSON（可 JSON.parse；m
     }],
   ]
   for (const sessions of sampleSessions) {
-    const prompt = buildIngestPrompt({ targetDate: TARGET, today: TODAY, userName: '牢大', assistantName: '豆包', sessions })
+    const prompt = buildIngestPrompt({ targetDate: TARGET, today: TODAY, userName: '用户A', assistantName: '豆包', sessions })
     const block = /```json\n([\s\S]*?)```/.exec(prompt)
     assert.ok(block, 'prompt 必须含 ```json 示例块')
     // 模型会照抄示例 ⇒ 示例本身必须能 JSON.parse（旧版 risks 后少逗号 + "true | false | null" 会炸）
@@ -816,7 +816,7 @@ test('C2 ingest D1b: userName 含 " / \\ 等 JSON 特殊字符时示例仍合法
 test('C2 ingest D2: phase 会话第二判据——title/titleInput 触发头（cwd 在 dataRoot 外）也排除', async () => {
   const { dir, paths } = setup()
   try {
-    const cwdOutside = 'D:/dsh'   // dataRoot 是 mkdtemp，cwd 不在其内 ⇒ 旧实现会当真人会话
+    const cwdOutside = '/tmp/outside-workspace'   // dataRoot 是 mkdtemp，cwd 不在其内 ⇒ 旧实现会当真人会话
     const sessions = [
       {
         header: header('phase-title', { cwd: cwdOutside }),

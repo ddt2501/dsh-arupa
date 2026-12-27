@@ -55,12 +55,12 @@ function fakeEnv() {
 }
 
 test('P1-2：env 只保留白名单 + provider key，密钥一律不外泄', () => {
-  const env = buildPhaseEnv({ dshHome: 'D:\\dsh\\home2' }, fakeEnv())
+  const env = buildPhaseEnv({ dshHome: 'C:\\Users\\tester\\.dsh-alt' }, fakeEnv())
 
   // 必需项
   assert.equal(env.PATH, 'C:\\Windows\\System32')
   assert.equal(env.TEMP, 'C:\\Temp')
-  assert.equal(env.DSH_HOME, 'D:\\dsh\\home2', 'cfg.dshHome 覆盖环境变量')
+  assert.equal(env.DSH_HOME, 'C:\\Users\\tester\\.dsh-alt', 'cfg.dshHome 覆盖环境变量')
   // 代理/TLS 保留（P2-3）
   assert.equal(env.HTTP_PROXY, 'http://proxy.corp:8080')
   assert.equal(env.HTTPS_PROXY, 'http://proxy.corp:8443')

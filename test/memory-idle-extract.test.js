@@ -292,7 +292,7 @@ test('idle: 系统注入的 user 消息（runtime-context）不进 transcript', 
   try {
     const agent = makeAgent()
     // history 里混入环境注入（runtime-context）+ 真人 + 助手
-    agent.history.push(userMsg('当前时间 2026-11-28，cwd=D:\\dsh', 'runtime-context'))
+    agent.history.push(userMsg('当前时间 2026-11-28，cwd=/tmp/arupa-workspace', 'runtime-context'))
     await runTurn(scope, agent, { human: userMsg(FACT_TEXT), reply: '记住了。' })
     scope.emit('agent/status', { agent, status: 'idle' })
     assert.ok(await waitFor(() => store.count() === 1))

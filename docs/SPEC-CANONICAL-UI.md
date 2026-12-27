@@ -127,10 +127,10 @@
 
 ## 7. 多端统一适配矩阵与后续重构准则
 
-| 宿主端 | 实现载体 | 当前状态 | 适配策略 |
+| 宿主端 | 实现载体 | 当前状态 | 适配策略与能力边界 |
 | --- | --- | --- | --- |
-| **AGY Desktop** | `ui://arupa/dashboard.html`（MCP App） | **✅ 基准参照端** | 完整实现本规范 + `updateModelContext` + `showHookInjection` |
-| **本地 Web / 通用 MCP** | `arupa ui`（回环 HTTP 控制台） | **✅ 已对齐** | 复用同一 `renderDashboardHtml({ localMode: true })`，无 `updateModelContext` 按钮 |
-| **纯终端 CLI** | `arupa` / `arupa menu` | **✅ 已对齐** | 7 项菜单映射 4 页签 + 部署/JEPA/迁移，`[6]` `t` 键同步 `JEPA` 开关 |
-| **DSH Desktop / Web** | `lib/client.js`（Cordis React） | **✅ 已对齐** | 已统一复用本规范星炬 Hero + 双胶囊（含 `JEPA / M3` 四态开关）+ 3D 深空高维潜态星图 `<canvas>` + 4 页签骨架 + 5 档 SQLite 事实筛选（含脱敏原话 `quote`）；DSH 专属 `configForms`（潜态微调 / 主动搭讪引力引擎 / 检索回退 / 三相模型路由 / 时间轴）收拢进 Tab 4 `HostExtensionSlot` 折叠区，严守 `scripts/test-client-page.mjs` 的 **3 槽注册**与**零跨视图 React Hook 数量漂移**红线 |
+| **AGY Desktop** | `ui://arupa/dashboard.html`（MCP App） | **✅ 基准参照端** | 完整实现 10/10 标准动作 + `updateModelContext` + `showHookInjection`；共用 `lib/ui/shared-presenter.js` 纯前端展示内核 |
+| **本地 Web / 通用 MCP** | `arupa ui`（回环 HTTP 控制台） | **✅ 已对齐** | 复用同一 `renderDashboardHtml({ localMode: true })`，完整实现 10/10 标准动作（无 `updateModelContext` 按钮） |
+| **纯终端 CLI** | `arupa` / `arupa menu` | **✅ 已对齐** | 7 项菜单映射 4 页签 + 部署/JEPA/迁移：`[2]` `p` 键 `toggle_pin`、`a` 键非破坏性 `archive_fact`，`[6]` `t` 键同步 `JEPA` 开关，`[7]` `m` 键执行 V2 → V3 零损迁移 |
+| **DSH Desktop / Web** | `lib/client.js`（Cordis React） | **✅ 宿主边界内对齐** | 同源内嵌 `lib/ui/shared-presenter.js` 展示内核（3D 星图 + Markdown AST + 脱敏映射），完整对齐星炬 Hero 双胶囊（单次原子 `mutate` 同步 `JEPA / M3`，`settings/document-updated` 立即同步刷盘 `presence.json`）、4 页签骨架与 5 档 SQLite 事实筛选；因 DSH 客户端沙箱仅注入 `configForms` 与只读 `workspaceFiles.read`（不向 `cordis.patch.yml` 混入行级数据指令），单条事实 `toggle_pin`/`archive_fact` 与 `apply_migration` 委托同机 `arupa ui` 或 `arupa` 菜单执行，并在界面内提供一键刷新与命令复制指引，严守 **3 槽注册**与**零跨视图 React Hook 数量漂移**红线 |
 | **未来新宿主** | VS Code / Cursor / 独立壳 | 可直接接入 | 优先直接嵌入 `renderDashboardHtml` 并桥接 `handleUiAction` JSON-RPC |

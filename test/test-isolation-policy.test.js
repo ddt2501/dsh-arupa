@@ -4,14 +4,14 @@
  * 2026-11-28 全量 review 的整改要求：
  *   所有 `test/*.js` 与 `RUNTIME/scripts/test-*.mjs` **不得写工作区/人格目录**；
  *   写路径一律来自 `mkdtemp()` / 临时 `DSH_HOME`。
- *   已知事故：测试把 `.doubao-facts.json` 写到了工作区根（`D:\dsh`，count:0 的假视图），
+ *   已知事故：测试把 `.doubao-facts.json` 写到了活的工作区根目录（count:0 的假视图），
  *   还把临时数据写进过真实人格目录。
  *
  * 本测试只做**静态扫描**（运行期还会另做 mtime 哈希验证）：
  *   - 在同一行里同时出现「写文件 API」与「活目录字面量」⇒ 违规；
  *   - `process.env.DSH_HOME = '<活目录>'` ⇒ 违规（必须指向临时目录）。
  *
- * 只读引用（`import('file:///D:/dsh/packages/...')`、`readFileSync('D:/dsh/...')`）
+ * 只读引用（`import('file:///<workspace>/packages/...')`、`readFileSync('<workspace>/...')`）
  * 不在此列：计划 §2.1 明确「import 用绝对包路径可保留（只读）」。
  */
 import test from 'node:test'
