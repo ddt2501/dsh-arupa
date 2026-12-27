@@ -1,0 +1,17 @@
+# dsh-arupa bundle patch.
+#
+# 配置在 profile 的 cordis.patch.yml 里覆盖同名行：
+#
+#   - id: arupa
+#     name: dsh-arupa
+#     disabled: false
+#     config:
+#       proactive: { ... }     # 主动搭讪
+#       memory:    { ... }     # LLM Wiki 三相 + manas 的 schedule 接线
+#
+# 路径默认相对包根（运行时穿 junction 指回真实目录），可用 dataRoot 覆盖。
+- insert:
+    - id: arupa
+      name: dsh-arupa
+      disabled: true
+      config: {}
