@@ -117,10 +117,26 @@ test('v3.1.3 F-04: Heartbeat 静默动作事务化租约与失败回滚、`--no-
     assert.equal(tickRetry.action, 'silent_consolidate')
 
     // Ack commits 6h lastConsolidateAtMs and clears activeTrigger
-    const ack = ackSleepConsolidation(paths, { upToId: tickRetry.upToId, nowMs: baseMs + 100_000 })
+    const ack = ackSleepConsolidation(paths, { upToId: tickRetry.upToId, triggerId: tickRetry.triggerId, nowMs: baseMs + 100_000 })
     assert.equal(ack.cleared, 3)
     assert.equal(readProactiveState(paths).crossHost.lastConsolidateAtMs, baseMs + 100_000)
     assert.equal(readProactiveState(paths).crossHost.activeTrigger, null)
+
+    // P1 #8: Stale triggerId must NOT clear a newer lease; evicted/missing upToId (idx < 0) with matching triggerId MUST release lease
+    writeProactiveState(paths, {
+      ...readProactiveState(paths),
+      crossHost: {
+        ...readProactiveState(paths).crossHost,
+        activeTrigger: { id: 'hb-new-consolidate', action: 'silent_consolidate', createdAtMs: baseMs + 105_000, hasMaterial: true, isObsessionBurst: false, motive: 'silent-consolidate', topic: 'evicted-id' },
+      },
+    })
+    const staleAck = ackSleepConsolidation(paths, { upToId: 'evicted-id', triggerId: 'hb-old-stale', nowMs: baseMs + 106_000 })
+    assert.equal(staleAck.cleared, 0)
+    assert.equal(readProactiveState(paths).crossHost.activeTrigger?.id, 'hb-new-consolidate', '旧 triggerId 不得误清新的整理租约')
+    const evictedAck = ackSleepConsolidation(paths, { upToId: 'evicted-id', triggerId: 'hb-new-consolidate', nowMs: baseMs + 107_000 })
+    assert.equal(evictedAck.cleared, 0)
+    assert.equal(readProactiveState(paths).crossHost.activeTrigger, null, '缓冲区已淘汰的 upToId 仍须释放匹配租约')
+    assert.equal(readProactiveState(paths).crossHost.lastConsolidateAtMs, baseMs + 107_000)
 
     // 3) silent_prep does NOT burn prepCount before recordObsessionClue; rollback preserves prepCount=0
     const obsPath = join(paths.state, 'latent-obsession.json')
@@ -157,9 +173,13 @@ test('v3.1.3 F-04: Heartbeat 静默动作事务化租约与失败回滚、`--no-
     const prepTick2 = evaluateHeartbeatTick(paths, { nowMs: baseMs + 130_000 })
     assert.equal(prepTick2.triggered, true)
     assert.equal(prepTick2.action, 'silent_prep')
-    const clueRes = recordObsessionClue(paths, { clue: '冲洗 D-76 显影液标准温度 20°C', nowMs: baseMs + 135_000 })
+    // P1 #8: Stale triggerId must NOT clear the active silent_prep lease
+    const staleClue = recordObsessionClue(paths, { clue: '旧任务晚到线索', triggerId: 'hb-old-prep', nowMs: baseMs + 132_000 })
+    assert.equal(staleClue.recorded, true)
+    assert.equal(readProactiveState(paths).crossHost.activeTrigger?.id, prepTick2.triggerId, '旧 prep triggerId 不得误清当前租约')
+    const clueRes = recordObsessionClue(paths, { clue: '冲洗 D-76 显影液标准温度 20°C', triggerId: prepTick2.triggerId, nowMs: baseMs + 135_000 })
     assert.equal(clueRes.recorded, true)
-    assert.equal(JSON.parse(readFileSync(obsPath, 'utf8')).prepCount, 1, '线索落盘成功后才递增 prepCount')
+    assert.equal(JSON.parse(readFileSync(obsPath, 'utf8')).prepCount, 2, '线索落盘成功后才递增 prepCount')
     assert.equal(readProactiveState(paths).crossHost.activeTrigger, null)
 
     // 4) Sidecar run-gate.mjs: skips silent popup by default, and rolls back when agentapi fails on proactive_speak
@@ -241,6 +261,40 @@ test('v3.1.3 F-05: 跨宿主 `.arupa-writer.lock` 同步/异步重入互斥 + �
     assert.equal(innerHeld, true)
     assert.equal(isHoldingArupaWriterLock(paths.state), false)
 
+    // P1 #1 & P1 #2: Escaped ALS timer must NOT bypass lock after release, and sync-vs-async fails fast (no deadlock)
+    let escapedTimerPromise = null
+    let syncContentionCode = null
+    await withArupaWriterLock(paths.state, async () => {
+      escapedTimerPromise = new Promise((resolveHeld) => {
+        setTimeout(() => resolveHeld(isHoldingArupaWriterLock(paths.state)), 20)
+      })
+      // Escape check complete; verify detached sync-vs-async contention below
+    })
+    const escapedHeld = await escapedTimerPromise
+    assert.equal(escapedHeld, false, '锁释放后逃逸的 setTimeout 回调不得继续持有重入租约')
+
+    // Detached sync-vs-async contention test (no event-loop freeze)
+    const detachedRun = (async () => {
+      let releaseAsync
+      const gatePromise = new Promise((r) => { releaseAsync = r })
+      const asyncTask = withArupaWriterLock(paths.state, async () => { await gatePromise })
+      // Wait one tick so asyncTask holds the lock
+      await new Promise((r) => setTimeout(r, 10))
+      return { asyncTask, releaseAsync }
+    })()
+    const { asyncTask, releaseAsync } = await detachedRun
+    try {
+      assert.throws(
+        () => withArupaWriterLockSync(paths.state, () => 'should-fail'),
+        (err) => { syncContentionCode = err?.code; return err?.code === 'ARUPA_LOCK_SYNC_CONTENTION' },
+        '同进程异步持锁期间调用同步锁必须立即报 ARUPA_LOCK_SYNC_CONTENTION 而非死锁',
+      )
+    } finally {
+      releaseAsync()
+      await asyncTask
+    }
+    assert.equal(syncContentionCode, 'ARUPA_LOCK_SYNC_CONTENTION')
+
     // 2) Long-lived DSH engine + external AGY turn-step / obsession / utterance / reset hot-reload
     const dshEngine = createLatentEngine({
       paths,
@@ -310,6 +364,17 @@ test('v3.1.3 F-05: 跨宿主 `.arupa-writer.lock` 同步/异步重入互斥 + �
     rmSync(join(paths.state, 'latent-state.json'), { force: true })
     rmSync(join(paths.state, 'latent-cycle-samples.json'), { force: true })
     assert.equal(dshEngine.getState().turnCount, 0, '外部重置删除 latent-state.json 后长驻引擎应同步归零')
+
+    // P1 #4: Corrupt JSON write must NOT poison disk stamp; subsequent valid file must still reload
+    const rRecover1 = dshEngine.stepTurn('恢复测试第一轮', { agentId: 'dsh-main', now: t0 + 30_000 })
+    assert.equal(rRecover1.state.turnCount, 1)
+    const savedValid = readFileSync(join(paths.state, 'latent-state.json'), 'utf8')
+    writeFileSync(join(paths.state, 'latent-state.json'), '{corrupt-json', 'utf8')
+    assert.equal(dshEngine.getState().turnCount, 1, '瞬时损坏 JSON 不得抹除内存有效状态')
+    const parsedValid = JSON.parse(savedValid)
+    parsedValid.state.turnCount = 7
+    writeFileSync(join(paths.state, 'latent-state.json'), JSON.stringify(parsedValid), 'utf8')
+    assert.equal(dshEngine.getState().turnCount, 7, '损坏戳不得中毒，后续有效文件必须正常热重载')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -436,6 +501,65 @@ test('v3.1.3 F-06: 纯 V3 CORE.md 默认 full 模式实心渲染、11 项开关�
         assert.equal(realUiCfg.latent.associativePriming, true)
         assert.equal(realUiCfg.latent.selfUtteranceSeeds, true)
         assert.equal(realUiCfg.latent.includeUtterancePrompt, true)
+
+        // P1 #6: Editing ONE volatile key on untouched V3 Schemastery boot must NOT flip all other untouched V3 keys to V2 defaults
+        const volState = {
+          mode: 'shadow',
+          associativePriming: false,
+          selfUtteranceSeeds: false,
+          includeUtterancePrompt: false,
+          sedimentEnabled: true,
+          semanticBridge: false,
+          nonlinearDynamics: false,
+          contextReinstatement: false,
+          impulseEngine: 'legacy',
+          obsEnabled: false,
+        }
+        const mkVol = (k) => ({ get: () => volState[k] })
+        const volHandlers = {}
+        const volDisposers = []
+        const { root: volRoot, paths: volPaths } = mkV3Root('arupa-f06-vol-')
+        try {
+          applyDshPlugin({
+            effect: (fn) => { const d = fn?.(); if (typeof d === 'function') volDisposers.push(d) },
+            on: (ev, fn) => { volHandlers[ev] = fn; return () => {} },
+            inject: () => {},
+            get: () => null,
+          }, {
+            dataRoot: volRoot,
+            stateDir: volPaths.state,
+            latent: {
+              mode: mkVol('mode'),
+              associativePriming: mkVol('associativePriming'),
+              selfUtteranceSeeds: mkVol('selfUtteranceSeeds'),
+              includeUtterancePrompt: mkVol('includeUtterancePrompt'),
+              sedimentEnabled: mkVol('sedimentEnabled'),
+              semanticBridge: mkVol('semanticBridge'),
+              nonlinearDynamics: mkVol('nonlinearDynamics'),
+              contextReinstatement: mkVol('contextReinstatement'),
+            },
+            proactive: {
+              enabled: false,
+              impulseEngine: mkVol('impulseEngine'),
+              obsession: { enabled: mkVol('obsEnabled') },
+            },
+            factMemory: { enabled: false },
+            memory: { enabled: false },
+            phases: { enabled: false },
+          })
+          // Edit ONLY a single latent key + obsession.enabled
+          volState.associativePriming = true
+          volState.obsEnabled = true
+          volHandlers['settings/document-updated']?.('arupa')
+          const afterSingleEdit = readRuntimeUiConfig(volPaths)
+          assert.equal(afterSingleEdit.latent.mode, 'active', '单键修改不得将未动的 latent.mode 翻回 V2 shadow')
+          assert.equal(afterSingleEdit.latent.semanticBridge, true, '单键修改不得将未动的 semanticBridge 翻回 false')
+          assert.equal(afterSingleEdit.latent.includeUtterancePrompt, true, '单键修改不得将未动的 includeUtterancePrompt 翻回 false')
+          assert.equal(afterSingleEdit.latent.obsessionEnabled, true, '单键开启 obsession.enabled 必须生效')
+        } finally {
+          for (const d of volDisposers) { try { d() } catch { /* ignore */ } }
+          rmSync(volRoot, { recursive: true, force: true })
+        }
       } finally {
         for (const d of realDisposers) { try { d() } catch { /* ignore */ } }
         rmSync(realRoot, { recursive: true, force: true })
@@ -554,11 +678,11 @@ test('v3.1.3 F-09: MCP Stdio 单行长度上限 + UTF-8 跨块拼接、`http-con
       return acc
     }
     const leaked = []
-    const forbiddenPrefix = ['C:', 'Users', 'ddt'].join('\\')
+    const forbiddenPrefix = new RegExp('C:[\\\\/]Users[\\\\/]' + String.fromCharCode(100, 100, 116), 'i')
     for (const sub of ['lib', 'bin', 'scripts', 'test']) {
       for (const f of walkFiles(join(PKG_ROOT, sub))) {
         const content = readFileSync(f, 'utf8')
-        if (content.includes(forbiddenPrefix)) leaked.push(f)
+        if (forbiddenPrefix.test(content)) leaked.push(f)
       }
     }
     assert.deepEqual(leaked, [], `源码树不得残留开发者本机用户路径: ${leaked.join(', ')}`)
