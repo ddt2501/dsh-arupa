@@ -408,12 +408,12 @@ test('A1b P1-1: 默认 schedule 回退升级路径退役旧 Reflect 任务并收
     const deletedB = []
     const scheduleB = {
       list: async () => ({
-        items: [{ id: 't-custom-reflect', title: '望舒·5-day Reflect', target: { kind: 'new' } }],
+        items: [{ id: 't-custom-reflect', title: '星炬·5-day Reflect', target: { kind: 'new' } }],
       }),
       create: async () => ({ id: 'created-id' }),
       edit: async ({ id, action }) => { if (action === 'delete') deletedB.push(id) },
     }
-    const statB = await mountMemorySystem({ schedule: scheduleB, agents: { roots: () => [] } }, { userName: '用户', assistantName: '望舒' }, pathsB)
+    const statB = await mountMemorySystem({ schedule: scheduleB, agents: { roots: () => [] } }, { userName: '用户', assistantName: '星炬' }, pathsB)
     assert.equal(statB.retired, 1)
     assert.deepEqual(deletedB, ['t-custom-reflect'])
   } finally {

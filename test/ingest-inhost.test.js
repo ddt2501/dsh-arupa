@@ -76,7 +76,7 @@ function setup({ raw = true } = {}) {
 
 /** 拼一个 SessionHeader */
 const header = (id, over = {}) => ({
-  version: 4, id, createdAt: ts('2026-11-01T00:00:00+08:00'), cwd: 'D:\\dsh',
+  version: 4, id, createdAt: ts('2026-11-01T00:00:00+08:00'), cwd: '/tmp/arupa-workspace',
   isSeeded: false, delegationDepth: 0, ...over,
 })
 
@@ -172,7 +172,7 @@ const llmReply = (over = {}) => JSON.stringify({
 })
 
 /** 默认会话集：主会话（跨天，缓存 lastPromptAt 命中）+ 子代理 + phase + 注入消息 + 窗口外 */
-function defaultSessions(dataRoot = 'D:/dsh/persona/豆包') {
+function defaultSessions(dataRoot = '/tmp/arupa-fixture/personas/assistant') {
   return [
     {
       header: header('session-main', { createdAt: ts('2026-11-10T09:00:00+08:00') }),
@@ -244,7 +244,7 @@ test('C2 ingest: 读会话→LLM 摘要→代码写 RAW/last-ingest/proactive/�
     const llm = makeLlm(llmReply())
     const s = await runIngestPipeline({
       paths, now: NOW, llmCall: llm, services, proactiveStore: store,
-      userName: '牢大', assistantName: '豆包',
+      userName: '旅人', assistantName: '星炬',
     })
     assert.equal(s.skippedRun, undefined)
     assert.equal(s.targetDate, TARGET)
@@ -255,7 +255,7 @@ test('C2 ingest: 读会话→LLM 摘要→代码写 RAW/last-ingest/proactive/�
     // RAW：协议格式逐段
     const raw = readFileSync(join(rawc, `${TARGET}.md`), 'utf8')
     assert.match(raw, new RegExp(`^# ${TARGET}\\n`))
-    for (const h of ['## 主题', '## 关键时刻', '## 牢大提到的新偏好/习惯/梗', '## 牢大纠正/纠正我', '## 我做了哪些事', '## 风险/待办']) {
+    for (const h of ['## 主题', '## 关键时刻', '## 旅人提到的新偏好/习惯/梗', '## 旅人纠正/纠正我', '## 我做了哪些事', '## 风险/待办']) {
       assert.ok(raw.includes(h), `RAW 缺段：${h}`)
     }
     assert.ok(raw.includes('- 10:00 - 排查事实抽取断供'))
@@ -348,24 +348,24 @@ test('C2 ingest prompt: 空对话也给格式（无新会话），有对话时�
   assert.ok(empty.includes('无新会话'))
 
   const full = buildIngestPrompt({
-    targetDate: TARGET, today: TODAY, userName: '牢大', assistantName: '豆包',
-    sessions: [{ id: 'session-a', cwd: 'D:/dsh', messages: [
+    targetDate: TARGET, today: TODAY, userName: '用户A', assistantName: '星炬',
+    sessions: [{ id: 'session-a', cwd: '/tmp/arupa-workspace', messages: [
       { role: 'user', timeMs: inWindow.early, text: '早上的话' },
       { role: 'assistant', timeMs: inWindow.late, text: '晚上的回复' },
     ] }],
   })
-  assert.ok(full.includes('[10:00] 牢大：早上的话'))
-  assert.ok(full.includes('[23:56] 豆包：晚上的回复'))
+  assert.ok(full.includes('[10:00] 用户A：早上的话'))
+  assert.ok(full.includes('[23:56] 星炬：晚上的回复'))
   assert.ok(full.includes('真人发言时刻'))
 })
 
 test('C2 ingest RAW 渲染: 空日逐字节同形；正常日空段写 -（无）', () => {
   assert.equal(renderRawReport({ targetDate: TARGET, empty: true }), `# ${TARGET}\n\n-（无新会话）\n`)
   const normal = renderRawReport({
-    targetDate: TARGET, userName: '牢大',
+    targetDate: TARGET, userName: '旅人',
     data: { summary: 's', topics: ['t'], moments: [], preferences: [], corrections: [], actions: [], risks: [], moodLow: null },
   })
-  for (const h of ['## 主题', '## 关键时刻', '## 牢大提到的新偏好/习惯/梗', '## 牢大纠正/纠正我', '## 我做了哪些事', '## 风险/待办']) {
+  for (const h of ['## 主题', '## 关键时刻', '## 旅人提到的新偏好/习惯/梗', '## 旅人纠正/纠正我', '## 我做了哪些事', '## 风险/待办']) {
     assert.ok(normal.includes(h), h)
   }
   assert.ok(normal.includes('-（无）'))
@@ -772,7 +772,7 @@ test('C2 ingest D1: prompt 的 ```json 示例是合法 JSON（可 JSON.parse；m
   const sampleSessions = [
     [],
     [{
-      id: 'session-a', cwd: 'D:/dsh',
+      id: 'session-a', cwd: '/tmp/arupa-workspace',
       messages: [
         { role: 'user', timeMs: inWindow.early, text: '早上的话' },
         { role: 'assistant', timeMs: inWindow.late, text: '晚上的回复' },
@@ -780,7 +780,7 @@ test('C2 ingest D1: prompt 的 ```json 示例是合法 JSON（可 JSON.parse；m
     }],
   ]
   for (const sessions of sampleSessions) {
-    const prompt = buildIngestPrompt({ targetDate: TARGET, today: TODAY, userName: '牢大', assistantName: '豆包', sessions })
+    const prompt = buildIngestPrompt({ targetDate: TARGET, today: TODAY, userName: '用户A', assistantName: '星炬', sessions })
     const block = /```json\n([\s\S]*?)```/.exec(prompt)
     assert.ok(block, 'prompt 必须含 ```json 示例块')
     // 模型会照抄示例 ⇒ 示例本身必须能 JSON.parse（旧版 risks 后少逗号 + "true | false | null" 会炸）
@@ -796,7 +796,7 @@ test('C2 ingest D1: prompt 的 ```json 示例是合法 JSON（可 JSON.parse；m
 test('C2 ingest D1b: userName 含 " / \\ 等 JSON 特殊字符时示例仍合法；默认名渲染不变', () => {
   const trickyNames = ['A"B', 'A\\B', 'A"B\\C', '引号"与\\反斜杠']
   for (const userName of trickyNames) {
-    const prompt = buildIngestPrompt({ targetDate: TARGET, today: TODAY, userName, assistantName: '豆包', sessions: [] })
+    const prompt = buildIngestPrompt({ targetDate: TARGET, today: TODAY, userName, assistantName: '星炬', sessions: [] })
     const block = /```json\n([\s\S]*?)```/.exec(prompt)
     assert.ok(block, `${JSON.stringify(userName)}：prompt 必须有 \`\`\`json 示例块`)
     // 旧实现直接把称呼拼进 "…" ⇒ 前者 Unexpected token / 后者 Bad escaped character
@@ -816,7 +816,7 @@ test('C2 ingest D1b: userName 含 " / \\ 等 JSON 特殊字符时示例仍合法
 test('C2 ingest D2: phase 会话第二判据——title/titleInput 触发头（cwd 在 dataRoot 外）也排除', async () => {
   const { dir, paths } = setup()
   try {
-    const cwdOutside = 'D:/dsh'   // dataRoot 是 mkdtemp，cwd 不在其内 ⇒ 旧实现会当真人会话
+    const cwdOutside = '/tmp/outside-workspace'   // dataRoot 是 mkdtemp，cwd 不在其内 ⇒ 旧实现会当真人会话
     const sessions = [
       {
         header: header('phase-title', { cwd: cwdOutside }),

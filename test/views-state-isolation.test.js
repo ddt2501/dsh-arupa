@@ -3,7 +3,7 @@
  *
  * 背景：
  *   - 旧实现把 `.doubao-personas.json` / `.doubao-facts.json` 写到
- *     `memory.targetCwd`（= 活的工作区根 `D:\dsh`），被 git 跟踪、测试污染进 HEAD、
+ *     `memory.targetCwd`（= 活的工作区根目录），被 git 跟踪、测试污染进 HEAD、
  *     双开时互相覆盖；
  *   - 现在：视图写 `<stateDir>/views/*.json`；指针索引写
  *     `os.homedir()/.dsh-arupa/views.json`（与客户端 `$host.home` 同源）。
@@ -44,7 +44,7 @@ function mountIsolated() {
   const stateDir = join(tmp, 'state')
   const dshHome = join(tmp, 'dsh-home')       // = profileContext.home = $DSH_HOME（与 osHome 不同！）
   const osHome = join(tmp, 'os-home')         // = os.homedir() = 客户端 $host.home
-  const dataRoot = join(tmp, 'persona', '豆包')
+  const dataRoot = join(tmp, 'persona', '星炬')
   mkdirSync(workspace, { recursive: true })
   mkdirSync(dshHome, { recursive: true })
   mkdirSync(osHome, { recursive: true })

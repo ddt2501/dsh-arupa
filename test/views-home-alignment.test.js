@@ -150,12 +150,12 @@ test('P1 集成：$host.home=os.homedir()、DSH_HOME 别处 ⇒ Host 写位置 =
   const tmp = mkdtempSync(join(tmpdir(), 'views-align-'))
   const osHome = join(tmp, 'os-home')      // = os.homedir() = 客户端 $host.home
   const dshHome = join(tmp, 'dsh-home')    // = profileContext.home = $DSH_HOME（别处！）
-  const dataRoot = join(tmp, 'persona', '豆包')
+  const dataRoot = join(tmp, 'persona', '星炬')
   const stateDir = join(tmp, 'state')
   const workspace = join(tmp, 'workspace')
   mkdirSync(osHome, { recursive: true })
   const restoreHome = overrideOsHome(osHome)
-  const { dispose } = mountHost({ osHome, dshHome, dataRoot, stateDir, workspace, assistantName: '豆包' })
+  const { dispose } = mountHost({ osHome, dshHome, dataRoot, stateDir, workspace, assistantName: '星炬' })
   try {
     // 契约前提：os.homedir() 确实被指到 osHome，且与 dshHome 不同
     assert.equal(homedir(), osHome, '测试前提：os.homedir()=osHome')
@@ -190,12 +190,12 @@ test('P1 集成：真实 client.js 经 $host.home 读到 Host 写的索引与视
   const tmp = mkdtempSync(join(tmpdir(), 'views-client-'))
   const osHome = join(tmp, 'os-home')
   const dshHome = join(tmp, 'dsh-home')
-  const dataRoot = join(tmp, 'persona', '豆包')
+  const dataRoot = join(tmp, 'persona', '星炬')
   const stateDir = join(tmp, 'state')
   const workspace = join(tmp, 'workspace')
   mkdirSync(osHome, { recursive: true })
   const restoreHome = overrideOsHome(osHome)
-  const { config, dispose } = mountHost({ osHome, dshHome, dataRoot, stateDir, workspace, assistantName: '豆包' })
+  const { config, dispose } = mountHost({ osHome, dshHome, dataRoot, stateDir, workspace, assistantName: '星炬' })
   try {
     const { reads, states } = await driveClient({ osHome, configValue: config })
     // 客户端确实读了 osHome 下的索引（不是 dshHome）

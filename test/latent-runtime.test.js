@@ -158,7 +158,7 @@ test('runtime lifecycle: pre-step/idle 实时演进、去重、持久恢复与 5
     const sedFile = join(manasDataDir, 'manas-latent', '2026-12-06.json')
     assert.ok(existsSync(sedFile))
     assert.ok(!readFileSync(sedFile, 'utf8').includes(tmp))
-    assert.equal(rtSedB.getSnapshot({ assistantName: '望舒', now: tDay5 }).visual.prevPosture.length, 6)
+    assert.equal(rtSedB.getSnapshot({ assistantName: '星炬', now: tDay5 }).visual.prevPosture.length, 6)
 
     // 写入失败不吞样本
     const blockerFile = join(tmp, 'file-not-dir')
@@ -261,7 +261,7 @@ test('plugin + client 端到端：apply 实时刷新 presence/shadow，设置页
   const config = {
     dataRoot,
     stateDir,
-    persona: { assistantName: '望舒', userName: '旅人' },
+    persona: { assistantName: '星炬', userName: '旅人' },
     proactive: { enabled: false },
     snapshot: { enabled: false },
     memory: { enabled: false, targetCwd: workspace },
@@ -498,7 +498,7 @@ test('CLI inspect-latent.mjs：严格只读、参数校验、零磁盘写入、�
 
     const escapedTmp = JSON.stringify(tmp).slice(1, -1)
     const jsonRes = spawnSync(process.execPath, [
-      script, '--data-root', dataRoot, '--assistant-name', '望舒', '--json',
+      script, '--data-root', dataRoot, '--assistant-name', '星炬', '--json',
     ], { encoding: 'utf8' })
     assert.equal(jsonRes.status, 0)
     assert.ok(!jsonRes.stdout.includes(tmp) && !jsonRes.stdout.includes(escapedTmp), 'CLI JSON 不得泄露宿主机路径（含转义）')
@@ -515,10 +515,10 @@ test('CLI inspect-latent.mjs：严格只读、参数校验、零磁盘写入、�
     assert.equal(parsed.shadow.mode, 'shadow')
 
     const mdRes = spawnSync(process.execPath, [
-      script, '--data-root', dataRoot, '--assistant-name', '望舒', '--markdown',
+      script, '--data-root', dataRoot, '--assistant-name', '星炬', '--markdown',
     ], { encoding: 'utf8' })
     assert.equal(mdRes.status, 0)
-    assert.ok(mdRes.stdout.includes('望舒 · 潜态住相显影（只读透镜）'))
+    assert.ok(mdRes.stdout.includes('星炬 · 潜态住相显影（只读透镜）'))
     assert.ok(!mdRes.stdout.includes(tmp) && !mdRes.stdout.includes(escapedTmp))
     assert.ok(!mdRes.stdout.includes('秘密私密对话'))
     assert.ok(!/"score"|"rating"|"affinity"|打分|得分|评分|好感度/i.test(mdRes.stdout))
@@ -801,22 +801,22 @@ test('Beta 1 止血: .v1.bak 防静默清空、cycleSamples 拆分迁移、refre
 
     // 10. persona.promptMode 三态与 mountPersonaPrompt volatile 切换/容错测试
     const fullText = renderPersonaSection(
-      { loaded: true, assistantName: '望舒', userName: '牢大', soul: '长篇灵魂散文内容……'.repeat(10), identity: '身份档案', snapshot: '周期总结' },
+      { loaded: true, assistantName: '星炬', userName: '旅人', soul: '长篇灵魂散文内容……'.repeat(10), identity: '身份档案', snapshot: '周期总结' },
       '/persona/demo',
       { promptMode: 'full' },
     )
     const coreText = renderPersonaSection(
-      { loaded: true, assistantName: '望舒', userName: '牢大', soul: '长篇灵魂散文内容……'.repeat(10), identity: '身份档案', snapshot: '周期总结' },
+      { loaded: true, assistantName: '星炬', userName: '旅人', soul: '长篇灵魂散文内容……'.repeat(10), identity: '身份档案', snapshot: '周期总结' },
       '/persona/demo',
       { promptMode: 'core' },
     )
     const noneText = renderPersonaSection(
-      { loaded: true, assistantName: '望舒', userName: '牢大', soul: '长篇灵魂散文', identity: '', snapshot: '' },
+      { loaded: true, assistantName: '星炬', userName: '旅人', soul: '长篇灵魂散文', identity: '', snapshot: '' },
       '/persona/demo',
       { promptMode: 'none' },
     )
     assert.ok(fullText.includes('长篇灵魂散文内容'))
-    assert.ok(coreText.includes('望舒') && coreText.includes('牢大') && coreText.includes('硬边界'))
+    assert.ok(coreText.includes('星炬') && coreText.includes('旅人') && coreText.includes('硬边界'))
     assert.ok(!coreText.includes('长篇灵魂散文内容'), 'core 模式不得注入 SOUL 长散文')
     assert.ok(coreText.length >= 60 && coreText.length <= 160, `core 模式应为极简关系事实核（实际 ${coreText.length} 字）`)
     assert.equal(noneText, '')
@@ -825,11 +825,11 @@ test('Beta 1 止血: .v1.bak 防静默清空、cycleSamples 拆分迁移、refre
     const mountedSections = []
     let pMode = 'core'
     const fakeScope = { systemPrompt: { section: (s) => { mountedSections.push(s); return () => {} } } }
-    mountPersonaPrompt(fakeScope, { dataRoot: join(tmp, 'nonexistent') }, { assistantName: '望舒', userName: '牢大', selfDescription: '回退定位' }, null, null, {
+    mountPersonaPrompt(fakeScope, { dataRoot: join(tmp, 'nonexistent') }, { assistantName: '星炬', userName: '旅人', selfDescription: '回退定位' }, null, null, {
       getPromptMode: () => { if (pMode === 'throw') throw new Error('boom'); return pMode },
     })
     assert.equal(mountedSections.length, 1)
-    assert.ok(mountedSections[0].text({}).includes('关系事实核 · 望舒'))
+    assert.ok(mountedSections[0].text({}).includes('关系事实核 · 星炬'))
     pMode = 'none'
     assert.equal(mountedSections[0].text({}), '')
     pMode = 'invalid-mode'

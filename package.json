@@ -58,8 +58,8 @@
     "test:baseline": "node scripts/check-baseline.mjs"
   },
   "testBaseline": {
-    "tests": 695,
-    "pass": 695,
+    "tests": 700,
+    "pass": 700,
     "failures": [],
     "failureReasons": {}
   },
@@ -82,7 +82,7 @@
     "cordis.patch.yml",
     "locale/",
     "RUNTIME/prompts/",
-    "RUNTIME/manas-system/",
+    "RUNTIME/manas-system/REGISTRY.json",
     "RUNTIME/scripts/",
     "templates/",
     "assets/",

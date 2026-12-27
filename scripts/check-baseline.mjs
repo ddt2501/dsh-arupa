@@ -46,7 +46,16 @@ const lines = (s) => s.replace(ANSI, '').split(/\r?\n/)
 
 const summary = { tests: null, pass: null, fail: null, cancelled: null, skipped: null, todo: null }
 
-const r = spawnSync(process.execPath, ['--test', '--test-reporter=spec'], {
+const requestedConcurrency = Number(process.env.ARUPA_TEST_CONCURRENCY)
+const effectiveConcurrency = Number.isInteger(requestedConcurrency) && requestedConcurrency > 0
+  ? requestedConcurrency
+  : (process.platform === 'win32' ? 4 : 0)
+const testArgs = ['--test', '--test-reporter=spec']
+if (effectiveConcurrency > 0) {
+  testArgs.push(`--test-concurrency=${effectiveConcurrency}`)
+}
+
+const r = spawnSync(process.execPath, testArgs, {
   cwd: REPO_ROOT,
   encoding: 'utf8',
   maxBuffer: 64 * 1024 * 1024,

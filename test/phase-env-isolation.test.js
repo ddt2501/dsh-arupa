@@ -55,12 +55,12 @@ function fakeEnv() {
 }
 
 test('P1-2：env 只保留白名单 + provider key，密钥一律不外泄', () => {
-  const env = buildPhaseEnv({ dshHome: 'D:\\dsh\\home2' }, fakeEnv())
+  const env = buildPhaseEnv({ dshHome: 'C:\\Users\\tester\\.dsh-alt' }, fakeEnv())
 
   // 必需项
   assert.equal(env.PATH, 'C:\\Windows\\System32')
   assert.equal(env.TEMP, 'C:\\Temp')
-  assert.equal(env.DSH_HOME, 'D:\\dsh\\home2', 'cfg.dshHome 覆盖环境变量')
+  assert.equal(env.DSH_HOME, 'C:\\Users\\tester\\.dsh-alt', 'cfg.dshHome 覆盖环境变量')
   // 代理/TLS 保留（P2-3）
   assert.equal(env.HTTP_PROXY, 'http://proxy.corp:8080')
   assert.equal(env.HTTPS_PROXY, 'http://proxy.corp:8443')
@@ -150,7 +150,7 @@ test('P1-2：真实 process.env 里的私有密钥也不会被整包继承', () 
 
 test('P1-2/P2-4：cwd 默认 dataRoot；workspace-write 下 cwd 必须等于 dataRoot（子目录/越界都收敛）', () => {
   const root = mkdtempSync(join(tmpdir(), 'phase-cwd-'))
-  const dataRoot = join(root, 'persona', '豆包')
+  const dataRoot = join(root, 'persona', '星炬')
   try {
     const paths = { dataRoot }
     // 没配 cwd ⇒ dataRoot

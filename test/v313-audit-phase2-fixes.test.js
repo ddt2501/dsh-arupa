@@ -200,11 +200,13 @@ test('v3.1.3 F-04: Heartbeat 静默动作事务化租约与失败回滚、`--no-
       chmodSync(failBin, 0o755)
     }
     const speakNow = Date.now()
+    writeRuntimeUiConfig(paths, { proactive: { quietHours: { start: '00:00', end: '00:00' } } })
     writeProactiveState(paths, {
       lastUserMessageAt: new Date(speakNow - 5 * 3_600_000).toISOString(),
       nextEligibleAt: new Date(speakNow - 60_000).toISOString(),
       unansweredCount: 0,
       paused: false,
+      quietHours: { start: '00:00', end: '00:00' },
       crossHost: {
         nhppClock: { lastEvalMs: speakNow - 600_000, rollbackStreak: 0 },
         lastTurnStartMs: speakNow - 5 * 3_600_000,
