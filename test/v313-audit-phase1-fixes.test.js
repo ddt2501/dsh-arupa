@@ -7,9 +7,10 @@ import { join } from 'node:path'
 import { resolvePaths } from '../lib/paths.js'
 import { createLatentEngine } from '../lib/latent-engine.js'
 import { dedupeAssertions } from '../lib/phases/normalize.js'
-import { openMemoryStore } from '../lib/memory/core.js'
+import { openMemoryStore, recallMemoriesDualTower } from '../lib/memory/core.js'
 import { createArupaMcpCore } from '../lib/mcp/index.js'
 import { createStaticTurnGate } from '../lib/ports/core.js'
+import { writeRuntimeUiConfig } from '../lib/ui/index.js'
 import { decide } from '../lib/proactive/decide.js'
 import {
   commitProactiveSpeak,
@@ -283,6 +284,96 @@ test('v3.1.3 F-03 & F-08: NHPP 静默期时钟扣除、首次点火不吞 thresh
     })
     assert.equal(stepRes.ok, true)
     assert.ok(stepRes.turnCount >= 1)
+  } finally {
+    cleanDirSafe(root)
+  }
+})
+
+test('v3.1.3 P1/P2 护栏：>64 事实下 JEPA 宽池不驱逐词面精确命中、MCP shadow 模式不启用 M3 改写、quiet-hours 复用墙钟回退保护', async () => {
+  const { root, paths } = makeTempPersona('arupa-v313-polish-')
+  try {
+    // 1) >64 fresh pinned non-matching facts + 1 decayed exact-lexical-match fact
+    const store = openMemoryStore(paths.memoryDb)
+    const oldMs = Date.parse('2026-01-01T00:00:00Z')
+    const nowMs = Date.parse('2026-12-26T12:00:00Z')
+    const targetId = store.insert({
+      subject: '用户',
+      predicate: '秘密口令',
+      object: '翡翠灯塔',
+      type: 'fact',
+      pinned: false,
+      quote: '我的秘密口令是翡翠灯塔',
+      source_ref: 'conv:old-secret',
+      confidence: 0.35,
+    }, oldMs)
+    for (let d = 0; d < 6; d++) store.decayBatch(oldMs + (d + 1) * 7 * 86_400_000)
+
+    for (let i = 1; i <= 70; i++) {
+      store.insert({
+        subject: '用户',
+        predicate: `常规记录_${i}`,
+        object: `日常杂项_${i}`,
+        type: 'fact',
+        pinned: true,
+        quote: `日常记录 ${i}`,
+        source_ref: `conv:fresh-${i}`,
+        confidence: 0.95,
+      }, nowMs)
+    }
+    const freshLexId = store.insert({
+      subject: '用户',
+      predicate: '今日备忘',
+      object: '白鹤灯塔',
+      type: 'fact',
+      pinned: true,
+      quote: '今天想去白鹤灯塔',
+      source_ref: 'conv:fresh-lex',
+      confidence: 0.95,
+    }, nowMs)
+
+    const mockEnc = {
+      ready: async () => true,
+      status: () => ({ installed: true, enabled: true, ready: true, degraded: false, mode: 'jepa-onnx' }),
+      encodeContext: async () => Float32Array.from([1, 0]),
+      encodeTarget: async (t) => (t.includes('翡翠灯塔') ? Float32Array.from([0.9, 0.43]) : Float32Array.from([0.05, 0.99])),
+    }
+    const res = await recallMemoriesDualTower(store, '翡翠灯塔', {
+      dualTowerPoolSize: 64,
+      now: nowMs,
+      pragmaticEncoder: mockEnc,
+      reinforceHits: false,
+    })
+    store.close()
+    assert.ok(res.hits.some((h) => h.id === targetId && h.object === '翡翠灯塔'), '开启 JEPA 双塔后不得因 64 截断丢失已衰落的词面精确命中')
+
+    // 2) MCP recall_memory in shadow mode must not enable M3 retriever mutation
+    writeRuntimeUiConfig(paths, { latent: { mode: 'shadow' } })
+    const shadowCore = createArupaMcpCore({
+      paths,
+      turnGate: createStaticTurnGate({ role: 'readonly', source: 'test' }),
+    })
+    const shadowRes = await shadowCore.callTool('recall_memory', { query: '白鹤灯塔' })
+    assert.equal(shadowRes.isError, undefined)
+    assert.ok(shadowRes.structuredContent.items.some((x) => x.id === freshLexId))
+    shadowCore.dispose()
+
+    // 3) quiet-hours backwards clock reuses computeElapsedNhppDtHours rollback guard
+    const nightEval = Date.parse('2026-12-26T03:00:00+08:00')
+    const backMs = Date.parse('2026-12-26T02:00:00+08:00')
+    writeProactiveState(paths, {
+      paused: false,
+      quietHours: { start: '23:00', end: '08:00' },
+      crossHost: {
+        nhppClock: { lastEvalMs: nightEval, rollbackStreak: 0 },
+        lastTurnStartMs: Date.parse('2026-12-25T20:00:00+08:00'),
+        lastTurnStopMs: Date.parse('2026-12-25T20:01:00+08:00'),
+      },
+    })
+    const backTick = evaluateHeartbeatTick(paths, { nowMs: backMs })
+    assert.equal(backTick.reason, 'quiet-hours')
+    const afterClock = readProactiveState(paths).crossHost.nhppClock
+    assert.equal(afterClock.lastEvalMs, nightEval, 'quiet-hours 单次时钟回退不得覆盖更大 lastEvalMs')
+    assert.equal(afterClock.rollbackStreak, 1, 'quiet-hours 时钟回退应累计 rollbackStreak')
   } finally {
     cleanDirSafe(root)
   }
