@@ -85,7 +85,7 @@ node RUNTIME/scripts/check-update.mjs --json  # 通用只读更新检查
 | 维度 | 传统提示词扮演 | 无相 · Arupa V3.2（星炬 / Pharos） |
 |---|---|---|
 | **架构形态** | 绑定单一聊天框架 | **单包多入口（`.` / `./client` / `./core` / `./mcp` / `./agy` / `./ui`）+ 6 端口契约** |
-| **前缀开销** | 2,500–4,000 字设定小作文 | **~130 字 `IDENTITY/CORE.md` 静态核（`-95.9%`），Prefix Cache 恒等** |
+| **前缀开销** | 2,500–4,000 字设定小作文 | **静态前缀字节恒等稳住缓存（兼容任意长度中英人设），核心身份落 `IDENTITY/CORE.md`** |
 | **白盒布局** | 散落多目录易冲突 | **1 核 3 域 `WIKI/{01-SELF,02-BOND,03-INSIGHTS}` + SQLite v4 单真源 + 零损迁移** |
 | **潜态与显影** | 每轮重写情绪散文 | **1024D Predict–Update 流形 + 5 天几何沉淀 + 观测者效应透镜（0 VRAM）** |
 | **尾部增强** | 无依据塞入大量摘要 | **Study II `K_110 (C1 + C2b)` 实证减法：客观碎片 + `Q→A` 成对自示范** |
@@ -96,14 +96,27 @@ node RUNTIME/scripts/check-update.mjs --json  # 通用只读更新检查
 
 ---
 
+## 研究专论（Empirical Research & Monographs）
+
+> Arupa 的核心机制并非凭感觉堆砌 Prompt，而是建立在对照实验、跨家族盲评、精确 Shapley 归因与负结果公开墓碑之上。
+
+| 专论 / 报告 | 核心结论与关键指标 |
+| --- | --- |
+| **[V3.0 实证基石专论（核心定稿）](docs/RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md)** | `5,800` 次跨家族盲评 Shapley 归因锁定 **`K_110 (C1 + C2b)`**（OOC **`-62.3%`**）+ **Arupa-JEPA** 纯 CPU 闭式去话题斜投影 `SPLINCE`（零词面重叠 `Hit@10` 翻倍至 **`36.0%`**，`147.19 MB` INT8 `P50 6.76 ms`，余弦保真 `99.13%`） |
+| **[实证验证论文一（校准版）](docs/RESEARCH-V3.0-PAPER1-EMPIRICAL-VALIDATION.md)** | `LongMemEval` 479 题双种子实测、双路融合、消息拆分不变性、`codeDensity v2` 与 `Q→A` `Hit@2` |
+| **[Study II 预注册协议](docs/PROPOSAL-STUDY2-NON-PROMPT-ATTRIBUTION.md) · [跨家族试点报告](docs/RESEARCH-V3.0-STUDY2-PILOT.md)** | 无提示词改写下的条件分布偏移与方差归因预注册协议，以及 `416 / 416` 洁净跨家族试点 |
+| **[哲学与数学内核深研](docs/RESEARCH-V3.0-PHILOSOPHY-AND-MATH.md)** | 1024D **Predict–Update** 动力学修正、Karcher 均值、双势阱节流与反过度数学化边界 |
+| **[先行研究](docs/RESEARCH-V3.0-PHAROS-PRELIMINARY.md) · [星炬架构蓝图](docs/PLAN-V3.0-PHAROS-ARCHITECTURE.md)** | 外部竞品对照、六端口契约与七条核心不变量（Locked Spec v1.5） |
+| **[实验总账与负结果墓碑](docs/EXPERIMENTS-LEDGER.md) · [V2.3 脉冲星报告](docs/RESEARCH-V2.3-PULSAR.md)** | 全量消融台账、10 项被淘汰负结果（`C4` 滚动漂移 / `C2c` 粉红大象 / 朴素 INT8 漂移尸检）与 V2.3 脉冲星学术报告 |
+
+---
+
 ## 文档
 
 - **文档总目录**：[docs/INDEX.md](docs/INDEX.md)
 - **V3.2 安装与使用指南**：[全平台安装与接入说明](docs/INSTALL-GUIDE.md) · [用户使用说明（星炬 / Pharos）](docs/USER-GUIDE.md) · [跨端统一 UI 标准规范](docs/SPEC-CANONICAL-UI.md)
 - **设计哲学（涂抹书写版）**：[PHILOSOPHY.md](PHILOSOPHY.md)（[English](PHILOSOPHY.en.md)）
 - **V3.2 架构与技术总手册（星炬 / Pharos）**：[docs/ARUPA-2.0-GUIDE.md](docs/ARUPA-2.0-GUIDE.md)
-- **V3.0 实证基石专论 & 架构蓝图**：[实证基石专论](docs/RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md) · [论文一（独立复现校准版）](docs/RESEARCH-V3.0-PAPER1-EMPIRICAL-VALIDATION.md) · [架构蓝图](docs/PLAN-V3.0-PHAROS-ARCHITECTURE.md) · [先行研究](docs/RESEARCH-V3.0-PHAROS-PRELIMINARY.md) · [哲学与数学深研](docs/RESEARCH-V3.0-PHILOSOPHY-AND-MATH.md)
-- **演化编年史与实验总账**：[编年史](docs/CHRONICLE.md) · [实验总账与负结果墓碑](docs/EXPERIMENTS-LEDGER.md)
-- **历史学术报告**：[V2.3 脉冲星研究报告](docs/RESEARCH-V2.3-PULSAR.md)
+- **演化编年史**：[docs/CHRONICLE.md](docs/CHRONICLE.md)
 - **更新日志**：[CHANGELOG.md](CHANGELOG.md)
 - **专题参考**：[隔离安装说明](docs/INSTALL-ISOLATION.md) · [更新与升级清单](docs/UPDATE.md)
