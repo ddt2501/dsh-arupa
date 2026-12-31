@@ -102,7 +102,7 @@ node RUNTIME/scripts/check-update.mjs --json  # 通用只读更新检查
 
 | 专论 / 报告 | 核心结论与关键指标 |
 | --- | --- |
-| **V4.0 Study III 无手写标签涌现闭环（已定型合入）** | **JEPA-v2.1**（`144.05 MB` Selective-INT8 + `3.33 MB` FP32，4 线程 CPU `< 5.9 ms`）+ **Stage 3b**（`n=100`, `400` 盲评：`S3-1 = 70.13%`, `q_FDR = 0.000539`, 双触发 `91.67%`），证伪空尾与两步脚本说教，确立「三头分治 + 常驻口语基底 + 严苛姿态微调」混合架构 |
+| **[实证验证论文二（V4.0 Study III 终局版）](docs/RESEARCH-V4.0-PAPER2-EMPIRICAL-VALIDATION.md)** · **[核心实证一图流](docs/arupa-v4.0-event-horizon-onepager.png)** | **JEPA-v2.1**（`144.05 MB` Selective-INT8 + `3.33 MB` FP32，4 线程 CPU `< 5.9 ms`）+ **Stage 3b**（`n=100`, `400` 盲评：`S3-1 = 70.13%`, `q_FDR = 0.000539`, 双触发 `91.67%`），证伪空尾与两步脚本说教，确立「三头分治 + 常驻口语基底 + 严苛姿态微调」混合架构 |
 | **[V3.0 实证基石专论（Study II 核心）](docs/RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md)** | `5,800` 次跨家族盲评 Shapley 归因锁定 **`K_110 (C1 + C2b)`**（OOC **`-62.3%`**）+ **Arupa-JEPA** 纯 CPU 闭式去话题斜投影 `SPLINCE`（零词面重叠 `Hit@10` 翻倍至 **`36.0%`**） |
 | **[实证验证论文一（校准版）](docs/RESEARCH-V3.0-PAPER1-EMPIRICAL-VALIDATION.md)** | `LongMemEval` 479 题双种子实测、双路融合、消息拆分不变性、`codeDensity v2` 与 `Q→A` `Hit@2` |
 | **[Study II 预注册协议](docs/PROPOSAL-STUDY2-NON-PROMPT-ATTRIBUTION.md) · [跨家族试点报告](docs/RESEARCH-V3.0-STUDY2-PILOT.md)** | 无提示词改写下的条件分布偏移与方差归因预注册协议，以及 `416 / 416` 洁净跨家族试点 |

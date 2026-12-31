@@ -25,6 +25,7 @@
 | [PLAN-V3.0-PHAROS-ARCHITECTURE.md](PLAN-V3.0-PHAROS-ARCHITECTURE.md) | **现役蓝图（Locked Spec v1.5）** | 单包多入口（`.` / `./client` / `./core` / `./mcp` + `bin/`）、纯 JS 依赖进包、零外部依赖 MCP、七条不变量（含 `K_110` 减法与默认开启 JEPA 无损降级）、6 端口契约（含 `PragmaticEncoderPort`）、1 核 3 域零损迁移、AGY 桌面端/CLI 双端统一部署与 A1–D 实施路线 |
 | [RESEARCH-V3.0-PHAROS-PRELIMINARY.md](RESEARCH-V3.0-PHAROS-PRELIMINARY.md) | **现役研究（v1.2）** | 3.0 开工前先行研究：工程深化、真轨迹实验法、字节 OpenViking 等竞品对照、AGY 原生插件 6 大硬坑与 MCP 生态对齐 |
 | [RESEARCH-V3.0-PHILOSOPHY-AND-MATH.md](RESEARCH-V3.0-PHILOSOPHY-AND-MATH.md) | **深度研究（v1.2）** | 哲学四处深化与数学内核六处实证优化（含 `manifold.js` P0 Predict–Update 缺陷解剖、Karcher 均值、FPE 连续时间与拒绝过度数学化边界） |
+| [RESEARCH-V4.0-PAPER2-EMPIRICAL-VALIDATION.md](RESEARCH-V4.0-PAPER2-EMPIRICAL-VALIDATION.md) | **论文二存档（v1.1）** | **实证验证论文二（Arupa 4.0 视界终局校准版）**：`JEPA-v2.1` 纯 CPU 三头物理隔离（`< 5.9 ms`）、Lock 2 正交反谄媚剥离、Study III Stage 3b（`n=100`, `S3-1 = 70.13%` / 双触发 `91.67%`）与混合 C2 定型（附 [核心实证精华一图流](arupa-v4.0-event-horizon-onepager.png)） |
 | [RESEARCH-V3.0-PAPER1-EMPIRICAL-VALIDATION.md](RESEARCH-V3.0-PAPER1-EMPIRICAL-VALIDATION.md) | **论文一存档（v1.1）** | **实证验证论文一（独立复现校准版）**：全量 479 题双种子 `LongMemEval` + 双路融合、消息拆分不变性、`codeDensity v2` 联合召回误报审计、`Q→A` `Hit@2` |
 | [PROPOSAL-STUDY2-NON-PROMPT-ATTRIBUTION.md](PROPOSAL-STUDY2-NON-PROMPT-ATTRIBUTION.md) | **研究二方案（Pre-registered v1.2.1）** | **无提示词改写下的条件分布偏移与方差归因**：Confirmatory 精确 Shapley（`C1/C2b/C3-soft/C4` × `M0–M3/M5/M6`）+ Exploratory 扩展轨（`C2c/C5/C6/M4/M7`）+ 外部参照对比轨（`G1/W1a/W1b`）与「`3.0-A2 ↔ Stage II-2`」交替路线 |
 | [RESEARCH-V3.0-STUDY2-PILOT.md](RESEARCH-V3.0-STUDY2-PILOT.md) | **研究二试点报告（Stage II-1）** | **跨家族黑盒 LLM 试点实测**：`Gemini Carbon → Claude Sonnet 5.5`（`416/416` 洁净调用、`uniquePrefixSha256 = 1`），Layer A 通道归因协同与 Layer B `1.21×–1.43×` 端到端传导效率 |
@@ -34,7 +35,7 @@
 | [UPDATE.md](UPDATE.md) | 现役运维 | 通用只读更新检查脚本与 Agent 安全升级清单 |
 | [INSTALL-ISOLATION.md](INSTALL-ISOLATION.md) | 现役运维 | 开发仓与 DSH 安装目录隔离规范 |
 | [DETAIL.zh.md](DETAIL.zh.md) · [DETAIL.md](DETAIL.md) | 商店契约 | DSH 插件商店详情页（由 `test/docs-contract.test.js` 校验） |
-| `arupa-banner.svg` · `arupa-architecture.png` | **视觉资产（Pharos）** | V3.0 星炬正式版品牌版头与 3200×2080 架构全景图（`arupa-v23-pulsar-card.png` 仅作 V2.3 历史留档） |
+| `arupa-banner.svg` · [arupa-v4.0-event-horizon-onepager.png](arupa-v4.0-event-horizon-onepager.png) · `arupa-architecture.png` | **视觉资产（Event Horizon / Pharos）** | 常青品牌版头、V4.0 视界核心实证精华一图流（1200×3170）与 3200×2080 架构全景图（`arupa-v23-pulsar-card.png` 仅作 V2.3 历史留档） |
 | **`ARUPA-3.0-USER-GUIDE.pdf`** | **规划中（3.0-D 发版后）** | **带实机截图与原理图解的 V3.0 详细 PDF 用户指南**（待正式版界面与 CLI 定型后撰写） |
 
 > 原 3 份 V1 历史兼容参考文档（`LLM_WIKI_DSH.md`、`PLAN-P1-P2-P3-IMPLEMENTATION.md`、`WikiMeta-Schema.md`）已于 **Phase 3.0-A3** 解除全部强绑定并归档至本地 `archive/docs/`（不随公开仓与发布包分发）。

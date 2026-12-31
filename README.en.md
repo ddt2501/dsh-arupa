@@ -102,7 +102,7 @@ Full architecture, migration guide & rollback notes → [`docs/ARUPA-2.0-GUIDE.m
 
 | Monograph / Report | Key Findings & Metrics |
 | --- | --- |
-| **V4.0 Study III Label-Free Emergence (Production Freeze)** | **JEPA-v2.1** (`144.05 MB` Selective-INT8 + `3.33 MB` FP32, `<5.9 ms` 4-thread CPU) + **Stage 3b** (`n=100`, `400` blind evals: `S3-1 = 70.13%`, `q_FDR = 0.000539`, dual-triggered `91.67%`), falsifying silent-empty tail & two-step formulas to lock Hybrid C2 |
+| **[Paper II: V4.0 Study III Label-Free Emergence](docs/RESEARCH-V4.0-PAPER2-EMPIRICAL-VALIDATION.md)** · **[Visual One-Pager](docs/arupa-v4.0-event-horizon-onepager.png)** | **JEPA-v2.1** (`144.05 MB` Selective-INT8 + `3.33 MB` FP32, `<5.9 ms` 4-thread CPU) + **Stage 3b** (`n=100`, `400` blind evals: `S3-1 = 70.13%`, `q_FDR = 0.000539`, dual-triggered `91.67%`), falsifying silent-empty tail & two-step formulas to lock Hybrid C2 |
 | **[V3.0 Empirical Foundations (Study II Flagship)](docs/RESEARCH-V3.0-PHAROS-EMPIRICAL-FOUNDATIONS.md)** | `5,800` cross-family blind evaluations lock **`K_110 (C1 + C2b)`** (OOC **`-62.3%`**) + **Arupa-JEPA** pure-CPU closed-form `SPLINCE` projection (zero-overlap `Hit@10` doubled to **`36.0%`**) |
 | **[Paper I: Empirical Validation (Calibrated)](docs/RESEARCH-V3.0-PAPER1-EMPIRICAL-VALIDATION.md)** | Full 479-question dual-seed `LongMemEval`, dual-path fusion, message-splitting invariance, `codeDensity v2`, and `Q→A` `Hit@2` |
 | **[Study II Pre-Registered Protocol](docs/PROPOSAL-STUDY2-NON-PROMPT-ATTRIBUTION.md) · [Pilot Report](docs/RESEARCH-V3.0-STUDY2-PILOT.md)** | Non-prompt-rewriting conditional shift attribution protocol and `416 / 416` clean cross-family pilot |
