@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="无相 Arupa · 视界 Event Horizon icon">
+  <defs>
+    <linearGradient id="eh-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#04060D"/>
+      <stop offset="55%" stop-color="#070E1D"/>
+      <stop offset="100%" stop-color="#0B1426"/>
+    </linearGradient>
+    <radialGradient id="eh-aura" cx="50%" cy="50%" r="52%">
+      <stop offset="0%" stop-color="#020306" stop-opacity="0"/>
+      <stop offset="34%" stop-color="#FFE7AE" stop-opacity="0.46"/>
+      <stop offset="62%" stop-color="#5CE1E6" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#04060D" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="eh-disk" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#FFF2D0" stop-opacity="0.98"/>
+      <stop offset="48%" stop-color="#E8B86D" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#B86E2E" stop-opacity="0.48"/>
+    </linearGradient>
+    <linearGradient id="eh-jet-n" x1="50%" y1="100%" x2="50%" y2="0%">
+      <stop offset="0%" stop-color="#FFF6DC" stop-opacity="0.95"/>
+      <stop offset="58%" stop-color="#5CE1E6" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#5CE1E6" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="eh-jet-s" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#FFF6DC" stop-opacity="0.95"/>
+      <stop offset="58%" stop-color="#5CE1E6" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#5CE1E6" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="eh-clip">
+      <rect x="2" y="2" width="60" height="60" rx="14"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#eh-clip)">
+    <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#eh-bg)"/>
+    <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#eh-aura)"/>
+
+    <g transform="translate(32 32) rotate(-18)">
+      <!-- Far Accretion Disk Arc (occluded behind event horizon) -->
+      <path d="M -23 0 A 23 6.8 0 0 1 23 0" fill="none" stroke="url(#eh-disk)" stroke-width="2.1" stroke-opacity="0.48"/>
+
+      <!-- Magnetar Dipole Field Arches & Bipolar Corona Jets -->
+      <path d="M -5.5 -9.5 C -16 -18 -16 -26 -4.5 -30" fill="none" stroke="#5CE1E6" stroke-width="1.05" stroke-opacity="0.62" stroke-linecap="round"/>
+      <path d="M 5.5 -9.5 C 16 -18 16 -26 4.5 -30" fill="none" stroke="#E8B86D" stroke-width="1.05" stroke-opacity="0.58" stroke-linecap="round"/>
+      <path d="M -5.5 9.5 C -16 18 -16 26 -4.5 30" fill="none" stroke="#5CE1E6" stroke-width="1.05" stroke-opacity="0.62" stroke-linecap="round"/>
+      <path d="M 5.5 9.5 C 16 18 16 26 4.5 30" fill="none" stroke="#E8B86D" stroke-width="1.05" stroke-opacity="0.58" stroke-linecap="round"/>
+      <line x1="0" y1="-9" x2="0" y2="-30" stroke="url(#eh-jet-n)" stroke-width="2.1" stroke-linecap="round"/>
+      <line x1="0" y1="9" x2="0" y2="30" stroke="url(#eh-jet-s)" stroke-width="2.1" stroke-linecap="round"/>
+
+      <!-- Pure Black Event Horizon & Asymmetric Doppler Photon Ring -->
+      <circle r="10.2" fill="#020306" stroke="#F4ECDC" stroke-width="1.25"/>
+      <path d="M -7.6 -6.6 A 10.2 10.2 0 0 0 -7.6 6.6" fill="none" stroke="#FFF8E2" stroke-width="1.9" stroke-linecap="round"/>
+
+      <!-- Near Accretion Disk Arcs (sweeping cleanly across foreground of event horizon) -->
+      <path d="M -24.5 0 A 24.5 7.2 0 0 0 24.5 0" fill="none" stroke="url(#eh-disk)" stroke-width="2.7" stroke-linecap="round"/>
+      <path d="M -17 3.8 A 18 5.2 0 0 0 17 3.8" fill="none" stroke="#FFF3D2" stroke-width="1.1" stroke-opacity="0.78" stroke-linecap="round"/>
+    </g>
+
+    <!-- Subtle Latent Constellation Anchors -->
+    <circle cx="14" cy="15" r="1.2" fill="#5CE1E6" opacity="0.85"/>
+    <circle cx="51" cy="18" r="1.0" fill="#FFE6A8" opacity="0.78"/>
+    <circle cx="49" cy="49" r="1.2" fill="#5CE1E6" opacity="0.72"/>
+  </g>
+  <rect x="2.5" y="2.5" width="59" height="59" rx="13.5" fill="none" stroke="#E8B86D" stroke-opacity="0.46" stroke-width="1"/>
+</svg>

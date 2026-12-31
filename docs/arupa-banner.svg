@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="无相 · Arupa 视界 Event Horizon 本地跨平台人格与记忆引擎">
+  <defs>
+    <linearGradient id="bg-canvas" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#03050B"/>
+      <stop offset="52%" stop-color="#070E1D"/>
+      <stop offset="100%" stop-color="#0C162A"/>
+    </linearGradient>
+    <radialGradient id="nebula-cyan" cx="79%" cy="50%" r="45%">
+      <stop offset="0%" stop-color="#5CE1E6" stop-opacity="0.16"/>
+      <stop offset="48%" stop-color="#0D2538" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#03050B" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="eh-bloom" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#020306" stop-opacity="0"/>
+      <stop offset="38%" stop-color="#FFF0C8" stop-opacity="0.54"/>
+      <stop offset="62%" stop-color="#E8B86D" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#03050B" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="disk-gold" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#FFF5D6" stop-opacity="0.98"/>
+      <stop offset="46%" stop-color="#E8B86D" stop-opacity="0.86"/>
+      <stop offset="100%" stop-color="#A85C28" stop-opacity="0.38"/>
+    </linearGradient>
+    <linearGradient id="jet-n" x1="50%" y1="100%" x2="50%" y2="0%">
+      <stop offset="0%" stop-color="#FFF6DC" stop-opacity="0.94"/>
+      <stop offset="52%" stop-color="#5CE1E6" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#5CE1E6" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="jet-s" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#FFF6DC" stop-opacity="0.94"/>
+      <stop offset="52%" stop-color="#5CE1E6" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#5CE1E6" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rule-fade" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#E8B86D" stop-opacity="0.85"/>
+      <stop offset="55%" stop-color="#5CE1E6" stop-opacity="0.40"/>
+      <stop offset="100%" stop-color="#5CE1E6" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="banner-clip">
+      <rect x="0.5" y="0.5" width="1199" height="359" rx="16"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#banner-clip)">
+    <rect width="1200" height="360" fill="url(#bg-canvas)"/>
+    <rect width="1200" height="360" fill="url(#nebula-cyan)"/>
+
+    <!-- Observatory Corner Brackets -->
+    <g stroke="#E8B86D" stroke-opacity="0.42" stroke-width="1.4" fill="none">
+      <polyline points="20,38 20,20 38,20"/>
+      <polyline points="1162,20 1180,20 1180,38"/>
+      <polyline points="20,322 20,340 38,340"/>
+      <polyline points="1162,340 1180,340 1180,322"/>
+    </g>
+
+    <!-- Right Visual Assembly: Black Hole Event Horizon + Doppler Accretion Disk + Magnetar Corona (centered at 945, 182) -->
+    <g transform="translate(945 182)">
+      <circle r="138" fill="none" stroke="#93A4BC" stroke-opacity="0.22" stroke-width="1"/>
+      <circle r="114" fill="none" stroke="#E8B86D" stroke-opacity="0.22" stroke-width="1" stroke-dasharray="3 5"/>
+      <circle r="102" fill="url(#eh-bloom)"/>
+
+      <!-- 384D Hidden Memory Constellation Bonds -->
+      <g stroke="#5CE1E6" stroke-opacity="0.34" stroke-width="1" stroke-dasharray="3 4">
+        <line x1="-116" y1="36" x2="-74" y2="-38"/>
+        <line x1="-74" y1="-38" x2="38" y2="-68"/>
+        <line x1="78" y1="-32" x2="118" y2="28"/>
+      </g>
+      <g fill="#5CE1E6">
+        <circle cx="-116" cy="36" r="3.2"/>
+        <circle cx="-74" cy="-38" r="2.8"/>
+        <circle cx="38" cy="-68" r="3.0"/>
+        <circle cx="78" cy="-32" r="2.6"/>
+        <circle cx="118" cy="28" r="3.2"/>
+      </g>
+
+      <g transform="rotate(-17)">
+        <!-- Far Accretion Disk Segments (behind event horizon) -->
+        <path d="M -128 0 A 128 36 0 0 1 128 0" fill="none" stroke="url(#disk-gold)" stroke-width="5.5" stroke-opacity="0.38"/>
+        <path d="M -98 0 A 98 27 0 0 1 98 0" fill="none" stroke="#FFE9B5" stroke-width="2.0" stroke-opacity="0.34"/>
+
+        <!-- Magnetar Dipole Field Arches (back & side shells) -->
+        <path d="M -16 -38 C -72 -78 -72 -128 -18 -150" fill="none" stroke="#5CE1E6" stroke-opacity="0.46" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M 16 -38 C 72 -78 72 -128 18 -150" fill="none" stroke="#E8B86D" stroke-opacity="0.42" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M -10 -40 C -46 -74 -48 -116 -10 -142" fill="none" stroke="#FFF4D8" stroke-opacity="0.35" stroke-width="1.1" stroke-linecap="round"/>
+        <path d="M 10 -40 C 46 -74 48 -116 10 -142" fill="none" stroke="#5CE1E6" stroke-opacity="0.34" stroke-width="1.1" stroke-linecap="round"/>
+
+        <path d="M -16 38 C -72 78 -72 128 -18 150" fill="none" stroke="#5CE1E6" stroke-opacity="0.46" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M 16 38 C 72 78 72 128 18 150" fill="none" stroke="#E8B86D" stroke-opacity="0.42" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M -10 40 C -46 74 -48 116 -10 142" fill="none" stroke="#FFF4D8" stroke-opacity="0.35" stroke-width="1.1" stroke-linecap="round"/>
+        <path d="M 10 40 C 46 74 48 116 10 142" fill="none" stroke="#5CE1E6" stroke-opacity="0.34" stroke-width="1.1" stroke-linecap="round"/>
+
+        <!-- Helical Polar Jets -->
+        <line x1="0" y1="-38" x2="0" y2="-154" stroke="url(#jet-n)" stroke-width="4.8" stroke-linecap="round"/>
+        <line x1="0" y1="38" x2="0" y2="154" stroke="url(#jet-s)" stroke-width="4.8" stroke-linecap="round"/>
+
+        <!-- Central Black Hole Event Horizon & Perturbed Photon Ring -->
+        <circle r="44" fill="#020306" stroke="#F4ECDC" stroke-width="2.0"/>
+        <circle r="49" fill="none" stroke="#E8B86D" stroke-opacity="0.34" stroke-width="1.2" stroke-dasharray="6 4"/>
+        <path d="M -32 -28 A 44 44 0 0 0 -32 28" fill="none" stroke="#FFF9E6" stroke-width="3.2" stroke-linecap="round"/>
+
+        <!-- Near Accretion Disk Arcs (foreground transit in front of black hole) -->
+        <path d="M -134 0 A 134 38 0 0 0 134 0" fill="none" stroke="url(#disk-gold)" stroke-width="7.2" stroke-linecap="round"/>
+        <path d="M -102 10 A 104 29 0 0 0 102 10" fill="none" stroke="#FFF5D9" stroke-opacity="0.78" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M -68 18 A 70 19 0 0 0 68 18" fill="none" stroke="#FFE6A3" stroke-opacity="0.62" stroke-width="1.6" stroke-linecap="round"/>
+      </g>
+    </g>
+
+    <!-- Left Editorial Copy (Evergreen, zero hardcoded version, zero legacy codenames) -->
+    <g font-family="'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, sans-serif">
+      <rect x="64" y="52" width="256" height="26" rx="13" fill="#0D1A2D" stroke="#5CE1E6" stroke-opacity="0.55" stroke-width="1"/>
+      <text x="192" y="69" text-anchor="middle" fill="#5CE1E6" font-size="11.5" font-weight="600" letter-spacing="1.2">OPEN SOURCE · 视界 EVENT HORIZON</text>
+
+      <text x="64" y="132" fill="#E6EDF5" font-size="46" font-weight="700">无相 · Arupa</text>
+
+      <text x="64" y="178" fill="#E8B86D" font-size="20" font-weight="600">在遗忘与谄媚的引力场里，凝结真实生长的数字人格</text>
+      <text x="64" y="218" fill="#93A4BC" font-size="13.5" font-weight="400">三头端侧 JEPA 物理分治 × 无标签休眠性格涌现 × 全端纯潜态黑洞星穹，记住事实更懂你。</text>
+
+      <line x1="64" y1="254" x2="720" y2="254" stroke="url(#rule-fade)" stroke-width="1.2"/>
+
+      <g fill="#C6D6E6" font-size="13" font-weight="500">
+        <text x="64" y="290">三头 JEPA · &lt; 5.9 ms 零污染</text>
+        <text x="264" y="290" fill="#E8B86D" fill-opacity="0.7">|</text>
+        <text x="282" y="290">休眠涌现 · 告别客服与谄媚</text>
+        <text x="466" y="290" fill="#E8B86D" fill-opacity="0.7">|</text>
+        <text x="484" y="290">DSH · AGY · MCP · Android 互通</text>
+      </g>
+    </g>
+  </g>
+  <rect x="0.5" y="0.5" width="1199" height="359" rx="16" fill="none" stroke="#93A4BC" stroke-opacity="0.22" stroke-width="1"/>
+</svg>
