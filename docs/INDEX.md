@@ -11,7 +11,7 @@
 | [README.md](../README.md) · [README.en.md](../README.en.md) | 仓库首页、快速安装与核心对比 |
 | [PHILOSOPHY.md](../PHILOSOPHY.md) · [PHILOSOPHY.en.md](../PHILOSOPHY.en.md) | **设计哲学原典（涂抹书写 *sous rature* 版）**——保留推倒重来的四道删改线 |
 | [CHANGELOG.md](../CHANGELOG.md) | 自 `v1.0.0` 起的逐版本精确变更日志 |
-| [LICENSE](../LICENSE) | MIT 开源协议 |
+| [LICENSE](../LICENSE) | 软件代码采用 **MIT** 开源协议；研究专论与学术图表采用 **[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)** 署名许可 |
 
 ---
 

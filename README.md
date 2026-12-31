@@ -2,7 +2,7 @@
 
 # 无相 · Arupa
 
-中文 · [English](README.en.md) · [Latest Release](https://github.com/ddt2501/dsh-arupa/releases/latest) · MIT · [GitHub](https://github.com/ddt2501/dsh-arupa) · [Gitee](https://gitee.com/hamapiface/dsh-arupa)
+中文 · [English](README.en.md) · [Latest Release](https://github.com/ddt2501/dsh-arupa/releases/latest) · Code: MIT / Papers: CC BY 4.0 · [GitHub](https://github.com/ddt2501/dsh-arupa) · [Gitee](https://gitee.com/hamapiface/dsh-arupa)
 
 > 「凡有所相，皆为虚妄。」——《瑜伽师地论》：一切法离言自性。  
 > 用 **1024 维潜态流形（0 显存）** 与 **一核多壳跨生态架构** 替代三千字提示词扮演，让同一人格在 DSH、AGY 与任意 MCP 宿主间凭真实记忆自然显影。
@@ -98,7 +98,7 @@ node RUNTIME/scripts/check-update.mjs --json  # 通用只读更新检查
 
 ## 研究专论（Empirical Research & Monographs）
 
-> Arupa 的核心机制并非凭感觉堆砌 Prompt，而是建立在 Study II / Study III 对照实验、跨家族盲评、精确 Shapley 归因与负结果公开墓碑之上。
+> Arupa 的核心机制并非凭感觉堆砌 Prompt，而是建立在 Study II / Study III 对照实验、跨家族盲评、精确 Shapley 归因与负结果公开墓碑之上。仓库软件代码采用 [MIT](LICENSE) 开源许可，研究专论与图表采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 学术署名许可。
 
 | 专论 / 报告 | 核心结论与关键指标 |
 | --- | --- |

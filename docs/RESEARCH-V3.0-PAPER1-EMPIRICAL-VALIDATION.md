@@ -6,6 +6,7 @@
 - **版本与状态**：Archive Draft `v1.1`（独立复现校准版；纯 CPU 离线实证；零 LLM API 推理消耗；未修改 `lib/` 运行时代码）
 - **定稿日期**：`2026-12-23`
 - **公开仓库**：`https://github.com/ddt2501/dsh-arupa`（复现代码基线：`v2.3.4` / `d08eecd`）
+- **开源与学术许可**：软件代码采用 **MIT License**；本专论全文与图表采用 **[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)**（允许自由共享、转载与演绎，须保留规范学术署名并注明是否修改）
 - **实验范围**：语料池合计 `450,000+` 轮公开对话（各子实验按表 2.1 注明实际用量）+ 来自 **2 条纵向时间序列**的 `7,472` 轮脱敏会话回放（非 `7,472` 个独立个体）
 - **姐妹篇**：[研究二（Study II）预登记方案](PROPOSAL-STUDY2-NON-PROMPT-ATTRIBUTION.md) · [Study II Stage II-1 跨家族盲评试点报告](RESEARCH-V3.0-STUDY2-PILOT.md)
 

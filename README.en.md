@@ -2,7 +2,7 @@
 
 # Arupa · 无相
 
-[中文](README.md) · English · [Latest Release](https://github.com/ddt2501/dsh-arupa/releases/latest) · MIT · [GitHub](https://github.com/ddt2501/dsh-arupa) · [Gitee](https://gitee.com/hamapiface/dsh-arupa)
+[中文](README.md) · English · [Latest Release](https://github.com/ddt2501/dsh-arupa/releases/latest) · Code: MIT / Papers: CC BY 4.0 · [GitHub](https://github.com/ddt2501/dsh-arupa) · [Gitee](https://gitee.com/hamapiface/dsh-arupa)
 
 > "All phenomena are beyond verbalized nature." (*Yogācārabhūmi-śāstra*)  
 > Replaces 3,000-word roleplay prompts with a **1024D latent manifold (0 VRAM)** and a **single-core, multi-host architecture** so one persona emerges from lived memory across DSH, AGY, and any MCP client.
@@ -98,7 +98,7 @@ Full architecture, migration guide & rollback notes → [`docs/ARUPA-2.0-GUIDE.m
 
 ## Research Monographs & Empirical Validation
 
-> Arupa's design decisions are grounded in controlled Study II / Study III ablations, cross-family blind evaluations, exact Shapley attribution, and published negative results (in ZH).
+> Arupa's design decisions are grounded in controlled Study II / Study III ablations, cross-family blind evaluations, exact Shapley attribution, and published negative results (in ZH). Software code is licensed under [MIT](LICENSE); research monographs and figures are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 | Monograph / Report | Key Findings & Metrics |
 | --- | --- |
