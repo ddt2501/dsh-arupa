@@ -618,10 +618,33 @@ function readAndroidVersionInfo() {
 async function checkForAppUpdate({ silent = false } = {}) {
   if (appState.updateBusy) return null
   appState.updateBusy = true
+  const isSettingsOpen = () => !document.getElementById('sheet-settings')?.classList?.contains('hidden')
+  if (!silent) {
+    appState.updateStatusText = '正在检查更新…'
+    if (isSettingsOpen()) renderSettingsSheet()
+  }
   try {
     const ver = readAndroidVersionInfo()
     const info = await invoke('check_app_update', { currentVersionCode: ver.versionCode })
     appState.updateInfo = info
+    if (!info?.hasUpdate) {
+      appState.updateReadyToInstall = false
+    } else {
+      let stillReady = false
+      try {
+        const stRaw = window.ArupaJepaNative?.getApkUpdateStatusJson?.()
+        const st = stRaw ? JSON.parse(stRaw) : null
+        stillReady = Boolean(
+          st?.readyToInstall
+          && st?.sha256
+          && info?.liteSha256
+          && String(st.sha256).toLowerCase() === String(info.liteSha256).toLowerCase()
+        )
+      } catch {
+        stillReady = false
+      }
+      appState.updateReadyToInstall = stillReady
+    }
     if (info?.hasUpdate && info?.latestVersionName) {
       appState.updateStatusText = `发现新版本 v${info.latestVersionName}（轻量更新 ~${Math.max(1, Math.round((Number(info.liteBytes) || 16 * 1024 * 1024) / 1048576))} MB）`
       if (silent) {
@@ -631,21 +654,16 @@ async function checkForAppUpdate({ silent = false } = {}) {
       appState.updateStatusText = `当前已为最新（v${ver.versionName} · code ${ver.versionCode}）`
       if (!silent) showToast('当前已是最新版本', 2000)
     }
-    if (!document.getElementById('sheet-settings')?.classList?.contains('hidden')) {
-      renderSettingsSheet()
-    }
     return info
   } catch (err) {
     if (!silent) {
       appState.updateStatusText = `检查更新失败: ${String(err?.message ?? err)}`
       showToast(appState.updateStatusText, 3000)
-      if (!document.getElementById('sheet-settings')?.classList?.contains('hidden')) {
-        renderSettingsSheet()
-      }
     }
     return null
   } finally {
     appState.updateBusy = false
+    if (isSettingsOpen()) renderSettingsSheet()
   }
 }
 

@@ -1,4 +1,4 @@
-use futures_util::future::{select, Either};
+use futures_util::future::{join, select, Either};
 use futures_util::StreamExt;
 use rand::RngCore;
 use rusqlite::{params, Connection};
@@ -2703,24 +2703,103 @@ async fn call_llm_once(
     }))
 }
 
-async fn fetch_trusted_manifest_json(start_url: &str) -> Result<serde_json::Value, String> {
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ValidatedUpdateManifest {
+    latest_code: u64,
+    latest_name: String,
+    lite_url: String,
+    lite_sha: String,
+    lite_bytes: u64,
+    notes: String,
+    has_update: bool,
+    source: String,
+}
+
+fn append_initial_cache_buster(raw_url: &str, ts_ms: u128) -> Result<String, String> {
+    let trimmed = raw_url.trim();
+    if !is_trusted_update_url(trimmed) {
+        return Err("拒绝访问非信任更新域名".to_string());
+    }
+    let mut parsed = url::Url::parse(trimmed).map_err(|e| e.to_string())?;
+    parsed.query_pairs_mut().append_pair("_ts", &ts_ms.to_string());
+    let busted = parsed.to_string();
+    if !is_trusted_update_url(&busted) {
+        return Err("拒绝访问非信任更新域名".to_string());
+    }
+    Ok(busted)
+}
+
+fn validate_update_manifest_value(
+    v: &serde_json::Value,
+    src: &str,
+    current_version_code: u64,
+) -> Result<ValidatedUpdateManifest, String> {
+    let latest_code = v["latestVersionCode"].as_u64().unwrap_or(0);
+    let latest_name = v["latestVersionName"].as_str().unwrap_or("").to_string();
+    let lite_url = if src == "gitee" {
+        v["giteeLiteUrl"]
+            .as_str()
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| v["liteUrl"].as_str())
+    } else {
+        v["liteUrl"]
+            .as_str()
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| v["giteeLiteUrl"].as_str())
+    }
+    .unwrap_or("")
+    .trim()
+    .to_string();
+    let lite_sha = v["liteSha256"].as_str().unwrap_or("").trim().to_ascii_lowercase();
+    let lite_bytes = v["liteBytes"].as_u64().unwrap_or(0);
+    let notes = v["notes"].as_str().unwrap_or("").to_string();
+    let sha_valid = lite_sha.len() == 64 && lite_sha.bytes().all(|b| b.is_ascii_hexdigit());
+    let url_valid = !lite_url.is_empty() && is_trusted_update_url(&lite_url);
+    if latest_code > current_version_code && (!url_valid || !sha_valid) {
+        return Err("更新清单签名或下载地址未通过信任校验".to_string());
+    }
+    let has_update = latest_code > current_version_code && url_valid && sha_valid;
+    Ok(ValidatedUpdateManifest {
+        latest_code,
+        latest_name,
+        lite_url,
+        lite_sha,
+        lite_bytes,
+        notes,
+        has_update,
+        source: src.to_string(),
+    })
+}
+
+async fn fetch_trusted_manifest_json_with_timeouts(
+    start_url: &str,
+    connect_secs: u64,
+    total_secs: u64,
+) -> Result<serde_json::Value, String> {
     let client = reqwest::Client::builder()
-        .connect_timeout(std::time::Duration::from_secs(12))
-        .timeout(std::time::Duration::from_secs(20))
+        .connect_timeout(std::time::Duration::from_secs(connect_secs))
+        .timeout(std::time::Duration::from_secs(total_secs))
         .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|e| e.to_string())?;
-    let mut cur = start_url.trim().to_string();
-    for _hop in 0..5 {
+    let ts_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let mut cur = append_initial_cache_buster(start_url, ts_ms)?;
+    for hop in 0..5 {
         if !is_trusted_update_url(&cur) {
             return Err("拒绝访问非信任更新域名".to_string());
         }
-        let resp = client
+        let mut req = client
             .get(&cur)
-            .header("User-Agent", "Arupa-Chatbox-Android/4.0.0-alpha.6")
-            .send()
-            .await
-            .map_err(|e| e.to_string())?;
+            .header("User-Agent", "Arupa-Chatbox-Android/4.0.0");
+        if hop == 0 {
+            req = req
+                .header("Cache-Control", "no-cache, no-store, max-age=0")
+                .header("Pragma", "no-cache");
+        }
+        let resp = req.send().await.map_err(|e| e.to_string())?;
         let status = resp.status();
         if status.is_redirection() {
             let loc = resp
@@ -2741,51 +2820,104 @@ async fn fetch_trusted_manifest_json(start_url: &str) -> Result<serde_json::Valu
     Err("更新清单重定向次数过多".to_string())
 }
 
-#[tauri::command]
-async fn check_app_update(current_version_code: u64) -> Result<serde_json::Value, String> {
-    let candidates = [
-        ("gitee", "https://gitee.com/hamapiface/dsh-arupa/releases/download/v4.0.0-android-alpha.1/update-manifest.json"),
-        ("github", "https://github.com/ddt2501/dsh-arupa/releases/download/v4.0.0-android-alpha.1/update-manifest.json"),
-    ];
-    let mut last_err = String::new();
-    for (src, manifest_url) in candidates {
-        match fetch_trusted_manifest_json(manifest_url).await {
-            Ok(v) => {
-                let latest_code = v["latestVersionCode"].as_u64().unwrap_or(0);
-                let latest_name = v["latestVersionName"].as_str().unwrap_or("").to_string();
-                let lite_url = v["liteUrl"]
-                    .as_str()
-                    .or_else(|| v["giteeLiteUrl"].as_str())
-                    .unwrap_or("")
-                    .to_string();
-                let lite_sha = v["liteSha256"].as_str().unwrap_or("").trim().to_ascii_lowercase();
-                let lite_bytes = v["liteBytes"].as_u64().unwrap_or(0);
-                let notes = v["notes"].as_str().unwrap_or("").to_string();
-                let sha_valid = lite_sha.len() == 64 && lite_sha.bytes().all(|b| b.is_ascii_hexdigit());
-                let url_valid = !lite_url.is_empty() && is_trusted_update_url(&lite_url);
-                if latest_code > current_version_code && (!url_valid || !sha_valid) {
-                    return Err("更新清单签名或下载地址未通过信任校验".to_string());
+#[allow(dead_code)]
+async fn fetch_trusted_manifest_json(start_url: &str) -> Result<serde_json::Value, String> {
+    fetch_trusted_manifest_json_with_timeouts(start_url, 12, 20).await
+}
+
+fn manifest_to_json(m: ValidatedUpdateManifest, current_version_code: u64) -> serde_json::Value {
+    serde_json::json!({
+        "ok": true,
+        "hasUpdate": m.has_update,
+        "currentVersionCode": current_version_code,
+        "latestVersionCode": m.latest_code,
+        "latestVersionName": m.latest_name,
+        "liteUrl": m.lite_url,
+        "liteSha256": m.lite_sha,
+        "liteBytes": m.lite_bytes,
+        "notes": m.notes,
+        "manifestSource": m.source,
+    })
+}
+
+fn pick_best_manifest(
+    results: [Result<ValidatedUpdateManifest, (bool, String)>; 2],
+) -> (Option<ValidatedUpdateManifest>, Option<String>, Option<String>) {
+    let mut best: Option<ValidatedUpdateManifest> = None;
+    let mut trust_err: Option<String> = None;
+    let mut last_err: Option<String> = None;
+    for r in results {
+        match r {
+            Ok(m) => {
+                if best.as_ref().map(|b| m.latest_code > b.latest_code).unwrap_or(true) {
+                    best = Some(m);
                 }
-                let has_update = latest_code > current_version_code && url_valid && sha_valid;
-                return Ok(serde_json::json!({
-                    "ok": true,
-                    "hasUpdate": has_update,
-                    "currentVersionCode": current_version_code,
-                    "latestVersionCode": latest_code,
-                    "latestVersionName": latest_name,
-                    "liteUrl": lite_url,
-                    "liteSha256": lite_sha,
-                    "liteBytes": lite_bytes,
-                    "notes": notes,
-                    "manifestSource": src,
-                }));
             }
-            Err(e) => {
-                last_err = e;
+            Err((is_trust, msg)) => {
+                if is_trust {
+                    trust_err = Some(msg);
+                } else {
+                    last_err = Some(msg);
+                }
             }
         }
     }
-    Err(if last_err.is_empty() { "检查更新失败".to_string() } else { last_err })
+    (best, trust_err, last_err)
+}
+
+async fn fetch_and_validate_manifest(
+    src: &str,
+    url: &str,
+    current_version_code: u64,
+    connect_secs: u64,
+    total_secs: u64,
+) -> Result<ValidatedUpdateManifest, (bool, String)> {
+    let v = fetch_trusted_manifest_json_with_timeouts(url, connect_secs, total_secs)
+        .await
+        .map_err(|e| (false, e))?;
+    validate_update_manifest_value(&v, src, current_version_code).map_err(|e| (true, e))
+}
+
+#[tauri::command]
+async fn check_app_update(current_version_code: u64) -> Result<serde_json::Value, String> {
+    const GITEE_LATEST: &str = "https://gitee.com/hamapiface/dsh-arupa/releases/latest/download/update-manifest.json";
+    const GITEE_ALPHA1: &str = "https://gitee.com/hamapiface/dsh-arupa/releases/download/v4.0.0-android-alpha.1/update-manifest.json";
+    const GITHUB_LATEST: &str = "https://github.com/ddt2501/dsh-arupa/releases/latest/download/update-manifest.json";
+    const GITHUB_ALPHA1: &str = "https://github.com/ddt2501/dsh-arupa/releases/download/v4.0.0-android-alpha.1/update-manifest.json";
+
+    let (g1, g2) = join(
+        fetch_and_validate_manifest("gitee", GITEE_LATEST, current_version_code, 8, 15),
+        fetch_and_validate_manifest("gitee", GITEE_ALPHA1, current_version_code, 8, 15),
+    )
+    .await;
+    let (mut best, mut trust_err, mut last_err) = pick_best_manifest([g1, g2]);
+
+    let (gh_connect, gh_total) = if best.is_some() { (3, 5) } else { (12, 20) };
+    let (h1, h2) = join(
+        fetch_and_validate_manifest("github", GITHUB_LATEST, current_version_code, gh_connect, gh_total),
+        fetch_and_validate_manifest("github", GITHUB_ALPHA1, current_version_code, gh_connect, gh_total),
+    )
+    .await;
+    let (gh_best, gh_trust_err, gh_last_err) = pick_best_manifest([h1, h2]);
+
+    if let Some(cand) = gh_best {
+        if best.as_ref().map(|b| cand.latest_code > b.latest_code).unwrap_or(true) {
+            best = Some(cand);
+        }
+    }
+    if trust_err.is_none() {
+        trust_err = gh_trust_err;
+    }
+    if last_err.is_none() {
+        last_err = gh_last_err;
+    }
+
+    if let Some(m) = best {
+        return Ok(manifest_to_json(m, current_version_code));
+    }
+    Err(trust_err
+        .or(last_err)
+        .unwrap_or_else(|| "检查更新失败".to_string()))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -2818,10 +2950,11 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::{
-        build_thinking_wire_fields, byok_to_view, classify_400_retry, coalesce_mid_system_messages,
-        extract_search_query_from_tool_args, is_trusted_update_url, normalize_byok_config,
-        parse_models_list_json, resolve_fetch_key, resolve_web_search_wire_mode, strip_html_tags,
-        ByokConfig, Retry400Action, WebSearchWireMode,
+        append_initial_cache_buster, build_thinking_wire_fields, byok_to_view, classify_400_retry,
+        coalesce_mid_system_messages, extract_search_query_from_tool_args, is_trusted_update_url,
+        normalize_byok_config, parse_models_list_json, pick_best_manifest, resolve_fetch_key,
+        resolve_web_search_wire_mode, strip_html_tags, validate_update_manifest_value, ByokConfig,
+        Retry400Action, WebSearchWireMode,
     };
 
     #[test]
@@ -3032,5 +3165,74 @@ mod tests {
         assert!(!is_trusted_update_url("http://gitee.com/evil.apk"));
         assert!(!is_trusted_update_url("https://127.0.0.1/evil.apk"));
         assert!(!is_trusted_update_url("https://evil.example.com/update.apk"));
+    }
+
+    #[test]
+    fn manifest_cache_buster_and_validation_guards() {
+        let busted = append_initial_cache_buster(
+            "https://gitee.com/hamapiface/dsh-arupa/releases/latest/download/update-manifest.json",
+            1700000000123,
+        )
+        .unwrap();
+        assert!(busted.contains("_ts=1700000000123"));
+        assert!(is_trusted_update_url(&busted));
+
+        let busted_q = append_initial_cache_buster(
+            "https://github.com/ddt2501/dsh-arupa/releases/download/v4.0.0-android-alpha.1/update-manifest.json?foo=1",
+            42,
+        )
+        .unwrap();
+        assert!(busted_q.contains("foo=1") && busted_q.contains("_ts=42"));
+        assert!(is_trusted_update_url(&busted_q));
+
+        assert!(append_initial_cache_buster("https://evil.example.com/update-manifest.json", 1).is_err());
+
+        let valid_sha = "a".repeat(64);
+        let m_higher = serde_json::json!({
+            "latestVersionCode": 4000002,
+            "latestVersionName": "4.0.1",
+            "liteUrl": "https://github.com/ddt2501/dsh-arupa/releases/download/v4.0.1/app.apk",
+            "giteeLiteUrl": "https://gitee.com/hamapiface/dsh-arupa/releases/download/v4.0.1/app.apk",
+            "liteSha256": valid_sha,
+            "liteBytes": 16000000,
+            "notes": "fix update refresh",
+        });
+        let g = validate_update_manifest_value(&m_higher, "gitee", 4000001).unwrap();
+        assert!(g.has_update);
+        assert_eq!(g.latest_code, 4000002);
+        assert!(g.lite_url.starts_with("https://gitee.com/"));
+
+        let h = validate_update_manifest_value(&m_higher, "github", 4000001).unwrap();
+        assert!(h.has_update);
+        assert!(h.lite_url.starts_with("https://github.com/"));
+
+        let m_same = serde_json::json!({
+            "latestVersionCode": 4000001,
+            "latestVersionName": "4.0.0-alpha.6",
+            "liteUrl": "https://gitee.com/hamapiface/dsh-arupa/releases/download/v4.0.0-android-alpha.1/app.apk",
+            "liteSha256": valid_sha,
+        });
+        let s = validate_update_manifest_value(&m_same, "gitee", 4000001).unwrap();
+        assert!(!s.has_update);
+
+        let m_bad_url = serde_json::json!({
+            "latestVersionCode": 4000009,
+            "latestVersionName": "4.9.9",
+            "liteUrl": "https://evil.example.com/evil.apk",
+            "liteSha256": valid_sha,
+        });
+        assert!(validate_update_manifest_value(&m_bad_url, "github", 4000001).is_err());
+
+        let m_bad_sha = serde_json::json!({
+            "latestVersionCode": 4000009,
+            "latestVersionName": "4.9.9",
+            "liteUrl": "https://github.com/ddt2501/dsh-arupa/releases/download/v4.9.9/app.apk",
+            "liteSha256": "deadbeef",
+        });
+        assert!(validate_update_manifest_value(&m_bad_sha, "github", 4000001).is_err());
+
+        let (picked, trust_err, _) = pick_best_manifest([Ok(s), Ok(h)]);
+        assert!(trust_err.is_none());
+        assert_eq!(picked.unwrap().latest_code, 4000002);
     }
 }
