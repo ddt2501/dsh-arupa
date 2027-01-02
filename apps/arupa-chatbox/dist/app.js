@@ -1959,8 +1959,10 @@ export async function flushSmartFactIdleExtract() {
   const batch = appState.smartMemBuffer.slice(0, 4)
   const dialogueTxt = batch.map((t, idx) => `[${idx + 1}] 用户: ${t.user}\n助手: ${t.assistant.slice(0, 120)}`).join('\n')
   const prompt = [
-    '你是冷静克制的事实记录员。请仅从以下【用户】发言中提取长期有效的客观个人事实（饮食偏好、作息、宠物、居住地、忌口、工作习惯等），最多 3 条；没有明确事实时返回 []。',
-    '每条必须是 JSON 对象 {"subject":"用户","predicate":"属性","object":"具体内容","quote":"原文逐字片段(>=4字)","importance":0.75}，严禁编造 quote！仅输出合法 JSON 数组。',
+    '你是冷静克制的记忆记录员。请仅从以下【用户】发言中提取值得长期记住的条目，最多 3 条；没有明确内容时返回 []：',
+    '1) 客观个人事实/偏好（饮食偏好、作息、宠物、居住地、忌口、工作习惯等，type="fact" 或 "preference"）；',
+    '2) 强烈情感转折、严肃价值观/哲学感悟、标志性共同经历或关系里程碑（type="episode" 或 "relation"，里程碑 importance 可给 0.95）。',
+    '每条必须是 JSON 对象 {"subject":"用户","predicate":"属性","object":"具体内容","type":"fact","quote":"原文逐字片段(>=4字)","importance":0.75}，严禁编造 quote！仅输出合法 JSON 数组。',
     dialogueTxt,
   ].join('\n\n')
   appState.smartMemExtracting = true
@@ -1995,11 +1997,14 @@ export async function flushSmartFactIdleExtract() {
       if (dup) continue
       const b64 = await encodeSemPassageBlobB64(`${subj} ${pred} ${obj}`)
       const imp = Math.max(0.4, Math.min(0.95, Number(it?.importance) || 0.72))
+      const validTypes = new Set(['fact', 'preference', 'episode', 'relation'])
+      const rawType = String(it?.type || '').trim().toLowerCase()
+      const factType = validTypes.has(rawType) ? rawType : 'fact'
       await invoke('sqlite_upsert_fact', {
         subject: subj,
         predicate: pred,
         object: obj,
-        factType: 'fact',
+        factType,
         quote,
         sourceRef: 'mobile:smart-idle',
         importance: imp,

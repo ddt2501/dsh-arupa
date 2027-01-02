@@ -664,7 +664,7 @@ test('C1.6: arupa deploy --target agy --scope workspace + 真实 agy plugin vali
       mkdirSync(leafPluginDir, { recursive: true })
       if (tryCreateDirJunction(outsideLeaf, join(leafPluginDir, 'rules'))) {
         assert.throws(
-          () => deployAgyPlugin({ targetDir: leafPluginDir, dataRoot, initDataRoot: false }),
+          () => deployAgyPlugin({ targetDir: leafPluginDir, homeDir: wsV2, dataRoot, initDataRoot: false }),
           { code: 'SYMLINK_REJECTED' },
         )
         assert.equal(existsSync(join(outsideLeaf, 'AGENTS.md')), false)
