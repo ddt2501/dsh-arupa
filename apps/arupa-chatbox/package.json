@@ -1,0 +1,13 @@
+{
+  "name": "arupa-chatbox",
+  "version": "4.0.0-alpha.6",
+  "type": "module",
+  "private": true,
+  "description": "无相 · Arupa V4 极简宇宙星图轻量终端 (Windows / Android)",
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.5.0"
+  }
+}

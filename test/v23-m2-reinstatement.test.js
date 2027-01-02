@@ -157,8 +157,8 @@ test('sqlite schema v4: memory_context 建表、约束、级联删除、v3 迁�
   try {
     const dbPath = join(dir, 'memory.sqlite')
     const store = openMemoryStore(dbPath)
-    assert.equal(SCHEMA_VERSION, 4)
-    assert.equal(store.db.prepare('PRAGMA user_version').get().user_version, 4)
+    assert.equal(SCHEMA_VERSION, 5)
+    assert.equal(store.db.prepare('PRAGMA user_version').get().user_version, 5)
 
     const sig = quantizeField1Bit(hashTextToUnitVector('海风与灯塔'))
     const id = store.insert({
@@ -227,9 +227,9 @@ test('sqlite schema v4: memory_context 建表、约束、级联删除、v3 迁�
     assert.equal(ro.getContextSigs([1]).size, 0)
     ro.close()
 
-    // 读写打开自动平滑升级到 v4，原有数据无损
+    // 读写打开自动平滑升级到 v5，原有数据无损
     const upgraded = openMemoryStore(v3Path)
-    assert.equal(upgraded.db.prepare('PRAGMA user_version').get().user_version, 4)
+    assert.equal(upgraded.db.prepare('PRAGMA user_version').get().user_version, 5)
     assert.equal(upgraded.get(1).object, '上海')
     assert.equal(upgraded.setContextSig(1, sig), true)
     assert.deepEqual(upgraded.getContextSig(1), sig)

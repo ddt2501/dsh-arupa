@@ -34,12 +34,33 @@ RUNTIME/state/.doubao-phase-binding.json
 # 编辑器 / 系统
 .vscode/
 .idea/
+.obsidian/
+docs/.obsidian/
 Thumbs.db
 desktop.ini
 # 自举时可能落在这里（默认实例目录的兜底位置）
 instance/
 
 
-# 本地开发进度文档，不进远程
+# 本地开发进度文档与会话交接手记，不进远程
 PROGRESS.md
+HANDOFF-*.md
+
+# Tauri / Android 独立客户端重型产物与原生密钥
+apps/*/node_modules/
+apps/*/src-tauri/target/
+apps/*/src-tauri/gen/android/.gradle/
+apps/*/src-tauri/gen/android/build/
+apps/*/src-tauri/gen/android/app/build/
+apps/*/src-tauri/gen/android/app/src/main/assets/jepa/
+apps/*/src-tauri/gen/android/local.properties
+apps/**/*.onnx
+apps/**/*.apk
+apps/**/*.jks
+apps/**/*.keystore
+apps/**/*.p12
+apps/**/*.pfx
+**/keystore.properties
+dist-apk/
+
 

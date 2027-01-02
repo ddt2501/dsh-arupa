@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#04060a" />
+  <title>无相 · Arupa</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <canvas id="cosmos" aria-label="深空星炬观测台"></canvas>
+
+  <div class="hud-top">
+    <div class="brand-cluster">
+      <button id="btn-core-inspect" class="void-pill" type="button" title="坍缩观测潜态暗门">
+        <span class="dot" id="jepa-dot"></span>
+        <span id="brand-title">无相 · Arupa</span>
+        <span id="jepa-badge" class="muted">M3</span>
+      </button>
+    </div>
+    <div class="action-cluster">
+      <button id="btn-facts" class="ghost-btn" type="button">记忆</button>
+      <button id="btn-settings" class="ghost-btn" type="button">设定</button>
+    </div>
+  </div>
+
+  <div id="star-tooltip" class="star-tooltip hidden" role="status"></div>
+
+  <main id="chat-overlay" class="chat-overlay" aria-live="polite">
+    <div id="chat-feed" class="chat-feed"></div>
+    <button id="btn-scroll-bottom" class="scroll-bottom-btn hidden" type="button" aria-label="回到底部">↓ 回到底部</button>
+  </main>
+
+  <footer class="composer-bar">
+    <div class="composer-strip">
+      <div class="composer-pills">
+        <button id="btn-quick-model" class="chip-btn" type="button" title="快速切换已保存供应方或拉取模型">
+          <span class="chip-dot"></span>
+          <span id="quick-model-label">DeepSeek · deepseek-chat</span>
+          <span class="chip-caret">▾</span>
+        </button>
+        <button id="btn-thinking-level" class="chip-btn" type="button" title="思考等级（自动适配云端能力）">
+          <span id="thinking-label">思考 · 关</span>
+        </button>
+        <button id="btn-web-search" class="chip-btn" type="button" aria-pressed="false" title="按需联网检索实时网页（默认关闭以保护前缀缓存）">
+          <span id="web-search-label">🌐 联网 · 关</span>
+        </button>
+      </div>
+      <button id="btn-new-chat" class="chip-btn chip-subtle" type="button" title="清屏开启新话题（保留记忆与性格）">＋ 新对话</button>
+    </div>
+    <div class="composer-inner">
+      <textarea id="chat-input" rows="1" placeholder="对着虚空说点什么…" enterkeyhint="send"></textarea>
+      <button id="btn-send" class="send-btn is-empty" type="button" aria-label="发送">✦</button>
+    </div>
+  </footer>
+
+  <!-- 潜态观测暗门（黑洞坍缩触发） -->
+  <section id="sheet-observatory" class="sheet hidden" aria-label="星核潜态观测">
+    <div class="sheet-card">
+      <div class="sheet-head">
+        <div>
+          <h2 class="sheet-title">星核潜态暗门</h2>
+          <p id="obs-subtitle" class="sheet-sub">长期性格流形 · 只读观测与休眠沉淀</p>
+        </div>
+        <button class="close-btn" data-close="sheet-observatory" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div class="sheet-body" id="obs-body"></div>
+    </div>
+  </section>
+
+  <!-- 事实记忆 / Sleep 蒸馏暗门 -->
+  <section id="sheet-facts" class="sheet hidden" aria-label="事实记忆星尘">
+    <div class="sheet-card">
+      <div class="sheet-head">
+        <div>
+          <h2 class="sheet-title">记忆星尘</h2>
+          <p class="sheet-sub">客观事实独立存放 · 与性格语气严格隔离</p>
+        </div>
+        <button class="close-btn" data-close="sheet-facts" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div class="sheet-body" id="facts-body"></div>
+    </div>
+  </section>
+
+  <!-- BYOK 多供应商 & 模型拉取 & 人设 ROLL / 出厂重置 -->
+  <section id="sheet-settings" class="sheet hidden" aria-label="设定与诊断">
+    <div class="sheet-card">
+      <div class="sheet-head">
+        <div>
+          <h2 class="sheet-title">终端连接与先天底色</h2>
+          <p class="sheet-sub">多供应商配置 · 模型列表拉取与两步恢复出厂</p>
+        </div>
+        <button class="close-btn" data-close="sheet-settings" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div class="sheet-body" id="settings-body"></div>
+    </div>
+  </section>
+
+  <!-- 快捷模型/供应商切换面板 -->
+  <section id="sheet-quick-model" class="sheet hidden" aria-label="快捷切换模型">
+    <div class="sheet-card">
+      <div class="sheet-head">
+        <div>
+          <h2 class="sheet-title">选择模型与供应商</h2>
+          <p class="sheet-sub">点击已保存供应商切换，或直接拉取可用模型</p>
+        </div>
+        <button class="close-btn" data-close="sheet-quick-model" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div class="sheet-body" id="quick-model-body"></div>
+    </div>
+  </section>
+
+  <!-- 初见建角：二十面体 ROLL / 手写双轨 -->
+  <section id="sheet-onboarding" class="sheet hidden" aria-label="初见底色设定">
+    <div class="sheet-card onboarding-card">
+      <div class="sheet-head">
+        <div>
+          <h2 class="sheet-title">初见 · 先天性情底色</h2>
+          <p class="sheet-sub">无预设空白星核，可随机演化（ROLL）或手写锚点，确认后锁定</p>
+        </div>
+        <button class="close-btn" data-close="sheet-onboarding" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div class="sheet-body" id="onboarding-body"></div>
+    </div>
+  </section>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

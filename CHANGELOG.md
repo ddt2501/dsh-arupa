@@ -2,6 +2,23 @@
 
 本文件记录 `dsh-arupa`（V2 旧包名 `dsh-doubao-memory`）的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循 [SemVer](https://semver.org/)。
 
+## [4.0.0] - 2026-12-31 · 视界（Event Horizon）：JEPA-v2.1 三头物理分治、Study III 无标签性格涌现、全端黑洞星穹统一与混合 C2 架构定型
+
+### 研究闭环与三头物理分治底座（Study III & JEPA-v2.1）
+- **JEPA-v2.1 三头物理硬隔离（`lib/ports/pragmatic-encoder.js`、`lib/memory/recall.js`、`lib/latent-engine.js`）**：
+  - 将语用预测（`32D z_pred`）、文风与反谄媚（`64D z_style`）和事实语义检索（`384D z_sem`）彻底物理分治（`144.05 MB` Selective-INT8 编码器 + `3.33 MB` FP32 预测器，4 线程纯 CPU 单轮总延迟 `p95 < 5.9 ms`）；
+  - `recall_memory` 彻底剥离 `z_prag / z_style / c_persona / st.field / tGain` 干扰，写入 SQLite 时预编码 Float16 中心化 `z_sem`（区分 `"query: "` 与 `"passage: "` 前缀，`lex == 0` 硬门槛 `cos_ctr >= 0.35`），`onRecallHits` 仅保留排序后单向只读通知，保证客观事实记忆零情绪污染。
+- **Study III 无人工标签性格涌现与混合 C2 动态尾部（`n=100` / `400` 跨家族盲评确证）**：
+  - `S3-1` 跨轨归因一致率 **`70.13%`**（`q_FDR = 0.000539`，双触发 **`91.67%`**）；`S3-2` 严格证伪未触发置空尾与两步「先……再……」扩写说教公式；
+  - 确立 **TPN/DMN 去代码分流 + M3 Cone∩Half-Space 正交反谄媚剥离 + `Coreset-128` 冗余淘汰 + 常驻 `Auto-Adj v2` 口语寄存器基底（≤32 字，永不置空尾）+ 严苛门控 `τ_high ∈ [0.38, 0.45]` 单句姿态微调（≤18 字）** 混合定型架构，保持 `IDENTITY/CORE.md` 100% 字节锁死。
+
+### 全端 5 层纯潜态黑洞星穹与多端一体体验（V4.0 视觉统一直出）
+- **非独立 Chatbox 端（AGY MCP App / `arupa ui` / DSH 设置页）全面统一黑洞视界核心（`lib/ui/shared-presenter.js`、`lib/ui/dashboard-html.js`、`lib/client.js`、`lib/ui/cosmos-projector.js`）**：
+  - 移除全部装饰性静态星点，统一呈现 **`#020306` 纯黑事件视界 + 多阶谐波白金光子环 + 64 丝开普勒相对论多普勒吸积盘 + Coreset-128 语感回声带 + 384D 隐藏记忆星座**；
+  - 严格 `z < 0` / `z = 0` / `z >= 0` 三层深度渲染（近半球星体与吸积盘从黑洞正前方清晰掠过不遮挡），并新增**双入口「点击查看」持续激发开关**：点击画布黑洞视界核固定查看或点击「一键坍缩此刻状态」展开快照期间触发磁星双极螺旋喷流与磁偶极回弯日冕拱弧（`r = L sin²θ`），收起即平滑阻尼熄灭。
+- **7 类视觉与商店元数据全面换代至「视界 / Event Horizon」**：同步更新 `assets/icon.svg`、`docs/arupa-banner.svg`、`docs/arupa-architecture.png`、`locale/*.json`、`docs/DETAIL*.md`、`README*.md`、`lib/client.js` / `dashboard-html.js` Hero 矢量徽标与 `CANONICAL_UI_CONTRACT` `1.3.0`。
+- **DSH + Chatbox 生态升级（Android `4.0.0-alpha.6` 收口合入）**：修复 `deepseek-*` 路由省略 `reasoningEffort` 默认触发隐性大思考的问题（默认显式 `'off'`）；独立 Cosmic Chatbox 新增三档正向「自动从对话记忆事实」选择器与后台 Token 透明表、默认关闭护缓存的按需「🌐 联网」胶囊以及可信 CDN 白名单 + 流式 SHA-256 应用内覆盖升级。
+
 ## [3.2.0] - 2026-12-28 · Canonical UI 1.1 四端契约闭环、共享展示内核去重、退役 V1 资产瘦身与回环稳定性加固
 
 ### Canonical UI `1.1.0` 四端契约闭环与零延迟同步（PR #64 · `F-07`）

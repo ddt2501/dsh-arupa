@@ -142,12 +142,12 @@ test('F-07b: CLI 交互菜单支持 a 键非破坏性 archive_fact，且 CANONIC
   const clientCode = stripJsComments(readFileSync(join(PKG_ROOT, 'lib', 'client.js'), 'utf8'))
 
   const matrix = CANONICAL_UI_CONTRACT.hostCapabilityMatrix
-  assert.equal(matrix.agyMcpApp.directActions.length, 10)
+  assert.equal(matrix.agyMcpApp.directActions.length, 12)
   assert.deepEqual([...matrix.agyMcpApp.directActions], [...CANONICAL_UI_CONTRACT.uiActions])
   assert.deepEqual([...matrix.localWebConsole.directActions], [...CANONICAL_UI_CONTRACT.uiActions])
   assert.deepEqual(
     [...matrix.cliMenu.directActions],
-    ['toggle_pin', 'archive_fact', 'save_settings', 'genesis_persona', 'apply_migration'],
+    ['toggle_pin', 'archive_fact', 'save_settings', 'genesis_persona', 'apply_migration', 'roll_persona_seed', 'reset_factory_persona'],
   )
   assert.deepEqual(
     [...matrix.cliMenu.viewBackedCapabilities],
@@ -248,6 +248,9 @@ test('F-07b: CLI 交互菜单支持 a 键非破坏性 archive_fact，且 CANONIC
 
     // 验证 plan_migration 在 owner 与 readonly 角色、无 VAULT (V3) 与有 VAULT (V2) 下均返回真实 sourceCount/toWriteCount/conflictCount
     const roGate = createStaticTurnGate({ role: 'readonly', source: 'test' })
+    const roLoad = await handleUiAction({ action: 'load_state', paths, turnGate: roGate, pragmaticEncoder: enc })
+    assert.equal(roLoad.ok, true)
+    assert.equal(roLoad.view?.persona?.v4Disposition?.voiceRegisterBaseline, '', 'readonly 视角必须脱敏清空 v4Disposition')
     const v3PlanRo = await handleUiAction({ action: 'plan_migration', paths, turnGate: roGate, pragmaticEncoder: enc })
     assert.equal(v3PlanRo.ok, true)
     assert.equal(v3PlanRo.migration.hasVault, false)
@@ -332,8 +335,9 @@ test('F-10a: shared-presenter 单一真源逐字节同步、双端 vm.Script 编
     axes: [{ id: 'essence', qualitative: '收放自如 C:\\Users\\alice\\x.md' }],
     illuminatedSeeds: [{ label: '记忆星 /Users/bob/memo.md' }],
   }, '# 核心锚点\n长期温和而坚定。')
-  assert.equal(scene.shellParticles.length, 210)
-  assert.equal(scene.coreParticles.length, 38)
+  assert.equal(scene.bgStars.length, 0)
+  assert.equal(scene.shellParticles.length, 128)
+  assert.equal(scene.coreParticles.length, 64)
   assert.equal(scene.beacons.length, 6)
   assert.equal(scene.memoryStars.length, 1)
   assert.ok(!JSON.stringify(scene.allTargets).includes('alice') && !JSON.stringify(scene.allTargets).includes('bob'))

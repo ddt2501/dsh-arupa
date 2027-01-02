@@ -318,6 +318,37 @@ test('A2b.2 LlmPort: 主模型成功、不可用/空响应降级链与结构化�
   assert.equal(streamReqs[0].temperature, 0.3)
 })
 
+test('A2b.2b createDshLlmPort: deepseek-* 默认关思考 off（支持覆盖），非 deepseek 不传 reasoningEffort', async () => {
+  const seen = []
+  const ctx = {
+    llm: {
+      async *stream(req) {
+        seen.push(req)
+        yield { type: 'text-delta', text: 'ok' }
+      },
+    },
+  }
+
+  const dsPort = createDshLlmPort(ctx, { model: { provider: 'deepseek-chat', model: 'deepseek-chat' } })
+  await dsPort.call({ system: 's', user: 'u' })
+  assert.equal(seen[0].reasoningEffort, 'off', 'call() 对 deepseek-* 应默认传 off')
+
+  await dsPort.call({ system: 's', user: 'u', reasoningEffort: 'low' })
+  assert.equal(seen[1].reasoningEffort, 'low', 'call() 应支持显式覆盖 reasoningEffort')
+
+  for await (const _ of dsPort.stream({ messages: [{ role: 'user', content: 'hi' }] })) { /* drain */ }
+  assert.equal(seen[2].reasoningEffort, 'off', 'stream() 对 deepseek-* 应默认传 off')
+
+  for await (const _ of dsPort.stream({ messages: [{ role: 'user', content: 'hi' }], reasoningEffort: 'high' })) { /* drain */ }
+  assert.equal(seen[3].reasoningEffort, 'high', 'stream() 应支持显式覆盖 reasoningEffort')
+
+  const oaiPort = createDshLlmPort(ctx, { model: { provider: 'openai', model: 'gpt-4o-mini' } })
+  await oaiPort.call({ system: 's', user: 'u' })
+  assert.equal('reasoningEffort' in seen[4], false, '非 deepseek provider 不得传 reasoningEffort')
+  for await (const _ of oaiPort.stream({ messages: [{ role: 'user', content: 'hi' }] })) { /* drain */ }
+  assert.equal('reasoningEffort' in seen[5], false, 'stream() 非 deepseek provider 不得传 reasoningEffort')
+})
+
 test('A2b.3 SessionSourcePort: 无服务/异常 fail-soft，过滤与消息规范化截断', async () => {
   const absentPort = createDshSessionSourcePort({})
   assert.deepEqual(await absentPort.listSessions(), [])

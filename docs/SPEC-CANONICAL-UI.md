@@ -1,15 +1,15 @@
-# 无相 · Arupa 跨端统一 UI 标准设计参照规范（Canonical UI Reference Spec v1.1）
+# 无相 · Arupa 跨端统一 UI 标准设计参照规范（Canonical UI Reference Spec v1.3）
 
-> **规范版本**：`1.1.0`（代号：星炬 / Pharos）  
+> **规范版本**：`1.3.0`（代号：视界 / Event Horizon）  
 > **机读契约**：[lib/ui/canonical-contract.js](../lib/ui/canonical-contract.js)（`CANONICAL_UI_CONTRACT`）  
 > **现役基准实现**：[shared-presenter.js](../lib/ui/shared-presenter.js) · [dashboard-html.js](../lib/ui/dashboard-html.js) · [view-model.js](../lib/ui/view-model.js) · [runtime-config.js](../lib/ui/runtime-config.js) · [cli-menu.js](../lib/ui/cli-menu.js)  
-> **定位**：以当前已在 AGY Desktop 与 `arupa ui` 实机定稿的星炬控制台作为**全端唯一标准视觉与交互基准**；后续 DSH（`lib/client.js`）、未来 IDE/Webview 插件与独立桌面壳均在本规范之上统一适配。
+> **定位**：以当前已在 AGY Desktop、`arupa ui` 与 Android Cosmic Chatbox 实机定稿的黑洞视界观星台作为**全端唯一标准视觉与交互基准**；DSH（`lib/client.js`）、IDE/Webview 插件与独立桌面壳均在本规范之上统一适配。
 
 ---
 
 ## 1. 定位与统一架构原则（「90% 同源标准骨架 + 10% 宿主能力插槽」）
 
-1. **单一真相源**：所有图形宿主共享同一套 **Hero 版头 + 3D 潜态星图 + 4 页签信息架构 + ViewModel 数据契约 + 10 项标准动作**，避免不同宿主各自演化出割裂的操作习惯与术语。
+1. **单一真相源**：所有图形宿主共享同一套 **Hero 版头 + 3D 潜态星图 + 4 页签信息架构 + ViewModel 数据契约 + 12 项标准动作**，避免不同宿主各自演化出割裂的操作习惯与术语。
 2. **面向普通用户去黑话**：用直白汉语表达状态（如「活跃陪伴 / 静默观测 / 已静止」「核心钉住 / 鲜活活跃 / 正在淡出 / 已归档」），不堆砌哲学与数学行话，也不暴露任何内部数值评分、`psi` 或原始 1024D 向量。
 3. **安全与脱敏红线**：
    - 零外网请求、零外部 CDN/字体依赖、零 `innerHTML` 写入（DOM 节点一律 `createElement` / `textContent` 安全构造）；
@@ -41,16 +41,16 @@
 ### 2.2 版心与层级规则
 - **主容器**：`max-width: 820px`，居中排版，垂直间距 `15px`；
 - **克制卡片感**：以细线分隔（`1px solid var(--line-subtle)`）替代层层套盒；
-- **暗色星炬 Hero 底板**：无论浅色或深色主题，Hero 版头与 3D 星图舞台均保持深空渐变观感（`#050810 → #081020 → #0c1528`），确保星光与暖金内核对比度恒定。
+- **暗色视界 Hero 底板**：无论浅色或深色主题，Hero 版头与 3D 星图舞台均保持深空渐变观感（`#050810 → #081020 → #0c1528`），确保星光与黑洞光子环对比度恒定。
 
 ---
 
-## 3. Hero 星炬版头与双胶囊标准
+## 3. Hero 视界版头与双胶囊标准
 
 顶部 Hero 版头在所有 4 个页签常驻可见，包含：
 
-1. **标题与副题**：`无相 · Arupa` + 代号 `星炬 / Pharos` + 一句白话定位。
-2. **右侧动态星炬 SVG**：`viewBox="0 0 180 128"`（窄屏 `<= 480px` 自动隐藏）。
+1. **标题与副题**：`无相 · Arupa` + 代号 `视界 / Event Horizon` + 一句白话定位。
+2. **右侧动态黑洞视界 SVG**：`viewBox="0 0 180 128"`（窄屏 `<= 480px` 自动隐藏）。
 3. **元信息行（双胶囊 + 计数）**：
    - **潜态运行状态胶囊**：`active`（青点 `活跃陪伴`）、`shadow`（琥珀点 `静默观测`）、`off`（灰点 `已静止`）。
    - **`JEPA / M3` 语义编码胶囊（四态规则）**：
@@ -71,7 +71,7 @@
 
 | 天体 `kind` | 空间位置与形态 | 驱动数据源 | 交互信息 |
 | --- | --- | --- | --- |
-| `core`（☉ 恒星内核） | 球心 `(0,0,0)` 暖金发光核 + `38` 颗倾角吸积微尘；前景星经过中心视窗时 **`alpha *= 0.45` 自动半透明退让** | `IDENTITY/CORE.md` 首行摘要 + 60 天慢态锚点 | 一行性格底色摘要（`JEPA / M3` 常驻版头，不放进星核弹窗） |
+| `core`（● 黑洞视界核） | 球心 `(0,0,0)` 纯黑事件视界 `#020306` + 细白金扰动光子环 + 64 丝开普勒多普勒吸积盘；点击固定黑洞或展开「一键坍缩此刻状态」快照期间进入能量激发态，释放磁星双极螺旋喷流与磁偶极日冕拱弧；前景 `z >= 0` 星体与吸积盘从视界前方清晰掠过 | `IDENTITY/CORE.md` 首行摘要 + 60 天慢态锚点 + `64D c_persona` 磁极倾角 | 一行性格底色摘要（`JEPA / M3` 常驻版头，不放进星核弹窗） |
 | `trait`（◈ 6 颗姿态信标） | 经度均分 `60°`，纬度 `±0.30 + p_b * 0.22`，半径 `0.99 + |p_b| * 0.08`；配合 `210` 颗球谐调制星云球壳与 `2` 道天球经纬细环 | 1024D `posture[0..5]` 与 `dispersion[0..5]`（每轮双曲惯性演化 + 5 天质心吸引子） | 白话维度名 + 当前定性倾向 |
 | `memory`（✦ 外轨记忆星） | 外轨半径 `1.15` 衍射星芒 | `illuminatedSeeds`（当前唤醒的 `WIKI/` 记忆投影，随对话实时变化） | 记忆标题摘要 |
 
@@ -79,7 +79,7 @@
 - **目标星零排斥**：指针微尘扰动严禁推开 `core / trait / memory` 任一可点击目标；
 - **360° 拖拽轨道旋转 + 阻尼惯性**；
 - **平滑刹停与迟滞磁吸锁定**：接近目标星 `52px` 自动平滑减速自转，`30px` 吸附锁定 / `44px` 脱锁迟滞，彻底消除滑溜失手；单击固定详情卡，点空白处解除；
-- **预烘焙离屏贴图**：5 张 offscreen PSF 星点/内核贴图 + 静态银河离屏底图，`DPR <= 1.75`；严格遵守 `prefers-reduced-motion` 与 `document.hidden` 停帧。
+- **预烘焙离屏贴图**：4 张 offscreen PSF 星点贴图（`blue` / `cyan` / `ivory` / `gold`）+ 静态银河离屏底图 + `#020306` 事件视界解析光子环，`DPR <= 1.75`；严格遵守 `prefers-reduced-motion` 与 `document.hidden` 停帧。
 
 ---
 
@@ -105,10 +105,10 @@
 
 ---
 
-## 6. ViewModel 数据契约与 10 项标准动作
+## 6. ViewModel 数据契约与 12 项标准动作
 
-- **ViewModel 顶层域**（`buildDashboardViewModel`）：`header`、`observatory`、`whitebox`、`persona`、`runtime`。
-- **10 项标准动作**（`handleUiAction`）：
+- **ViewModel 顶层域**（`buildDashboardViewModel`）：`header`、`observatory`、`whitebox`、`persona`（含 V4 `rollLocked` 与 `owner`-only `v4Disposition`）、`runtime`。
+- **12 项标准动作**（`handleUiAction`）：
 
 | 动作名 | 权限 | 用途 |
 | --- | --- | --- |
@@ -122,6 +122,8 @@
 | `save_settings` | `owner` | 原子保存 `latent`、`diagnostics`、`jepa.enabled` 并实时同步编码器 |
 | `genesis_persona` | `owner` | 空白库快速生成模板（手写保护 + V2 `VAULT/` 硬拦截） |
 | `apply_migration` | `owner` | 执行整包备份 + V2 → V3 原子迁移 |
+| `roll_persona_seed` | `owner` | 未锁定空白底色时预览或应用随机先天底色种子（应用后即锁定） |
+| `reset_factory_persona` | `owner` | 两步挑战确认恢复出厂人设（备份清空人设与潜态，保留 `memory.db`） |
 
 ---
 
@@ -129,8 +131,8 @@
 
 | 宿主端 | 实现载体 | 当前状态 | 适配策略与能力边界 |
 | --- | --- | --- | --- |
-| **AGY Desktop** | `ui://arupa/dashboard.html`（MCP App） | **✅ 基准参照端** | 完整派发 10/10 `handleUiAction` 标准动作 + `updateModelContext` + `showHookInjection`；共用 `lib/ui/shared-presenter.js` 纯前端展示内核 |
-| **本地 Web / 通用 MCP** | `arupa ui`（回环 HTTP 控制台） | **✅ 已对齐** | 复用同一 `renderDashboardHtml({ localMode: true, version })`，完整派发 10/10 `handleUiAction` 标准动作（无 `updateModelContext` 按钮） |
-| **纯终端 CLI** | `arupa` / `arupa menu` | **✅ 已对齐** | 7 项菜单直接由 `buildDashboardViewModel` 提供只读状态/坍缩快照/迁移预览（`viewBackedCapabilities: load_state / observe_collapse / plan_migration`），并直接派发 5 项写动作（`[2]` `p` 键 `toggle_pin`、`a` 键 `archive_fact`，`[3]` `genesis_persona`，`[6]` `t` 键 `save_settings`，`[7]` `m` 键 `apply_migration`） |
-| **DSH Desktop / Web** | `lib/client.js`（Cordis React） | **✅ 宿主边界内对齐** | 同源内嵌 `lib/ui/shared-presenter.js` 展示内核（3D 星图 + Markdown AST + 脱敏映射），对齐星炬 Hero 双胶囊（单次原子 `mutate` 同步 `JEPA / M3`）与 4 页签骨架；不直接派发 `handleUiAction`（`directActions: []`），而是通过 `workspaceFiles.read` 静态视图与 `configForms.mutate` 承载 6 项能力，将 `toggle_pin`/`archive_fact`/`plan_migration`/`apply_migration` 委托同机 `arupa ui` 或 `arupa` 菜单，严守 **3 槽注册**与**零跨视图 React Hook 数量漂移**红线 |
+| **AGY Desktop** | `ui://arupa/dashboard.html`（MCP App） | **✅ 基准参照端** | 完整派发 12/12 `handleUiAction` 标准动作 + `updateModelContext` + `showHookInjection`；共用 `lib/ui/shared-presenter.js` 纯前端展示内核 |
+| **本地 Web / 通用 MCP** | `arupa ui`（回环 HTTP 控制台） | **✅ 已对齐** | 复用同一 `renderDashboardHtml({ localMode: true, version })`，完整派发 12/12 `handleUiAction` 标准动作（无 `updateModelContext` 按钮） |
+| **纯终端 CLI** | `arupa` / `arupa menu` | **✅ 已对齐** | 7 项菜单直接由 `buildDashboardViewModel` 提供只读状态/坍缩快照/迁移预览（`viewBackedCapabilities: load_state / observe_collapse / plan_migration`），并直接派发 7 项写动作（`[2]` `p`/`a`，`[4]` `g`/`r`/`x`，`[6]` `t`，`[7]` `m`） |
+| **DSH Desktop / Web** | `lib/client.js`（Cordis React） | **✅ 宿主边界内对齐** | 同源内嵌 `lib/ui/shared-presenter.js` 展示内核（3D 黑洞星图 + Markdown AST + 脱敏映射），对齐视界 Hero 双胶囊（单次原子 `mutate` 同步 `JEPA / M3`）与 4 页签骨架；不直接派发 `handleUiAction`（`directActions: []`），而是通过 `workspaceFiles.read` 静态视图与 `configForms.mutate` 承载 6 项能力，将 `toggle_pin`/`archive_fact`/`plan_migration`/`apply_migration` 委托同机 `arupa ui` 或 `arupa` 菜单，严守 **3 槽注册**与**零跨视图 React Hook 数量漂移**红线 |
 | **未来新宿主** | VS Code / Cursor / 独立壳 | 可直接接入 | 优先直接嵌入 `renderDashboardHtml` 并桥接 `handleUiAction` JSON-RPC |

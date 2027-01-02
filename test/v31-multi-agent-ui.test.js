@@ -152,7 +152,7 @@ test('U1: MCP App 注册（ui:// 资源、aux_pane/global 入口、app-only 动�
     assert.ok(!html.includes('innerHTML'), 'MCP App HTML 严禁使用 innerHTML')
     assert.ok(!html.includes('复制共在手记'), 'UI HTML 必须已移除「复制共在手记」')
     assert.ok(html.includes('starfield-canvas') && html.includes("'canvas'"), 'UI HTML 必须包含交互式星空点阵 canvas')
-    assert.ok(html.includes('恒星内核'), '3D 星图必须包含可交互暖金恒星内核目标')
+    assert.ok(html.includes('黑洞视界核'), '3D 星图必须包含可交互黑洞视界核目标')
     assert.ok(html.includes('人格档案'), 'Tab 3 必须已重命名为「人格档案」')
     assert.ok(html.includes('hero-pill-toggle') && html.includes('pill-switch') && html.includes("'M3'"), 'Hero 必须包含 JEPA 胶囊开关与未安装 M3 静态徽章')
     assert.ok(existsSync(join(PACKAGE_ROOT, CANONICAL_UI_CONTRACT.specDocPath)), 'CANONICAL_UI_CONTRACT.specDocPath 必须指向真实规范文档')
@@ -654,7 +654,7 @@ test('U4: CLI 交互菜单纯状态机导航/切换与非 TTY 零阻塞直出', 
   })
   const home = renderCliMenuFrame(st)
   assert.ok(home.includes('无相 · Arupa'))
-  assert.ok(home.includes('星炬观星与状态坍缩'))
+  assert.ok(home.includes('视界观星与状态坍缩'))
   assert.ok(home.includes('人格档案与空白库初始化'))
 
   const overviewFrame = renderCliMenuFrame(stepCliMenuKey(st, { str: '1' }).state)
@@ -985,7 +985,7 @@ test('U6: DSH client.js 统一对齐 CANONICAL_UI_CONTRACT（4 页签、3D 星�
       listeners.get('pointermove')({ clientX: 320, clientY: 152 })
       listeners.get('pointerdown')({ clientX: 320, clientY: 152, pointerId: 1 })
       listeners.get('pointerup')({ clientX: 320, clientY: 152, pointerId: 1 })
-      assert.ok(mockHud.textContent.includes('恒星内核'), `canvas 先于 HUD 挂载后悬停内核仍应实时更新 HUD，实际: ${mockHud.textContent}`)
+      assert.ok(mockHud.textContent.includes('黑洞视界核'), `canvas 先于 HUD 挂载后悬停内核仍应实时更新 HUD，实际: ${mockHud.textContent}`)
 
       // Re-render and verify ref identities stay strictly identical (no React teardown/remount churn)
       hookIdx = 0; refIdx = 0

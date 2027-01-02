@@ -1,7 +1,7 @@
 {
   "name": "dsh-arupa",
-  "version": "3.2.0",
-  "description": "无相 · Arupa 3.2（代号 星炬 / Pharos）：跨生态近零上下文人格记忆引擎 — 单包多入口（DSH / ./core / ./mcp / ./agy / ./ui）× 1 核 3 域白盒记忆（WIKI/ + SQLite v4 + 零损迁移）× 1024D Predict–Update 潜态流形与观测者透镜 × 零依赖共享展示内核（MCP App 统一星炬控制台 + arupa ui 回环控制台 + DSH 设置页 + CLI 交互菜单）× 可选 JEPA 侧载与一键校验安装器。",
+  "version": "4.0.0",
+  "description": "无相 · Arupa 4.0（代号 视界 / Event Horizon）：跨生态近零上下文人格记忆引擎 — 三头 JEPA-v2.1 物理分治（z_sem 纯客观事实查取零污染 / z_style 正交反谄媚 / z_pred 休眠性格涌现，<5.9ms 纯 CPU）× 1 核 3 域白盒记忆（WIKI/ + SQLite v4）× 全端 5 层纯潜态黑洞星穹（点击激发磁星双极日冕）× DSH / MCP / AGY / CLI / Android Cosmic Chatbox 全端同魂。",
   "type": "module",
   "main": "lib/index.js",
   "icon": "./assets/icon.svg",
@@ -58,10 +58,9 @@
     "test:baseline": "node scripts/check-baseline.mjs"
   },
   "testBaseline": {
-    "tests": 700,
-    "pass": 700,
-    "failures": [],
-    "failureReasons": {}
+    "tests": 717,
+    "pass": 717,
+    "failures": []
   },
   "dsh": {
     "bundle": {

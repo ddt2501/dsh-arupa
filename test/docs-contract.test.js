@@ -109,11 +109,12 @@ test('docs 契约：package.json files / locale meta.detail / README docs 链接
   ]) {
     if (!existsRel(rel)) { missing.push(`常青品牌检查缺失文件 → ${rel}`); continue }
     const content = readFileSync(join(ROOT, rel), 'utf8')
-    if (/Arupa\s+\d+\.\d+/i.test(content)) {
+    const sanitized = content.replace(/(?:RESEARCH|PLAN)-V3\.0-PHAROS-[A-Za-z0-9_.-]+\.md/g, '')
+    if (/Arupa\s+\d+\.\d+/i.test(sanitized)) {
       missing.push(`${rel} 不应硬编码版本号（匹配到 Arupa X.Y）`)
     }
-    if (/\bPulsar\b|脉冲星|\bV2\.3\b/i.test(content)) {
-      missing.push(`${rel} 残留旧代号或旧版本标记（Pulsar / 脉冲星 / V2.3）`)
+    if (/\bPulsar\b|脉冲星|\bV2\.3\b|\bPharos\b|星炬|\bV3\.\d+\b/i.test(sanitized)) {
+      missing.push(`${rel} 残留旧代号或旧版本标记（Pulsar / Pharos / 星炬 / V2.3 / V3.x）`)
     }
   }
   for (const rel of ['README.md', 'README.en.md', 'CHANGELOG.md']) {
