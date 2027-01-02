@@ -26,6 +26,7 @@ import { openMemoryStore } from '../lib/memory/core.js'
 import { createNoopPragmaticEncoder, createStaticTurnGate } from '../lib/ports/core.js'
 import { createArupaMcpCore } from '../lib/mcp/index.js'
 import { deployAgyPlugin } from '../lib/agy/deploy.js'
+import { arupaTurnStep } from '../lib/agy/index.js'
 import { handleUiAction } from '../lib/ui/index.js'
 
 function makeTempDir(prefix) {
@@ -190,6 +191,38 @@ test('v401 fresh vault: read-only tools & UI stay healthy without writing memory
       assert.equal(Boolean(r1.isError), false)
       assert.equal(r1.structuredContent.count, 1)
       assert.equal(r1.structuredContent.items[0].object, '乌龙茶')
+
+      await arupaTurnStep({
+        dataRoot: root,
+        turnGate: ownerGate,
+        userText: '聊聊乌龙茶偏好',
+        conversationId: 'conv-v401',
+        stepIdx: 1,
+      })
+      const shadowPath = join(paths.state, 'views', 'latent-shadow.json')
+      assert.equal(existsSync(shadowPath), true, 'arupaTurnStep 应写出 latent-shadow.json')
+      const shadow1 = JSON.parse(readFileSync(shadowPath, 'utf8'))
+      assert.equal(shadow1.reinstatement.activeFactCount, 1, 'buildEngineForAgy 必须接通 getContextSigStats 报告真实 activeFactCount')
+
+      const rem2 = await core.callTool('memory_remember', {
+        subject: '用户',
+        predicate: '作息偏好',
+        object: '早睡',
+        type: 'fact',
+        quote: '最近习惯早睡',
+        source_ref: 'test:v401:2',
+      })
+      assert.equal(Boolean(rem2.isError), false)
+      await arupaTurnStep({
+        dataRoot: root,
+        turnGate: ownerGate,
+        userText: '今晚早睡了',
+        conversationId: 'conv-v401',
+        stepIdx: 2,
+      })
+      const shadow2 = JSON.parse(readFileSync(shadowPath, 'utf8'))
+      assert.equal(shadow2.reinstatement.activeFactCount, 2)
+      assert.ok(shadow2.reinstatement.contextSigCount >= 1, 'latent-state.json 就绪后写入的事实应计入 contextSigCount')
     } finally {
       core.dispose()
     }
